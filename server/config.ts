@@ -57,6 +57,7 @@ export const config = {
   dbPath: process.env.DB_PATH || "./data/wavelength.db",
   youtubeApiKey: process.env.YOUTUBE_API_KEY || "",
   youtubeChannelId: process.env.YOUTUBE_CHANNEL_ID || "",
+  neonUrl: process.env.NODE_ENV === "test" ? "" : process.env.DATABASE_URL || "",
   supabaseUrl: process.env.SUPABASE_URL || "",
   // Service role key only — backend must never fall back to anon key with hardened RLS.
   supabaseServiceRoleKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "",

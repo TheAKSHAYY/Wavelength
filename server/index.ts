@@ -28,7 +28,7 @@ app.use(express.json({ limit: "4mb" }));
 app.use(cookieParser());
 app.use("/api", csrfOriginCheck);
 
-const persistence = config.supabaseUrl && config.supabaseServiceRoleKey
+const persistence = config.neonUrl ? "neon" : config.supabaseUrl && config.supabaseServiceRoleKey
   ? "supabase" : process.env.VERCEL ? "unavailable" : "sqlite";
 
 app.get("/api/health", (_req, res) => {

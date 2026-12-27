@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@google/genai": "^2.21.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@supabase/supabase-js": "^2.112.4",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -38,6 +39,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@eslint/js": "^9.0.0",
     "@types/cookie-parser": "^1.4.7",
     "@types/cors": "^2.8.19",

@@ -3,12 +3,13 @@ import { dirname } from "node:path";
 import { createRequire } from "node:module";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { config } from "./config.js";
+import { connectNeon } from "./neon.js";
 import { isHexColor, isSafeHttpUrl } from "./security.js";
 
 const require = createRequire(import.meta.url);
 
 // Lazy SQLite loader — node:sqlite is only available in Node.js >= 22.5.
-// Serverless environments (Vercel Node 20) must configure Supabase.
+// Vercel requires persistent cloud storage.
 type SqliteDb = {
   exec(sql: string): void;
   prepare(sql: string): {
@@ -74,15 +75,14 @@ export class StateConflictError extends Error {
 
 const APP_KEY = "app";
 
+const pg = config.neonUrl ? connectNeon(config.neonUrl) : null;
 let supabase: SupabaseClient | null = null;
-if (config.supabaseUrl && config.supabaseServiceRoleKey) {
+if (!pg && config.supabaseUrl && config.supabaseServiceRoleKey) {
   supabase = createClient(config.supabaseUrl, config.supabaseServiceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-} else if (process.env.VERCEL) {
-  console.warn(
-    "WARNING: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing on Vercel. Persistent storage is unavailable."
-  );
+} else if (!pg && process.env.VERCEL) {
+  console.warn("No persistent database configured. Set DATABASE_URL.");
 }
 
 let sqliteDb: SqliteDb | null = null;
@@ -230,6 +230,14 @@ export async function createUser(input: {
   name: string;
   password_hash: string;
 }): Promise<void> {
+  if (pg) {
+    const rows = await pg(
+      "INSERT INTO wavelength.users(id,email,name,password_hash) VALUES ($1,$2,$3,$4) ON CONFLICT (email) DO NOTHING RETURNING id",
+      [input.id, input.email, input.name, input.password_hash]
+    );
+    if (!rows.length) throw Object.assign(new Error("DUPLICATE_EMAIL"), { name: "DuplicateEmailError" });
+    return;
+  }
   if (supabase) {
     const { error } = await supabase.from("users").insert({
       id: input.id,
@@ -264,6 +272,7 @@ export async function createUser(input: {
 }
 
 export async function findUserByEmail(email: string): Promise<UserRow | undefined> {
+  if (pg) return (await pg("SELECT * FROM wavelength.users WHERE email=$1", [email]))[0] as UserRow | undefined;
   if (supabase) {
     const { data, error } = await supabase
       .from("users")
@@ -282,6 +291,7 @@ export async function findUserByEmail(email: string): Promise<UserRow | undefine
 }
 
 export async function findUserById(id: string): Promise<UserRow | undefined> {
+  if (pg) return (await pg("SELECT * FROM wavelength.users WHERE id=$1", [id]))[0] as UserRow | undefined;
   if (supabase) {
     const { data, error } = await supabase
       .from("users")
@@ -305,6 +315,12 @@ export async function updateUserProfile(
 ): Promise<UserRow | undefined> {
   const patch = normalizeProfilePatch(data);
   const keys = Object.keys(patch);
+  if (pg && keys.length) {
+    // Only column names allowlisted by normalizeProfilePatch reach this point.
+    const fields = keys.map((key, i) => `${key}=$${i + 2}`).join(", ");
+    return (await pg(`UPDATE wavelength.users SET ${fields} WHERE id=$1 RETURNING *`,
+      [id, ...keys.map(key => patch[key])]))[0] as UserRow | undefined;
+  }
 
   if (supabase) {
     if (keys.length > 0) {
@@ -334,6 +350,11 @@ export async function updateUserPassword(
   id: string,
   password_hash: string
 ): Promise<number> {
+  if (pg) {
+    const [row] = await pg("UPDATE wavelength.users SET password_hash=$2, token_version=token_version+1 WHERE id=$1 RETURNING token_version", [id, password_hash]);
+    if (!row) throw new Error("User not found.");
+    return row.token_version;
+  }
   const existing = await findUserById(id);
   if (!existing) throw new Error("User not found.");
   const nextTokenVersion = (existing.token_version ?? 0) + 1;
@@ -354,6 +375,10 @@ export async function updateUserPassword(
 }
 
 export async function getState(userId: string): Promise<VersionedState> {
+  if (pg) {
+    const [row] = await pg("SELECT value, version FROM wavelength.workspaces WHERE user_id=$1", [userId]);
+    return row ? { state: row.value, version: row.version } : { state: {}, version: 0 };
+  }
   if (supabase) {
     const { data, error } = await supabase
       .from("kv")
@@ -394,6 +419,16 @@ export async function setState(
   value: string,
   expectedVersion?: number
 ): Promise<number> {
+  if (pg) {
+    const [saved] = expectedVersion !== undefined && expectedVersion > 0
+      ? await pg(`UPDATE wavelength.workspaces SET value=$2::jsonb, version=version+1, updated_at=now()
+          WHERE user_id=$1 AND version=$3 RETURNING version`, [userId, value, expectedVersion])
+      : await pg(`INSERT INTO wavelength.workspaces AS w(user_id,value) VALUES ($1,$2::jsonb)
+          ON CONFLICT (user_id) DO UPDATE SET value=excluded.value, version=w.version+1, updated_at=now()
+          WHERE $3::boolean RETURNING version`, [userId, value, expectedVersion === undefined]);
+    if (!saved) throw new StateConflictError((await getState(userId)).version);
+    return saved.version;
+  }
   if (supabase) {
     // Atomic optimistic concurrency control (no read-then-upsert race condition).
     if (expectedVersion === undefined) {

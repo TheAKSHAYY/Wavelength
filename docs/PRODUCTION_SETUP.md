@@ -1,6 +1,15 @@
 # Wavelength on Vercel
 
-## Start with an empty Supabase project
+## Neon Postgres on Vercel
+
+1. Connect a dedicated Neon Free database to the production environment of the Wavelength project. The Vercel integration can supply the server-only `DATABASE_URL`. Use a separate development database for local work. Keep connection strings out of Git and browser variables.
+2. Set a random production `JWT_SECRET` of at least 32 characters if none exists. Keep any existing secure secret. Redeploy after changing variables.
+3. During the first database request, the server creates the private `wavelength` schema and its `users` and `workspaces` tables. The database role needs permission to create that schema. Account login uses the existing Express sessions.
+4. Confirm that `/api/health` reports `neon`. This identifies the configured provider. Verify connectivity by registering a test account, saving a project and checking it after signing out and back in.
+
+When `DATABASE_URL` is set it takes priority. No accounts or projects are copied from other databases automatically. Vercel requires persistent storage. Local development can use SQLite.
+
+## Alternative setup with an empty Supabase project
 
 1. Create a free Postgres project. For an India-based audience, select Mumbai and keep the server function near the database.
 2. Run the repository's `supabase_schema.sql` in the new project's SQL editor. It creates `public.users` and `public.kv`. For existing projects, review the migrations first.

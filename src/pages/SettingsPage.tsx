@@ -28,7 +28,7 @@ interface HealthResponse {
   freellmapiBaseUrl?: string;
   activeModel: string | null;
   imageModel?: string | null;
-  persistence: "supabase" | "sqlite" | "unavailable";
+  persistence: "neon" | "supabase" | "sqlite" | "unavailable";
   support?: { id: string; payee: string } | null;
   providers: {
     gemini: boolean;
