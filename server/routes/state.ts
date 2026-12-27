@@ -1,37 +1,52 @@
 import { Router } from "express";
-import { getState, setState } from "../db.js";
-import { requireAuth } from "../middleware.js";
+import { z } from "zod";
+import { StateConflictError, getState, setState } from "../db.js";
+import { asyncHandler, requireAuth } from "../middleware.js";
+
+const MAX_STATE_BYTES = 2 * 1024 * 1024; // 2 MB
+
+const putStateSchema = z.object({
+  state: z.record(z.string(), z.unknown()),
+  version: z.number().int().min(0).optional(),
+});
 
 const router = Router();
-
 router.use(requireAuth);
 
-router.get("/", async (req, res) => {
-  try {
-    const state = await getState(req.user!.id);
-    return res.json({ state });
-  } catch (err: unknown) {
-    console.error("getState error:", err);
-    return res.status(500).json({ error: "Failed to load state." });
-  }
-});
+router.get(
+  "/",
+  asyncHandler(async (req, res) => {
+    const { state, version } = await getState(req.user!.id);
+    return res.json({ state, version });
+  })
+);
 
-router.put("/", async (req, res) => {
-  try {
-    const { state } = (req.body || {}) as { state?: unknown };
-    if (!state || typeof state !== "object" || Array.isArray(state)) {
-      return res.status(400).json({ error: "Expected { state: object }." });
+router.put(
+  "/",
+  asyncHandler(async (req, res) => {
+    const parsed = putStateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Expected { state: object, version?: number }." });
     }
-    const json = JSON.stringify(state);
-    if (json.length > 2 * 1024 * 1024) {
-      return res.status(413).json({ error: "State is too large." });
+    const json = JSON.stringify(parsed.data.state);
+    if (Buffer.byteLength(json, "utf8") > MAX_STATE_BYTES) {
+      return res.status(413).json({
+        error: "Workspace data exceeds the 2 MB save limit. Remove oversized embedded media and try again.",
+      });
     }
-    await setState(req.user!.id, json);
-    return res.json({ ok: true });
-  } catch (err: unknown) {
-    console.error("setState error:", err);
-    return res.status(500).json({ error: "Failed to save state." });
-  }
-});
+    try {
+      const version = await setState(req.user!.id, json, parsed.data.version);
+      return res.json({ ok: true, version });
+    } catch (err) {
+      if (err instanceof StateConflictError) {
+        return res.status(409).json({
+          error: err.message,
+          currentVersion: err.currentVersion,
+        });
+      }
+      throw err;
+    }
+  })
+);
 
 export default router;

@@ -7,12 +7,9 @@ function tryParse(s: string): ParseResult {
   try {
     return { ok: true, value: JSON.parse(trimmed) };
   } catch {
-    // Attempt robust sanitization: remove trailing commas, fix unquoted keys
+    // Only strip trailing commas — never run naive regex quoting that corrupts colons inside strings.
     try {
-      const sanitized = trimmed
-        .replace(/,\s*([}\]])/g, "$1") // Remove trailing commas
-        .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":'); // Quote unquoted keys
-
+      const sanitized = trimmed.replace(/,\s*([}\]])/g, "$1");
       return { ok: true, value: JSON.parse(sanitized) };
     } catch {
       return { ok: false };
@@ -20,8 +17,6 @@ function tryParse(s: string): ParseResult {
   }
 }
 
-// Finds the index of the bracket that closes the one that opened at `start`,
-// skipping string contents.
 function findBalancedEnd(text: string, start: number, open: string): number {
   const close = open === "{" ? "}" : "]";
   let depth = 0;
@@ -62,14 +57,12 @@ export function normalizeJsonKeys(data: unknown): unknown {
 
       if (lower === "viralscore" || lower === "virality" || lower === "viralrate" || lower === "viralrating") {
         targetKey = "viral";
-      } else if (lower === "targetaudience" || lower === "target" || lower === "audiencetype") {
+      } else if (lower === "targetaudience" || lower === "audiencetype") {
         targetKey = "audience";
       } else if (lower === "searchdemand" || lower === "demandlevel" || lower === "demandscore") {
         targetKey = "demand";
       } else if (lower === "difficultylevel" || lower === "complexity" || lower === "effort") {
         targetKey = "difficulty";
-      } else if (lower === "whypromising" || lower === "whyworks" || lower === "whyitworks") {
-        targetKey = "whyPromising";
       } else if (lower === "videotitle" || lower === "concepttitle") {
         targetKey = "title";
       }
@@ -87,15 +80,12 @@ export function extractJSON(text: string): unknown {
     throw new Error("No JSON found in model response.");
   }
 
-  // Fenced code blocks are the most common LLM wrapping, so try those first.
   const fenced = [...raw.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)];
   for (const match of fenced) {
     const attempt = tryParse(match[1]?.trim() ?? "");
     if (attempt.ok) return normalizeJsonKeys(attempt.value);
   }
 
-  // Otherwise scan the whole string for the first balanced JSON value
-  // (object or array), skipping prose around it.
   const starts: Array<{ ch: string; index: number }> = [];
   for (let i = 0; i < raw.length; i++) {
     const ch = raw[i];
@@ -111,4 +101,3 @@ export function extractJSON(text: string): unknown {
 
   throw new Error("No JSON found in model response.");
 }
-

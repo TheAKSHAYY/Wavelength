@@ -1,0 +1,322 @@
+/* The sidebar changes the available width independently of the viewport. */
+.film-home {
+  container: home / inline-size;
+  width: min(100%, 1180px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(16px, 2vw, 24px);
+  padding-bottom: 32px;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-workspace,
+.dashboard-panel,
+.dashboard-tools,
+.dashboard-tool-grid,
+.dashboard-recent,
+.dashboard-stages,
+.dashboard-ideas {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.dashboard-workspace {
+  gap: clamp(16px, 2cqi, 24px);
+}
+.dashboard-panel.card,
+.film-home .dashboard-workspace .film-current {
+  padding: clamp(16px, 2.4cqi, 26px);
+}
+.dashboard-workspace h2,
+.dashboard-panel h2,
+.dashboard-ideas h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 650;
+}
+.dashboard-panel h2 svg,
+.dashboard-ideas h3 svg {
+  color: var(--select-ink);
+  flex: none;
+}
+.dashboard-panel .btn,
+.dashboard-workspace .btn {
+  min-height: 42px;
+  max-width: 100%;
+  white-space: normal;
+}
+.dashboard-workspace .studio-start {
+  gap: 16px;
+}
+.dashboard-workspace .studio-start .input {
+  min-width: 0;
+  min-height: 46px;
+  background: var(--surface-2);
+  font-size: 16px;
+}
+.dashboard-workspace .studio-start .btn {
+  min-height: 46px;
+  justify-content: space-between;
+}
+.dashboard-workspace .film-current > h2 {
+  display: block;
+  font-size: clamp(21px, 2.4cqi, 26px);
+  line-height: 1.3;
+}
+.dashboard-project-meta,
+.dashboard-heading,
+.dashboard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dashboard-heading,
+.dashboard-project-meta {
+  justify-content: space-between;
+}
+.dashboard-project-meta,
+.dashboard-progress {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.dashboard-project-meta span {
+  padding: 4px 10px;
+  font-weight: 600;
+  background: var(--select-dim);
+  border-radius: 7px;
+  color: var(--select-ink);
+}
+.dashboard-progress strong {
+  color: var(--text-primary);
+}
+.dashboard-progress .project-track > div {
+  gap: clamp(1px, 0.2cqi, 3px);
+}
+.dashboard-milestones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.dashboard-milestones > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dashboard-milestones svg {
+  flex: none;
+}
+.dashboard-milestones [data-done="true"] svg {
+  color: var(--accent-mint);
+}
+.dashboard-actions {
+  margin-top: auto;
+}
+.dashboard-tools {
+  container: tools / inline-size;
+  grid-template-rows: auto 1fr;
+}
+.dashboard-workspace[data-new="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dashboard-workspace[data-new="true"] .dashboard-tools {
+  grid-template-rows: auto;
+}
+.dashboard-workspace[data-new="true"] .studio-action {
+  padding: clamp(16px, 2.2cqi, 30px);
+}
+.dashboard-workspace[data-new="true"] .studio-action strong {
+  font-size: clamp(18px, 2cqi, 22px);
+}
+.dashboard-workspace[data-new="true"] .studio-action small {
+  margin-top: 5px;
+  font-size: 15px;
+}
+.dashboard-workspace[data-new="true"] .studio-action:first-child {
+  border-color: var(--select-border);
+  background: linear-gradient(130deg, var(--select-dim), var(--surface-1));
+}
+.dashboard-tool-grid {
+  gap: 12px;
+}
+.film-home .dashboard-tool-grid .studio-action {
+  min-width: 0;
+  padding: 14px 16px;
+  gap: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  box-shadow: var(--film-shadow);
+  font-family: inherit;
+  line-height: 1.35;
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+.dashboard-tool-grid .studio-action span {
+  min-width: 0;
+}
+.dashboard-tool-grid .studio-action > svg:last-child {
+  flex: none;
+  color: var(--text-dim);
+}
+.film-home .dashboard-tool-grid .studio-action:is(:hover, :focus-visible),
+.dashboard-recent button:is(:hover, :focus-visible),
+.dashboard-stages button:is(:hover, :focus-visible) {
+  background: var(--select-dim);
+  border-color: var(--select-border);
+}
+.dashboard-recent button,
+.dashboard-stages button {
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--text-primary);
+  background: var(--surface-2);
+  text-align: left;
+  font: inherit;
+  min-width: 0;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
+}
+.dashboard-stages {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.dashboard-stages button {
+  display: grid;
+  gap: 8px;
+  padding: clamp(10px, 1.5cqi, 16px);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.dashboard-stages strong {
+  font-size: 23px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-stages [data-active="true"] strong {
+  color: var(--text-primary);
+}
+.dashboard-track {
+  background: var(--border-light);
+  height: 3px;
+  border-radius: 3px;
+}
+.dashboard-track span {
+  background: var(--accent);
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.dashboard-recent {
+  gap: 8px;
+}
+.dashboard-recent button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 14px 16px;
+}
+.dashboard-recent button > span:first-child {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 14rem;
+  gap: 4px;
+}
+.dashboard-recent button > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--select-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dashboard-recent strong {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.dashboard-recent small {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.dashboard-ideas {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+}
+.dashboard-ideas article {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 18px;
+  gap: 18px;
+}
+.dashboard-ideas h3 {
+  font-size: 16px;
+  align-items: baseline;
+  line-height: 1.5;
+}
+.dashboard-ideas h3 svg {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.dashboard-ideas .btn {
+  flex: 1 1 82px;
+  font-size: 14px;
+}
+
+@container home (min-width: 27rem) {
+  .dashboard-stages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container home (min-width: 45rem) {
+  .dashboard-workspace {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+@container home (min-width: 51rem) {
+  .dashboard-stages {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@container tools (min-width: 27rem) {
+  .dashboard-tool-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .film-home .dashboard-tool-grid .studio-action {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: center;
+    gap: 10px;
+  }
+  .dashboard-tool-grid .studio-action span {
+    grid-column: 1/-1;
+  }
+  .dashboard-tool-grid .studio-action svg:last-child {
+    grid-area: 1/2;
+  }
+}
+@container home (max-width: 23rem) {
+  .dashboard-milestones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-heading .btn-ghost {
+    padding-inline: 0;
+  }
+  .dashboard-workspace .dashboard-actions .btn {
+    width: 100%;
+  }
+  .film-home .dashboard-tool-grid .studio-action {
+    padding: 12px;
+    gap: 9px;
+  }
+}
+

@@ -1,121 +1,113 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import {
-  CalendarDays,
-  Plus,
-  X,
-  FileText,
-  Image as ImageIcon,
-} from "lucide-react";
+import { CalendarDays, Plus, X, FileText, Image as ImageIcon } from "lucide-react";
 import { EmptyState } from "../components/SharedUI";
-import { useAppState } from "../lib/store";
+import { useAppState, useStore } from "../lib/store";
 import { uid } from "../lib/ai";
-
-export interface CalendarItem {
-  id: string;
-  title: string;
-  topic?: string;
-  day: string;
-  type: string;
-  status: "Draft" | "Ready" | "Scheduled" | "Published";
-  hasThumbnail: boolean;
-  hasScript: boolean;
-  scheduledDate?: string;
-}
+import type { CalendarEntry } from "../types";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TYPES = ["Tutorial", "Deep Dive", "Comparison", "Breakdown", "Short", "Review"];
 
+type EntryStatus = NonNullable<CalendarEntry["status"]>;
+
 export default function CalendarPage() {
   const location = useLocation();
-  const state = (location.state || {}) as { newTitle?: string; newTopic?: string };
-
+  const routeState = (location.state || {}) as { newTitle?: string; newTopic?: string };
+  const { state, user } = useStore();
   const [calendar, setCalendar] = useAppState("calendar");
   const [day, setDay] = useState("Fri");
-  const [type, setType] = useState("Tutorial");
-  const [title, setTitle] = useState(state.newTitle || "");
-  const [status, setStatus] = useState<"Draft" | "Ready" | "Scheduled" | "Published">("Ready");
+  const [type, setType] = useState(user?.upload_goal === "Bi-weekly In-depth Project" ? "Deep Dive" : "Short");
+  const [title, setTitle] = useState(routeState.newTitle || "");
+  const [status, setStatus] = useState<EntryStatus>("Draft");
 
   useEffect(() => {
-    if (state.newTitle) {
-      setTitle(state.newTitle);
+    if (routeState.newTitle) {
+      setTitle(routeState.newTitle);
     }
-  }, [state.newTitle]);
+  }, [routeState.newTitle]);
 
   const add = () => {
-    if (!title.trim()) return;
-    const newItem: CalendarItem = {
+    const clean = title.trim();
+    if (!clean) return;
+    const matchedProject = state.projects.find(
+      (p) => p.title.toLowerCase() === clean.toLowerCase()
+    );
+    const newItem: CalendarEntry = {
       id: uid(),
-      title: title.trim(),
-      topic: state.newTopic || title.trim(),
+      title: clean,
+      topic: routeState.newTopic || clean,
       day,
       type,
       status,
-      hasThumbnail: true,
-      hasScript: true,
+      hasThumbnail: Boolean(matchedProject?.packaging?.visualBlueprint),
+      hasScript: Boolean(
+        matchedProject?.longFormScript || (matchedProject?.shorts?.length || 0) > 0
+      ),
       scheduledDate: `Next ${day}`,
     };
-    setCalendar([newItem as any, ...calendar]);
+    setCalendar([newItem, ...calendar]);
     setTitle("");
   };
 
-  const remove = (id: string) => setCalendar(calendar.filter((c: any) => c.id !== id));
+  const remove = (id: string) => setCalendar(calendar.filter((c) => c.id !== id));
 
   const toggleStatus = (id: string) => {
-    const nextStatusMap: Record<string, "Draft" | "Ready" | "Scheduled" | "Published"> = {
+    const nextMap: Record<EntryStatus, EntryStatus> = {
       Draft: "Ready",
       Ready: "Scheduled",
       Scheduled: "Published",
       Published: "Draft",
     };
     setCalendar(
-      calendar.map((c: any) => (c.id === id ? { ...c, status: nextStatusMap[c.status || "Draft"] || "Ready" } : c))
+      calendar.map((c) =>
+        c.id === id ? { ...c, status: nextMap[c.status || "Draft"] } : c
+      )
     );
   };
 
-  const getStatusColor = (itemStatus?: string) => {
-    switch (itemStatus) {
+  const statusColor = (s: EntryStatus) => {
+    switch (s) {
       case "Published":
-        return "var(--accent-mint, #34d399)";
+        return "var(--accent-mint)";
       case "Scheduled":
-        return "var(--accent-primary, #38bdf8)";
+        return "var(--accent)";
       case "Ready":
-        return "var(--accent-amber, #fbbf24)";
+        return "var(--accent-amber)";
       default:
-        return "var(--text-muted)";
+        return "var(--text-secondary)";
     }
   };
 
   return (
     <div className="page-enter" style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 1200, margin: "0 auto" }}>
       <div>
-        <div style={{ fontSize: 11, fontFamily: "var(--font-mono)", color: "var(--accent-mint, #34d399)", letterSpacing: "0.08em", textTransform: "uppercase", fontWeight: 700, marginBottom: 4 }}>
-          PLAN · PUBLISHING SCHEDULE
+        <div style={{ fontSize: 12, fontFamily: "var(--font-mono)", color: "var(--accent)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>
+          Publishing Schedule
         </div>
-        <h1 style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 700, margin: 0 }}>
+        <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(24px, 3vw, 31px)", fontWeight: 700, margin: 0 }}>
           Content Calendar
         </h1>
-        <p style={{ fontSize: 13.5, color: "var(--text-secondary)", marginTop: 4 }}>
-          Manage your publishing schedule, asset readiness, and video release pipeline.
+        <p style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 4 }}>
+          {user?.upload_goal ? `Upload goal · ${user.upload_goal}` : "Track upcoming uploads and move each video from draft to published."}
         </p>
       </div>
 
-      {/* Add New Scheduled Video Bar */}
       <div className="card" style={{ padding: "clamp(16px, 3vw, 22px)" }}>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <select className="input" value={day} onChange={(e) => setDay(e.target.value)} style={{ width: "auto", minWidth: 90 }}>
+          <select className="input" aria-label="Publish day" value={day} onChange={(e) => setDay(e.target.value)} style={{ width: "auto", minWidth: 90 }}>
             {DAYS.map((d) => (
-              <option key={d}>{d}</option>
+              <option key={d} value={d}>{d}</option>
             ))}
           </select>
 
-          <select className="input" value={type} onChange={(e) => setType(e.target.value)} style={{ width: "auto", minWidth: 120 }}>
+          <select className="input" aria-label="Video format" value={type} onChange={(e) => setType(e.target.value)} style={{ width: "auto", minWidth: 120 }}>
             {TYPES.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>{t}</option>
             ))}
           </select>
 
-          <select className="input" value={status} onChange={(e) => setStatus(e.target.value as any)} style={{ width: "auto", minWidth: 110 }}>
+          <select className="input" aria-label="Initial status" value={status} onChange={(e) => setStatus(e.target.value as EntryStatus)} style={{ width: "auto", minWidth: 110 }}>
             <option value="Draft">Draft</option>
             <option value="Ready">Ready</option>
             <option value="Scheduled">Scheduled</option>
@@ -124,47 +116,61 @@ export default function CalendarPage() {
 
           <input
             className="input"
+            aria-label="Video title"
             style={{ flex: 1, minWidth: 240, fontSize: 14 }}
-            placeholder="Video title to schedule..."
+            placeholder="Video title to schedule…"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && add()}
           />
 
           <button
+            type="button"
             className="btn btn-primary"
             onClick={add}
             disabled={!title.trim()}
-            style={{ padding: "8px 18px", fontSize: 13, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}
+            style={{ gap: 6 }}
           >
-            <Plus size={15} /> Schedule Video
+            <Plus size={15} aria-hidden="true" /> Schedule Video
           </button>
         </div>
       </div>
 
-      {/* Calendar List */}
       <div className="card" style={{ padding: "clamp(18px, 3vw, 24px)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <CalendarDays size={18} color="var(--accent-mint, #34d399)" />
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Upcoming Publishing Pipeline ({calendar.length})</h3>
+            <CalendarDays size={18} color="var(--accent)" aria-hidden="true" />
+            <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>
+              Publishing Pipeline ({calendar.length})
+            </h2>
           </div>
-          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Click status pill to advance workflow</span>
+          <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+            Click a status pill to advance workflow
+          </span>
         </div>
 
         {calendar.length === 0 && (
-          <EmptyState text="No scheduled videos yet. Turn any idea or script into a scheduled calendar release." />
+          <EmptyState text="No scheduled videos yet. Add a release above to build your upload schedule." />
         )}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {calendar.map((c: any) => {
-            const currentStatus = c.status || "Ready";
+          {calendar.map((c) => {
+            const currentStatus: EntryStatus = c.status || "Draft";
+            const matched = state.projects.find(
+              (p) => p.title.toLowerCase() === c.title.toLowerCase()
+            );
+            const hasThumb = Boolean(
+              matched?.packaging?.visualBlueprint || c.hasThumbnail
+            );
+            const hasScript = Boolean(
+              matched?.longFormScript || (matched?.shorts?.length || 0) > 0 || c.hasScript
+            );
             return (
               <div
                 key={c.id}
                 style={{
                   padding: "14px 16px",
-                  borderRadius: "var(--radius-md)",
+                  borderRadius: "var(--radius-sm)",
                   background: "var(--surface-2)",
                   border: "1px solid var(--border)",
                   display: "flex",
@@ -179,27 +185,30 @@ export default function CalendarPage() {
                     style={{
                       fontFamily: "var(--font-mono)",
                       fontSize: 12,
-                      fontWeight: 800,
-                      color: "var(--accent-primary, #38bdf8)",
-                      background: "rgba(56, 189, 248, 0.12)",
-                      padding: "4px 8px",
-                      borderRadius: "var(--radius-sm)",
+                      fontWeight: 700,
+                      color: "var(--accent)",
+                      background: "rgba(255, 107, 74, 0.12)",
+                      padding: "4px 10px",
+                      borderRadius: "var(--radius-xs)",
                     }}
                   >
                     {c.day}
                   </div>
-
                   <div>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>{c.title}</div>
-                    <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 4, fontSize: 11.5, color: "var(--text-muted)" }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
+                      {c.title}
+                    </div>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 4, fontSize: 12, color: "var(--text-secondary)", flexWrap: "wrap" }}>
                       <span>Format: <strong>{c.type}</strong></span>
                       <span>·</span>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "var(--accent-mint)" }}>
-                        <ImageIcon size={11} /> Thumbnail Ready
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: hasThumb ? "var(--accent-mint)" : "var(--text-tertiary)" }}>
+                        <ImageIcon size={12} aria-hidden="true" />
+                        {hasThumb ? "Thumbnail ready" : "No thumbnail"}
                       </span>
                       <span>·</span>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "var(--accent-primary)" }}>
-                        <FileText size={11} /> Script Ready
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: hasScript ? "var(--accent-mint)" : "var(--text-tertiary)" }}>
+                        <FileText size={12} aria-hidden="true" />
+                        {hasScript ? "Script ready" : "No script"}
                       </span>
                     </div>
                   </div>
@@ -207,28 +216,29 @@ export default function CalendarPage() {
 
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <button
+                    type="button"
                     onClick={() => toggleStatus(c.id)}
-                    className="btn btn-ghost"
                     style={{
-                      fontSize: 11.5,
-                      fontWeight: 800,
-                      padding: "3px 10px",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: "4px 12px",
                       borderRadius: "var(--radius-full)",
-                      background: `rgba(255, 255, 255, 0.05)`,
-                      border: `1px solid ${getStatusColor(currentStatus)}`,
-                      color: getStatusColor(currentStatus),
+                      background: "var(--surface-1)",
+                      border: `1px solid ${statusColor(currentStatus)}`,
+                      color: statusColor(currentStatus),
+                      cursor: "pointer",
                     }}
                   >
                     ● {currentStatus}
                   </button>
-
                   <button
+                    type="button"
                     className="icon-btn"
-                    style={{ width: 28, height: 28, cursor: "pointer" }}
+                    style={{ width: 32, height: 32 }}
                     onClick={() => remove(c.id)}
-                    aria-label="Remove"
+                    aria-label={`Remove ${c.title}`}
                   >
-                    <X size={14} color="var(--text-muted)" />
+                    <X size={14} aria-hidden="true" />
                   </button>
                 </div>
               </div>

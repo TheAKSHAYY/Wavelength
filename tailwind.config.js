@@ -19,7 +19,7 @@ export default {
         "muted-foreground": "#9A9AA8",
         accent: "#FF6B4A",
         "accent-hover": "#FF8566",
-        "accent-foreground": "#FFFFFF",
+        "accent-foreground": "#0B0B0F",
         secondary: "#FF8566",
         tertiary: "#22D3EE",
         quaternary: "#34D399",
@@ -32,7 +32,7 @@ export default {
         surface: "#14141A",
         "surface-2": "#1C1C24",
         "surface-3": "#252530",
-        "text-dim": "#686878",
+        "text-dim": "#8E8EA0",
 
         // ---- Token-mapped colors (runtime CSS var resolution) ----
         token: {
@@ -55,6 +55,7 @@ export default {
           "accent-purple": "var(--accent-purple)",
           "accent-red":    "var(--accent-red)",
           "accent-glow":   "var(--accent-glow)",
+          "accent-fg":     "var(--accent-foreground)",
         },
       },
 

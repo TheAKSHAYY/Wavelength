@@ -22,14 +22,14 @@ const DEV_PASSWORD = "password123";
 async function main() {
   const existing = await findUserByEmail(DEV_EMAIL);
   if (existing) {
-    await updateUserPassword(existing.id, hashPassword(DEV_PASSWORD));
+    await updateUserPassword(existing.id, await hashPassword(DEV_PASSWORD));
     console.log(`Dev account updated → ${DEV_EMAIL}`);
   } else {
     await createUser({
       id: randomUUID(),
       email: DEV_EMAIL,
       name: "Wavelength Dev",
-      password_hash: hashPassword(DEV_PASSWORD),
+      password_hash: await hashPassword(DEV_PASSWORD),
     });
     console.log(`Dev account created → ${DEV_EMAIL}`);
   }

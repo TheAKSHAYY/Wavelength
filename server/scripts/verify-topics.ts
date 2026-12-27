@@ -1,4 +1,3 @@
-import { generateAICompletion } from "../services/aiProvider.js";
 import { runTitleIntelligencePipeline } from "../services/titleIntelligence.js";
 import { generateDynamicScript } from "../services/scriptIntelligence.js";
 import { runThumbnailIntelligence } from "../services/thumbnailIntelligence.js";
@@ -101,16 +100,16 @@ async function runComprehensiveVerification() {
         topic: item.topic,
         script: scriptRes.hook,
       });
-      if (!thumbRes || !thumbRes.focalSubject || !thumbRes.enginePrompt) {
+      if (!thumbRes || !thumbRes.visualStory.primaryFocalSubject || !thumbRes.enginePrompt) {
         throw new Error("Thumbnail Intelligence returned invalid blueprint.");
       }
       console.log(`    ✓ Generated Thumbnail Blueprint:`);
-      console.log(`    Focal Subject: "${thumbRes.focalSubject.slice(0, 90)}..."`);
-      console.log(`    Overlay Text: "${thumbRes.overlayText}"`);
+      console.log(`    Focal Subject: "${thumbRes.visualStory.primaryFocalSubject.slice(0, 90)}..."`);
+      console.log(`    Overlay Text: "${thumbRes.textStrategy.overlayText}"`);
       console.log(`    Prompt: "${thumbRes.enginePrompt.slice(0, 100)}..."`);
 
       // 4. Validate Cross-Domain Integrity & Zero Mock Contamination
-      const combinedOutput = `${titlesList} ${scriptRes.hook} ${scriptRes.sections.map((s) => s.heading + " " + s.content).join(" ")} ${thumbRes.focalSubject} ${thumbRes.enginePrompt}`.toLowerCase();
+      const combinedOutput = `${titlesList} ${scriptRes.hook} ${scriptRes.sections.map((s) => s.heading + " " + s.content).join(" ")} ${thumbRes.visualStory.primaryFocalSubject} ${thumbRes.enginePrompt}`.toLowerCase();
 
       // Check forbidden keywords
       for (const forbidden of item.forbiddenKeywords) {

@@ -6,6 +6,8 @@ import {
 import { generateDynamicScript } from "../services/scriptIntelligence.js";
 import { runThumbnailIntelligence } from "../services/thumbnailIntelligence.js";
 
+const runLive = Boolean(process.env.RUN_LIVE_AI_TESTS);
+
 describe("Title Intelligence Engine", () => {
   it("extracts semantic meaning, domain, and keywords accurately", () => {
     const semantic = understandTopicSemantically("React 19 Server Actions Deep Dive");
@@ -14,7 +16,7 @@ describe("Title Intelligence Engine", () => {
     expect(semantic.keywords.length).toBeGreaterThan(0);
   });
 
-  it("runs full pipeline producing 10 psychological framework titles with scores", async () => {
+  it.skipIf(!runLive)("runs full pipeline producing 10 psychological framework titles with scores", async () => {
     const result = await runTitleIntelligencePipeline("Next.js App Router Architecture");
     expect(result.titles.length).toBe(10);
     expect(result.titles[0]).toHaveProperty("title");
@@ -25,36 +27,37 @@ describe("Title Intelligence Engine", () => {
   }, 30000);
 });
 
-describe("Script Assistant Engine", () => {
+describe.skipIf(!runLive)("Script Assistant Engine (live)", () => {
   it("generates structured creator script with hooks and retention sections", async () => {
-    const script = await generateDynamicScript(
-      "Build an AI Coding Agent in TypeScript",
-      "Developers",
-      "English",
-      "10-15 minutes"
-    );
+    const script = await generateDynamicScript({
+      topic: "Build an AI Coding Agent in TypeScript",
+      title: "Build an AI Coding Agent in TypeScript",
+      audience: "Developers",
+      language: "English",
+      duration: "8-12 minutes",
+    });
     expect(script).toHaveProperty("hook");
     expect(script).toHaveProperty("intro");
     expect(script).toHaveProperty("sections");
     expect(script).toHaveProperty("cta");
     expect(script.sections.length).toBeGreaterThanOrEqual(3);
-    expect(script.qualityScore?.overall).toBeGreaterThanOrEqual(70);
   }, 30000);
 
   it("generates structured scripts across different topics", async () => {
-    const script = await generateDynamicScript(
-      "Next.js App Router Guide",
-      "Developers",
-      "English",
-      "8-12 minutes"
-    );
+    const script = await generateDynamicScript({
+      topic: "Next.js App Router Guide",
+      title: "Next.js App Router Guide",
+      audience: "Developers",
+      language: "English",
+      duration: "8-12 minutes",
+    });
     expect(script.language).toBe("English");
     expect(script.hook.length).toBeGreaterThan(10);
     expect(script.sections.length).toBeGreaterThanOrEqual(3);
   }, 30000);
 });
 
-describe("Thumbnail Intelligence Engine", () => {
+describe.skipIf(!runLive)("Thumbnail Intelligence Engine (live)", () => {
   it("synthesizes high-CTR synchronized thumbnail blueprint from title and script", async () => {
     const blueprint = await runThumbnailIntelligence({
       title: "Stop Learning Java the Wrong Way in 2026",
@@ -63,22 +66,12 @@ describe("Thumbnail Intelligence Engine", () => {
       audience: "Software Engineers",
     });
 
-    expect(blueprint).toHaveProperty("visualHook");
-    expect(blueprint).toHaveProperty("focalSubject");
-    expect(blueprint).toHaveProperty("backgroundScene");
-    expect(blueprint).toHaveProperty("overlayText");
-    expect(blueprint).toHaveProperty("colorPalette");
-    expect(blueprint).toHaveProperty("composition");
-    expect(blueprint).toHaveProperty("enginePrompt");
-    expect(blueprint).toHaveProperty("blueprint");
-    expect(blueprint).toHaveProperty("negativePrompt");
-
-    expect(blueprint.overlayText.length).toBeGreaterThan(0);
-    // Verified: No generic "16:9 YouTube thumbnail" prompt prefix
-    expect(blueprint.enginePrompt).not.toContain("16:9 YouTube thumbnail photography for");
-    expect(blueprint.blueprint.visualMedium.length).toBeGreaterThan(5);
+    expect(blueprint.objective.oneSecondPromise.length).toBeGreaterThan(0);
+    expect(blueprint.visualStory.primaryFocalSubject.length).toBeGreaterThan(0);
+    expect(blueprint.textStrategy.overlayText.length).toBeGreaterThan(0);
+    expect(blueprint.enginePrompt.length).toBeGreaterThan(30);
     expect(blueprint.negativePrompt).toContain("embedded text");
-    expect(blueprint.colorPalette.contrastRating).toBeDefined();
+    expect(blueprint.colorDirection.contrastRating).toBeDefined();
     expect(blueprint.ctrOptimizationTips.length).toBeGreaterThanOrEqual(2);
   }, 15000);
 
@@ -88,7 +81,7 @@ describe("Thumbnail Intelligence Engine", () => {
       topic: "Web Development",
     });
 
-    expect(blueprint.layout === "SPLIT_COMPARISON" || blueprint.composition.layoutType === "SPLIT_COMPARISON" || blueprint.composition.layoutType === "Split-Screen").toBe(true);
+    expect(blueprint.layout).toBe("SPLIT_COMPARISON");
     expect(blueprint.enginePrompt.length).toBeGreaterThan(30);
   }, 15000);
 

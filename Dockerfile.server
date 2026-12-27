@@ -1,4 +1,4 @@
-# ---- Server image ----
+# ---- Server build ----
 FROM node:24-alpine AS server-build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -6,11 +6,19 @@ RUN npm ci
 COPY server server
 RUN npm run build:server
 
+# ---- Server runtime (non-root) ----
 FROM node:24-alpine AS server
 WORKDIR /app
 ENV NODE_ENV=production
+ENV PORT=4180
+# Sharp/Pango renders both Latin and Hindi text in exported thumbnails.
+RUN apk add --no-cache fontconfig font-noto font-noto-devanagari && fc-cache -f
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=server-build /app/server/dist ./server/dist
-EXPOSE 3001
+RUN mkdir -p /app/data && chown -R node:node /app/data /app/server
+USER node
+EXPOSE 4180
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4180)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "server/dist/index.js"]

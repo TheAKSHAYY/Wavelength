@@ -131,6 +131,20 @@ button, input, select, textarea {
   min-height: 100vh;
   min-height: 100dvh;
   flex-direction: column;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 64% 38% at 50% -12%, rgba(255, 107, 74, 0.08), transparent 64%),
+    radial-gradient(ellipse 46% 32% at 92% 4%, rgba(45, 212, 191, 0.07), transparent 66%),
+    radial-gradient(rgba(255, 255, 255, 0.042) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 26px 26px;
+}
+
+[data-theme="light"] .app-main {
+  background-image:
+    radial-gradient(ellipse 64% 38% at 50% -12%, rgba(255, 107, 74, 0.07), transparent 64%),
+    radial-gradient(ellipse 46% 32% at 92% 4%, rgba(15, 118, 110, 0.06), transparent 66%),
+    radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 26px 26px;
 }
 
 .app-content {
@@ -199,9 +213,9 @@ button, input, select, textarea {
 }
 
 .workflow-step-pill.active {
-  background: rgba(255, 107, 74, 0.12);
-  border-color: rgba(255, 107, 74, 0.35);
-  color: var(--accent);
+  background: var(--select-dim);
+  border-color: var(--select-border);
+  color: var(--select-ink);
   font-weight: 600;
 }
 
@@ -226,12 +240,15 @@ button, input, select, textarea {
   gap: 10px;
   min-height: var(--topbar-height);
   padding: 0 clamp(12px, 2vw, 24px);
-  border-bottom: 1px solid var(--border);
-  background: var(--bg);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(11, 11, 15, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 [data-theme="light"] .topbar {
-  background: var(--bg);
+  border-bottom-color: var(--border);
+  background: rgba(245, 245, 247, 0.84);
 }
 
 .topbar-search {
@@ -393,7 +410,7 @@ button, input, select, textarea {
   height: 32px;
   border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-foreground);
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 15px;
@@ -480,9 +497,9 @@ button, input, select, textarea {
 }
 
 .nav-item.active {
-  background: rgba(255, 107, 74, 0.08);
-  border-color: rgba(255, 107, 74, 0.2);
-  color: var(--accent) !important;
+  background: var(--select-dim);
+  border-color: var(--select-border);
+  color: var(--select-ink) !important;
 }
 
 .nav-item.active::before {
@@ -492,7 +509,7 @@ button, input, select, textarea {
   top: 0;
   width: 2px;
   height: 100%;
-  background: var(--accent);
+  background: var(--select);
 }
 
 .nav-item-icon {
@@ -506,7 +523,7 @@ button, input, select, textarea {
 }
 
 .nav-item.active .nav-item-icon {
-  color: var(--accent);
+  color: var(--select-ink);
 }
 
 .nav-item-label {
@@ -536,8 +553,15 @@ button, input, select, textarea {
 .chat-container {
   border: 1px solid var(--border);
   background: var(--surface-1);
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 8px 24px rgba(0, 0, 0, 0.24);
   border-radius: 12px;
+}
+
+[data-theme="light"] .card,
+[data-theme="light"] .hero-card,
+[data-theme="light"] .kpi-card,
+[data-theme="light"] .stat-card {
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
 }
 
 .card { border-radius: 12px; }
@@ -767,22 +791,23 @@ button, input, select, textarea {
   40%           { transform: scale(1); opacity: 1; }
 }
 
-/* ── Buttons ──────────────────────────────────────────────────────────────── */
+/* ── Buttons: 4-Tier Action Hierarchy ─────────────────────────────────────── */
+/* Base defaults to calm neutral secondary so no button accidentally shouts coral */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   padding: 9px 18px;
-  border: 1px solid transparent;
+  border: 1px solid var(--btn-secondary-border);
   border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
+  background: var(--surface-2);
+  color: var(--text);
   font-weight: 600;
   font-size: var(--text-sm);
   letter-spacing: -0.01em;
   cursor: pointer;
-  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
   white-space: nowrap;
   position: relative;
   font-family: var(--font-body);
@@ -801,19 +826,36 @@ button, input, select, textarea {
   opacity: 0.45;
 }
 
+/* Tier 1 — Solid Coral: ACT (primary forward / commit CTA) */
 .btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-foreground);
   border-color: var(--accent);
+  box-shadow: 0 3px 12px rgba(255, 107, 74, 0.22);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
+  box-shadow: 0 5px 18px rgba(255, 107, 74, 0.32);
 }
 
+/* Selection State — Complementary Teal: TOGGLE / FILTER / ACTIVE OPTION */
+.btn-select {
+  background: var(--select-dim);
+  color: var(--select-ink);
+  border-color: var(--select-border);
+}
+
+.btn-select:hover:not(:disabled) {
+  background: var(--select-dim);
+  border-color: var(--select);
+  color: var(--select-ink);
+}
+
+/* Tier 2 — High-Contrast Neutral: Secondary / Alternative action */
 .btn-secondary {
-  border-color: var(--border);
+  border-color: var(--btn-secondary-border);
   background: var(--surface-2);
   color: var(--text);
 }
@@ -824,6 +866,7 @@ button, input, select, textarea {
   background: var(--surface-3);
 }
 
+/* Tier 3 — Borderless Ghost: Low-emphasis nav / optional action */
 .btn-ghost {
   border-color: transparent;
   background: transparent;
@@ -838,7 +881,7 @@ button, input, select, textarea {
 
 .btn-danger {
   background: var(--accent-red);
-  color: #fff;
+  color: #0B0B0F;
   border-color: var(--accent-red);
 }
 
@@ -846,7 +889,7 @@ button, input, select, textarea {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--select-ink);
   font-weight: 600;
 }
 
@@ -981,9 +1024,9 @@ select:focus {
 .tab:hover { color: var(--text-secondary); background: var(--surface-3); }
 
 .tab.active {
-  background: var(--surface-1);
-  border-color: var(--border);
-  color: var(--text);
+  background: var(--select-dim);
+  border-color: var(--select-border);
+  color: var(--select-ink);
   box-shadow: var(--shadow-sm);
 }
 
@@ -1231,7 +1274,8 @@ select:focus {
   padding: 10px 16px;
   border-radius: 16px 16px 4px 16px;
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-foreground);
+  font-weight: 500;
   font-size: var(--text-sm);
   line-height: 1.5;
 }
@@ -1325,6 +1369,10 @@ select:focus {
   .sidebar.open {
     transform: translateX(0);
     box-shadow: 24px 0 80px rgba(0, 0, 0, 0.5);
+  }
+
+  .nav-item {
+    min-height: 44px;
   }
 
   .show-on-mobile { display: flex; }
@@ -1507,7 +1555,7 @@ select:focus {
   height: 28px;
   border-radius: var(--radius-full);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-foreground);
   display: flex;
   align-items: center;
   justify-content: center;

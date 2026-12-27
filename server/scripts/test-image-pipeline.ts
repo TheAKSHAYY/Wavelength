@@ -123,22 +123,22 @@ async function runImagePipelineAudit() {
         title: tc.topic,
       });
 
-      const spec = output.visualConcept;
+      const spec = output.visualStory;
       console.log(`  ✓ Stage 1 Visual Concept:`);
-      console.log(`    - Domain: "${spec.domain}"`);
-      console.log(`    - Hero Subject: "${spec.subject}"`);
-      console.log(`    - Primary Objects: [${(spec.primary_objects || []).join(", ")}]`);
-      console.log(`    - Environment: "${spec.environment}"`);
-      console.log(`    - Mood: "${spec.mood}"`);
-      console.log(`    - Composition: "${spec.composition}"`);
+      console.log(`    - Medium: "${output.blueprint.visualMedium}"`);
+      console.log(`    - Hero Subject: "${spec.primaryFocalSubject}"`);
+      console.log(`    - Secondary Elements: [${spec.secondaryElements.join(", ")}]`);
+      console.log(`    - Environment: "${spec.backgroundEnvironment}"`);
+      console.log(`    - Mood: "${output.blueprint.emotionalTone}"`);
+      console.log(`    - Composition: "${output.blueprint.composition}"`);
 
       console.log(`  ✓ Stage 2 Engine Prompt:`);
       console.log(`    - Prompt: "${output.enginePrompt.slice(0, 120)}..."`);
-      console.log(`    - Overlay Text Hook: "${output.overlayText}" [Badge: ${output.badgePosition}]`);
-      console.log(`    - Negative Constraints: [${(spec.avoid || []).join(", ")}]`);
+      console.log(`    - Overlay Text Hook: "${output.textStrategy.overlayText}" [Zone: ${output.textStrategy.layoutZone}]`);
+      console.log(`    - Negative Prompt: "${output.negativePrompt}"`);
 
       // Validation Checks
-      const positiveSceneText = `${spec.domain} ${spec.subject} ${spec.environment} ${(spec.primary_objects || []).join(" ")}`.toLowerCase();
+      const positiveSceneText = `${output.blueprint.visualMedium} ${spec.primaryFocalSubject} ${spec.backgroundEnvironment} ${spec.secondaryElements.join(" ")}`.toLowerCase();
       const fullText = `${positiveSceneText} ${output.enginePrompt}`.toLowerCase();
 
       // Check expected keywords in scene or prompt
@@ -159,10 +159,10 @@ async function runImagePipelineAudit() {
       results.push({
         id: tc.id,
         topic: tc.topic,
-        domain: spec.domain,
-        subject: spec.subject,
-        objects: spec.primary_objects,
-        overlay: output.overlayText,
+        domain: output.blueprint.visualMedium,
+        subject: spec.primaryFocalSubject,
+        objects: spec.secondaryElements,
+        overlay: output.textStrategy.overlayText,
         enginePrompt: output.enginePrompt,
         passed: true,
       });

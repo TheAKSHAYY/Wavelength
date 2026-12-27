@@ -3,9 +3,6 @@ export type { ButtonVariant, ButtonSize } from "./Button";
 
 export { Card, Panel } from "./Card";
 
-export { MetricCard } from "./MetricCard";
-export type { Trend } from "./MetricCard";
-
 export { Badge } from "./Badge";
 export type { BadgeVariant } from "./Badge";
 

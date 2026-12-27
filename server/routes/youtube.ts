@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { config } from "../config.js";
-import { requireAuth } from "../middleware.js";
+import { findUserById } from "../db.js";
+import { asyncHandler, requireAuth, requireAuthOrToken, suggestLimiter } from "../middleware.js";
 import { getYouTubeSuggestions } from "../services/youtubeResearch.js";
 
 const router = Router();
@@ -11,49 +12,66 @@ interface VideoStats {
   publishedAt: string;
 }
 
-// Real-time YouTube Search Autocomplete Suggestions (100% Free, No quota used)
-router.get("/suggest", async (req, res) => {
-  const query = typeof req.query.q === "string" ? req.query.q : "";
-  if (!query.trim()) {
-    return res.json({ suggestions: [] });
-  }
+const CHANNEL_ID_RE = /^UC[\w-]{20,24}$/;
 
-  try {
+// YouTube Search Autocomplete Suggestions — authenticated + rate-limited
+router.get(
+  "/suggest",
+  suggestLimiter,
+  requireAuthOrToken,
+  asyncHandler(async (req, res) => {
+    const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+    if (!query) {
+      return res.json({ suggestions: [] });
+    }
     const suggestions = await getYouTubeSuggestions(query);
     return res.json({ suggestions });
-  } catch (err) {
-    console.warn("YouTube suggest error:", err);
-    return res.json({ suggestions: [] });
-  }
-});
+  })
+);
 
-// Fetches real (public) per-video lifetime view counts for the configured
-// channel. If no YOUTUBE_API_KEY / YOUTUBE_CHANNEL_ID are set, the client
-// falls back to sample data and this returns { configured: false }.
-router.get("/analytics", requireAuth, async (_req, res) => {
-  if (!config.youtubeApiKey || !config.youtubeChannelId) {
-    return res.json({ configured: false, data: null });
-  }
+// Fetches public lifetime view counts for the user's configured YouTube channel
+// (falling back to the server's YOUTUBE_CHANNEL_ID if the user hasn't set one).
+router.get(
+  "/analytics",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    if (!config.youtubeApiKey) {
+      return res.json({ configured: false, data: null, channelId: null });
+    }
 
-  try {
+    const user = await findUserById(req.user!.id);
+    const candidateChannel = (user?.youtube_channel_id || config.youtubeChannelId || "").trim();
+    if (!candidateChannel || !CHANNEL_ID_RE.test(candidateChannel)) {
+      return res.json({ configured: false, data: null, channelId: null });
+    }
+
     const channelRes = await fetch(
       `https://www.googleapis.com/youtube/v3/channels?part=contentDetails&id=${encodeURIComponent(
-        config.youtubeChannelId
-      )}&key=${encodeURIComponent(config.youtubeApiKey)}`
+        candidateChannel
+      )}&key=${encodeURIComponent(config.youtubeApiKey)}`,
+      { signal: AbortSignal.timeout(8000) }
     );
+    if (!channelRes.ok) {
+      console.warn("YouTube channels API error:", channelRes.status);
+      return res.status(502).json({ error: "Unable to load channel data from YouTube." });
+    }
     const channel = (await channelRes.json()) as {
       items?: Array<{ contentDetails?: { relatedPlaylists?: { uploads?: string } } }>;
     };
     const playlistId = channel?.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
     if (!playlistId) {
-      return res.status(404).json({ error: "Uploads playlist not found for this channel." });
+      return res.status(404).json({ error: "Uploads playlist not found for this channel ID." });
     }
 
     const playRes = await fetch(
       `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=10&playlistId=${encodeURIComponent(
         playlistId
-      )}&key=${encodeURIComponent(config.youtubeApiKey)}`
+      )}&key=${encodeURIComponent(config.youtubeApiKey)}`,
+      { signal: AbortSignal.timeout(8000) }
     );
+    if (!playRes.ok) {
+      return res.status(502).json({ error: "Unable to load recent uploads from YouTube." });
+    }
     const play = (await playRes.json()) as {
       items?: Array<{ snippet?: { resourceId?: { videoId?: string } } }>;
     };
@@ -61,14 +79,18 @@ router.get("/analytics", requireAuth, async (_req, res) => {
       .map((i) => i.snippet?.resourceId?.videoId)
       .filter((id): id is string => Boolean(id));
     if (videoIds.length === 0) {
-      return res.json({ configured: true, data: [] });
+      return res.json({ configured: true, data: [], channelId: candidateChannel });
     }
 
     const statsRes = await fetch(
-      `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${videoIds.join(
-        ","
-      )}&key=${encodeURIComponent(config.youtubeApiKey)}`
+      `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${encodeURIComponent(
+        videoIds.join(",")
+      )}&key=${encodeURIComponent(config.youtubeApiKey)}`,
+      { signal: AbortSignal.timeout(8000) }
     );
+    if (!statsRes.ok) {
+      return res.status(502).json({ error: "Unable to load video statistics from YouTube." });
+    }
     const stats = (await statsRes.json()) as {
       items?: Array<{
         snippet?: { title?: string; publishedAt?: string };
@@ -82,15 +104,10 @@ router.get("/analytics", requireAuth, async (_req, res) => {
         views: Number(i.statistics?.viewCount || 0),
         publishedAt: i.snippet?.publishedAt || "",
       }))
-      .sort((a, b) => b.views - a.views)
-      .slice(0, 7);
+      .sort((a, b) => new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime());
 
-    return res.json({ configured: true, data });
-  } catch (err) {
-    console.error("YouTube API error:", err);
-    return res.status(500).json({ error: "Failed to reach YouTube API." });
-  }
-});
+    return res.json({ configured: true, data, channelId: candidateChannel });
+  })
+);
 
 export default router;
-

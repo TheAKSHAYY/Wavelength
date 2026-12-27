@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { ChevronLeft, ChevronRight, X, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, AudioLines } from "lucide-react";
 import { navGroups } from "../lib/nav";
 import { useStore } from "../lib/store";
-import { initials } from "../lib/format";
+import CreatorAvatar from "./CreatorAvatar";
 
 export default function Sidebar({
   mobileOpen,
@@ -34,7 +34,7 @@ export default function Sidebar({
           style={{ flexShrink: 0 }}
           aria-hidden="true"
         >
-          {collapsed ? "W" : <Zap size={17} strokeWidth={2.5} />}
+          {collapsed ? "W" : <AudioLines size={17} strokeWidth={2.5} />}
         </div>
 
         {!collapsed && (
@@ -77,18 +77,45 @@ export default function Sidebar({
                   className={({ isActive }) =>
                     `nav-item ${isActive ? "active" : ""}`
                   }
-                  title={collapsed ? item.label : undefined}
+                  aria-label={item.label}
+                  title={collapsed ? `${item.label} — ${item.desc || ""}` : undefined}
                   onClick={() => onMobileClose?.()}
+                  style={
+                    collapsed
+                      ? {
+                          flexDirection: "column",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 3,
+                          padding: "8px 4px",
+                        }
+                      : undefined
+                  }
                 >
                   <span className="nav-item-icon" aria-hidden="true">
-                    <Icon size={15} strokeWidth={2} />
+                    <Icon size={16} strokeWidth={2} />
                   </span>
-                  {!collapsed && (
+                  {collapsed ? (
+                    <span
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: 600,
+                        lineHeight: 1.1,
+                        letterSpacing: "0.01em",
+                        maxWidth: "100%",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {item.shortLabel || item.label}
+                    </span>
+                  ) : (
                     <>
                       <span className="nav-item-label">{item.label}</span>
                       {item.badge && (
                         <span
-                          className="pill pill-indigo"
+                          className="pill pill-coral"
                           style={{ marginLeft: "auto", fontSize: 9, padding: "2px 7px" }}
                         >
                           {item.badge}
@@ -107,7 +134,7 @@ export default function Sidebar({
       <div className="sidebar-footer">
         <NavLink
           to="/profile"
-          className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+          className="nav-item"
           style={{
             display: "flex",
             alignItems: "center",
@@ -132,7 +159,7 @@ export default function Sidebar({
             }}
             aria-hidden="true"
           >
-            {initials(user?.name || user?.email || "C")}
+            <CreatorAvatar user={user} />
           </div>
 
           {!collapsed && (

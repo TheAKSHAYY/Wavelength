@@ -104,33 +104,110 @@ export function EmptyState({ text, action }: { text: string; action?: ReactNode 
   );
 }
 
+import { ApiError } from "../lib/client";
+
 export function ErrorBanner({
   message,
   error,
+  detail,
   onRetry,
   onDismiss,
 }: {
   message?: string;
   error?: string;
+  detail?: ApiError | Error | null;
   onRetry?: () => void;
   onDismiss?: () => void;
 }) {
-  const text = message || error;
+  const [showDetails, setShowDetails] = useState(false);
+  const text = message || error || detail?.message;
   if (!text) return null;
+
+  const apiErr = detail instanceof ApiError ? detail : null;
+  const recovery = apiErr?.recovery;
+  const code = apiErr?.code;
+  const provider = apiErr?.provider;
+  const details = apiErr?.details || [];
+  const canRetry = Boolean(onRetry) && (apiErr?.retryable !== false);
+
   return (
-    <div className="error-banner" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <AlertTriangle size={14} style={{ flexShrink: 0 }} />
-      <span style={{ flex: 1 }}>{text}</span>
-      {onRetry && (
-        <button className="btn btn-ghost btn-sm" onClick={onRetry} style={{ color: "var(--accent-red)" }}>
-          Retry
-        </button>
-      )}
-      {onDismiss && (
-        <button className="btn btn-ghost btn-sm" onClick={onDismiss} style={{ color: "var(--text-muted)", padding: "2px 6px" }}>
-          Dismiss
-        </button>
-      )}
+    <div
+      className="error-banner"
+      role="alert"
+      style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 14px" }}
+    >
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+        <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <span style={{ fontWeight: 700, fontSize: 13.5 }}>{text}</span>
+            {provider && (
+              <span
+                style={{
+                  fontFamily: "var(--font-mono)",
+                  fontSize: 10.5,
+                  padding: "2px 6px",
+                  borderRadius: 4,
+                  background: "rgba(248, 113, 113, 0.16)",
+                  border: "1px solid rgba(248, 113, 113, 0.35)",
+                }}
+              >
+                {provider}{code ? ` · ${code}` : ""}
+              </span>
+            )}
+          </div>
+          {recovery && (
+            <div style={{ fontSize: 12.5, color: "var(--text-primary)", opacity: 0.9, lineHeight: 1.45 }}>
+              <strong>How to fix:</strong> {recovery}
+            </div>
+          )}
+          {details.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setShowDetails((v) => !v)}
+              style={{
+                alignSelf: "flex-start",
+                background: "none",
+                border: "none",
+                padding: 0,
+                fontSize: 11.5,
+                color: "var(--text-muted)",
+                textDecoration: "underline",
+                cursor: "pointer",
+                marginTop: 2,
+              }}
+            >
+              {showDetails ? "Hide provider attempts" : `Show all ${details.length} provider attempts`}
+            </button>
+          )}
+          {showDetails && details.length > 0 && (
+            <ul style={{ margin: "4px 0 0 16px", padding: 0, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+              {details.map((d, i) => (
+                <li key={`${d.provider}-${i}`}>
+                  <strong>{d.provider}</strong> ({d.code}{d.httpStatus ? ` HTTP ${d.httpStatus}` : ""}): {d.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+          {canRetry && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
+              Retry
+            </button>
+          )}
+          {onDismiss && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={onDismiss}
+              style={{ color: "var(--text-muted)", padding: "2px 8px" }}
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

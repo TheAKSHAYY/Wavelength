@@ -6,18 +6,20 @@ services:
     env_file: .env
     environment:
       NODE_ENV: production
+      PORT: "4180"
     volumes:
       - wavelength-data:/app/data
     restart: unless-stopped
     expose:
-      - "3001"
+      - "4180"
 
   web:
     build:
       context: .
       dockerfile: Dockerfile.web
     depends_on:
-      - server
+      server:
+        condition: service_healthy
     ports:
       - "8080:80"
     restart: unless-stopped

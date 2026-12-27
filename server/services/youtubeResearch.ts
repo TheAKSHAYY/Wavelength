@@ -23,9 +23,8 @@ export interface YouTubeChannelInfo {
   uploadFrequencyDays: number;
 }
 
-/**
- * Searches YouTube for videos matching a query and fetches full statistics (views, likes, comments).
- */
+const YT_TIMEOUT_MS = 8_000;
+
 export async function searchYouTubeVideos(
   query: string,
   options: { order?: "relevance" | "viewCount" | "date"; maxResults?: number } = {}
@@ -38,37 +37,27 @@ export async function searchYouTubeVideos(
   try {
     const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=${order}&q=${encodeURIComponent(
       query
-    )}&maxResults=${maxResults}&key=${encodeURIComponent(apiKey)}`;
+    )}&maxResults=${Math.min(25, Math.max(1, maxResults))}&key=${encodeURIComponent(apiKey)}`;
 
-    const searchRes = await fetch(searchUrl);
+    const searchRes = await fetch(searchUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
     if (!searchRes.ok) {
-      console.warn("YouTube search failed:", searchRes.status, await searchRes.text());
+      console.warn("YouTube search HTTP", searchRes.status);
       return [];
     }
 
     const searchData = (await searchRes.json()) as {
-      items?: Array<{
-        id?: { videoId?: string };
-        snippet?: {
-          title?: string;
-          channelTitle?: string;
-          channelId?: string;
-          publishedAt?: string;
-        };
-      }>;
+      items?: Array<{ id?: { videoId?: string } }>;
     };
-
-    const items = searchData.items || [];
-    const videoIds = items.map((i) => i.id?.videoId).filter((id): id is string => Boolean(id));
-
+    const videoIds = (searchData.items || [])
+      .map((i) => i.id?.videoId)
+      .filter((id): id is string => Boolean(id));
     if (videoIds.length === 0) return [];
 
-    // Fetch video statistics
-    const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${videoIds.join(
-      ","
+    const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${encodeURIComponent(
+      videoIds.join(",")
     )}&key=${encodeURIComponent(apiKey)}`;
 
-    const statsRes = await fetch(statsUrl);
+    const statsRes = await fetch(statsUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
     if (!statsRes.ok) return [];
 
     const statsData = (await statsRes.json()) as {
@@ -81,11 +70,7 @@ export async function searchYouTubeVideos(
           publishedAt?: string;
           tags?: string[];
         };
-        statistics?: {
-          viewCount?: string;
-          likeCount?: string;
-          commentCount?: string;
-        };
+        statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
       }>;
     };
 
@@ -101,40 +86,32 @@ export async function searchYouTubeVideos(
       tags: v.snippet?.tags || [],
     }));
   } catch (err) {
-    console.error("Error searching YouTube videos:", err);
+    console.warn("YouTube search error:", err instanceof Error ? err.message : "unknown");
     return [];
   }
 }
 
-/**
- * Fetches real competitor channel statistics, recent video view counts, and upload frequency.
- */
 export async function getYouTubeChannelIntel(channelQuery: string): Promise<YouTubeChannelInfo | null> {
   const apiKey = config.youtubeApiKey;
   if (!apiKey) return null;
 
   try {
-    // 1. Search for channel
     const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(
       channelQuery
     )}&maxResults=1&key=${encodeURIComponent(apiKey)}`;
-
-    const searchRes = await fetch(searchUrl);
+    const searchRes = await fetch(searchUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
     if (!searchRes.ok) return null;
 
     const searchData = (await searchRes.json()) as {
-      items?: Array<{ id?: { channelId?: string }; snippet?: { title?: string } }>;
+      items?: Array<{ id?: { channelId?: string } }>;
     };
-
     const channelId = searchData.items?.[0]?.id?.channelId;
     if (!channelId) return null;
 
-    // 2. Get channel details & uploads playlist
-    const channelUrl = `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&id=${channelId}&key=${encodeURIComponent(
-      apiKey
-    )}`;
-
-    const channelRes = await fetch(channelUrl);
+    const channelUrl = `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&id=${encodeURIComponent(
+      channelId
+    )}&key=${encodeURIComponent(apiKey)}`;
+    const channelRes = await fetch(channelUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
     if (!channelRes.ok) return null;
 
     const channelData = (await channelRes.json()) as {
@@ -144,7 +121,6 @@ export async function getYouTubeChannelIntel(channelQuery: string): Promise<YouT
         contentDetails?: { relatedPlaylists?: { uploads?: string } };
       }>;
     };
-
     const channel = channelData.items?.[0];
     if (!channel) return null;
 
@@ -159,24 +135,23 @@ export async function getYouTubeChannelIntel(channelQuery: string): Promise<YouT
     let uploadFrequencyDays = 7;
 
     if (uploadsPlaylistId) {
-      const playlistUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsPlaylistId}&maxResults=8&key=${encodeURIComponent(
-        apiKey
-      )}`;
-      const playlistRes = await fetch(playlistUrl);
+      const playlistUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${encodeURIComponent(
+        uploadsPlaylistId
+      )}&maxResults=8&key=${encodeURIComponent(apiKey)}`;
+      const playlistRes = await fetch(playlistUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
       if (playlistRes.ok) {
         const playlistData = (await playlistRes.json()) as {
-          items?: Array<{ snippet?: { title?: string; publishedAt?: string; resourceId?: { videoId?: string } } }>;
+          items?: Array<{ snippet?: { resourceId?: { videoId?: string } } }>;
         };
-
         const vIds = (playlistData.items || [])
           .map((i) => i.snippet?.resourceId?.videoId)
           .filter((id): id is string => Boolean(id));
 
         if (vIds.length > 0) {
-          const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${vIds.join(
-            ","
+          const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${encodeURIComponent(
+            vIds.join(",")
           )}&key=${encodeURIComponent(apiKey)}`;
-          const statsRes = await fetch(statsUrl);
+          const statsRes = await fetch(statsUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
           if (statsRes.ok) {
             const statsData = (await statsRes.json()) as {
               items?: Array<{ snippet?: { title?: string; publishedAt?: string }; statistics?: { viewCount?: string } }>;
@@ -186,20 +161,16 @@ export async function getYouTubeChannelIntel(channelQuery: string): Promise<YouT
               views: Number(v.statistics?.viewCount || 0),
               publishedAt: v.snippet?.publishedAt || "",
             }));
-
             if (recentVideos.length > 0) {
               const total = recentVideos.reduce((acc, cur) => acc + cur.views, 0);
               avgRecentViews = Math.round(total / recentVideos.length);
-
-              if (recentVideos.length >= 2) {
-                const dates = recentVideos
-                  .map((v) => new Date(v.publishedAt).getTime())
-                  .filter((t) => !isNaN(t))
-                  .sort((a, b) => b - a);
-                if (dates.length >= 2) {
-                  const dayDiff = (dates[0] - dates[dates.length - 1]) / (1000 * 60 * 60 * 24);
-                  uploadFrequencyDays = Math.max(1, Math.round(dayDiff / (dates.length - 1)));
-                }
+              const dates = recentVideos
+                .map((v) => new Date(v.publishedAt).getTime())
+                .filter((t) => !Number.isNaN(t))
+                .sort((a, b) => b - a);
+              if (dates.length >= 2) {
+                const dayDiff = (dates[0] - dates[dates.length - 1]) / (1000 * 60 * 60 * 24);
+                uploadFrequencyDays = Math.max(1, Math.round(dayDiff / (dates.length - 1)));
               }
             }
           }
@@ -218,69 +189,47 @@ export async function getYouTubeChannelIntel(channelQuery: string): Promise<YouT
       uploadFrequencyDays,
     };
   } catch (err) {
-    console.error("Error getting channel intel:", err);
+    console.warn("YouTube channel intel error:", err instanceof Error ? err.message : "unknown");
     return null;
   }
 }
 
-/**
- * Helper to decode HTML entities in YouTube titles like &amp; &#39;
- */
-function decodeHtmlEntities(str: string): string {
+export function decodeHtmlEntities(str: string): string {
   return str
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
     .replace(/&apos;/g, "'")
-    .replace(/&nbsp;/g, " ");
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_m, dec: string) => String.fromCharCode(Number(dec)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16)));
 }
 
-/**
- * Format numbers into human-readable view counts e.g. 1.2M, 450K
- */
 export function formatViews(views: number): string {
   if (views >= 1_000_000) {
-    return (views / 1_000_000).toFixed(1).replace(/\.0$/, "") + "M views";
+    return `${(views / 1_000_000).toFixed(1).replace(/\.0$/, "")}M views`;
   }
   if (views >= 1_000) {
-    return (views / 1_000).toFixed(0) + "K views";
+    return `${Math.round(views / 1_000)}K views`;
   }
-  return views + " views";
+  return `${views} views`;
 }
 
-/**
- * Fetches real-time YouTube search autocomplete suggestions.
- * Completely free, no API key required, zero quota usage.
- */
 export async function getYouTubeSuggestions(query: string): Promise<string[]> {
   const clean = query.trim();
   if (!clean) return [];
 
   try {
     const url = `https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=${encodeURIComponent(clean)}`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
-
     const res = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
-      signal: controller.signal,
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(6000),
     });
-    clearTimeout(timeout);
-
     if (!res.ok) return [];
-
     const data = (await res.json()) as [string, string[]];
-    if (Array.isArray(data) && Array.isArray(data[1])) {
-      return data[1].slice(0, 12);
-    }
-    return [];
-  } catch (err) {
-    console.warn("YouTube suggestions fetch error:", err);
+    return Array.isArray(data) && Array.isArray(data[1]) ? data[1].slice(0, 12) : [];
+  } catch {
     return [];
   }
 }
-

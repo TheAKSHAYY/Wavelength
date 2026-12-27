@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { generateShortsBlueprint } from "../services/shortsIntelligence.js";
 import { generateShortsStrategy } from "../services/shortsStrategy.js";
 import { generateShortsProduction } from "../services/shortsProduction.js";
 import { evaluateShortsQuality, extractTopicKeywords } from "../services/shortsQuality.js";
 import { validateTimeline, parseTimeRange, validateStage1Strategy } from "../services/shortsValidation.js";
-import { repairShortsBlueprint } from "../services/shortsRepair.js";
 
-describe("Two-Stage Shorts Intelligence Pipeline", () => {
+const runLive = Boolean(process.env.RUN_LIVE_AI_TESTS);
+
+describe.skipIf(!runLive)("Two-Stage Shorts Intelligence Pipeline (live)", () => {
   it("executes Stage 1 Content Strategist with topic-isolated keywords and hooks", async () => {
     const strategy = await generateShortsStrategy({
       topic: "How does photosynthesis work?",

@@ -144,7 +144,7 @@ async function runThumbnailDesignerAudit() {
       console.log(`     - Story Immediacy: ${output.qa.storyImmediacy.passed ? "✅" : "❌"}`);
       console.log(`     - Text Brevity: ${output.qa.textBrevity.passed ? "✅" : "❌"} (${output.qa.textBrevity.wordCount} words)`);
       console.log(`     - Mobile Readability: ${output.qa.mobileReadability.passed ? "✅" : "❌"}`);
-      console.log(`     - Accuracy: ${output.qa.accuracyCheck.passed ? "✅" : "❌"}`);
+      console.log(`     - Composition Balance: ${output.qa.compositionBalance.passed ? "✅" : "❌"}`);
       console.log(`     - Overall Verdict: ${output.qa.overallVerdict}`);
 
       // Semantic Checks

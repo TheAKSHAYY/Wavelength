@@ -12,13 +12,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-token-accent text-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-token-accent border-transparent",
+    "bg-token-accent text-token-accent-fg hover:opacity-90 focus-visible:ring-2 focus-visible:ring-token-accent border-transparent",
   secondary:
     "bg-token-surface-2 text-token-text border-token-border hover:bg-token-surface-3 focus-visible:ring-2 focus-visible:ring-token-accent",
   ghost:
     "bg-transparent text-token-text-secondary border-transparent hover:bg-token-surface-2 focus-visible:ring-2 focus-visible:ring-token-accent",
   danger:
-    "bg-token-accent-red text-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-token-accent-red border-transparent",
+    "bg-token-accent-red text-[#0B0B0F] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-token-accent-red border-transparent",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

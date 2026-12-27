@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import type { ChangeEvent, KeyboardEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { isPlaceholderTopic } from "../lib/project";
 import {
   Clapperboard,
   Sparkles,
@@ -39,7 +40,11 @@ import {
   Square,
 } from "lucide-react";
 import { useTask } from "../lib/hooks";
+import { api } from "../lib/client";
 import { useStore } from "../lib/store";
+import { projectPreferences } from "../lib/creator";
+import CreatorNote from "../components/CreatorNote";
+import { defaultLanguage, LANGUAGE_OPTIONS } from "../lib/language";
 import { ErrorBanner } from "../components/SharedUI";
 import ProjectWorkflowBar from "../components/ProjectWorkflowBar";
 import type {
@@ -115,14 +120,17 @@ const QUICK_TEMPLATES: QuickTemplate[] = [
 export default function ShortsPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { activeProject, updateProject, createProject, setCurrentProject } = useStore();
+  const { user, activeProject, updateProject, createProject, setCurrentProject } = useStore();
+  const { audience, tone } = projectPreferences(user, activeProject);
   const state = (location.state || {}) as { topic?: string; title?: string; angle?: string; projectId?: string };
 
   const [topic, setTopic] = useState(state.topic || state.title || activeProject?.topic || activeProject?.title || "");
   const [creatorMode, setCreatorMode] = useState<ShortsCreatorMode>(activeProject?.creatorMode || "Educator");
   const [duration, setDuration] = useState<ShortsDuration>("45s");
   const [researchMode, setResearchMode] = useState(false);
-  const [language, setLanguage] = useState<"English" | "Hindi" | "Hinglish">(activeProject?.language || "English");
+  const [language, setLanguage] = useState<"English" | "Hindi" | "Hinglish">(
+    activeProject?.language || defaultLanguage()
+  );
 
   const [blueprint, setBlueprint] = useState<ShortsBlueprintOutput | null>(() => {
     if (activeProject?.shorts && activeProject.shorts.length > 0) {
@@ -145,287 +153,61 @@ export default function ShortsPage() {
   const [prompterFontSize, setPrompterFontSize] = useState<"sm" | "md" | "lg">("md");
   const [prompterElapsed, setPrompterElapsed] = useState<number>(0);
   const prompterBodyRef = useRef<HTMLDivElement>(null);
-  const prompterScrollInterval = useRef<number | null>(null);
+  const prompterRafRef = useRef<number | null>(null);
   const prompterTimerInterval = useRef<number | null>(null);
+  const autoGenTopicRef = useRef<string | null>(null);
 
   // Filming checklist check marks
   const [checklistChecks, setChecklistChecks] = useState<Record<number, boolean>>({});
 
-  const { loading, error, run, clearError } = useTask();
+  const { loading, error, errorDetail, run, clearError } = useTask();
 
-  // Helper to construct a typed fallback blueprint if API endpoint is unreachable or needs instant preview
-  const createFallbackBlueprint = (
-    q: string,
-    mode: ShortsCreatorMode,
-    dur: ShortsDuration,
-    lang: "English" | "Hindi" | "Hinglish"
-  ): ShortsBlueprintOutput => {
-    const isHindi = lang === "Hindi";
-    const isHinglish = lang === "Hinglish";
-
-    const hookOptions = [
-      {
-        id: "hook_1",
-        type: "Contradiction" as const,
-        hookText: isHindi
-          ? "अगर आपको लगता है कि ज़्यादा मेहनत से ज़्यादा व्यूज़ आते हैं, तो आप ग़लत हैं।"
-          : isHinglish
-          ? "Agar aapko lagta hai ki hard work se views aate hain, toh aap galat soch rahe hain."
-          : "If you think writing more code makes you a better developer, you are dead wrong.",
-        whyItWorks: "Pattern interrupt that contradicts common intuition, creating instant cognitive dissonance in 0-3s.",
-      },
-      {
-        id: "hook_2",
-        type: "Curiosity" as const,
-        hookText: isHindi
-          ? "यह एक छोटी सी तरकीब आपके पूरे काम का तरीक़ा हमेशा के लिए बदल देगी।"
-          : isHinglish
-          ? "Yeh ek simple secret aapka creator career hamesha ke liye badal dega."
-          : "There is one counter-intuitive rule the top 1% use that nobody talks about.",
-        whyItWorks: "High-curiosity open loop withholding key information until the viewer watches.",
-      },
-      {
-        id: "hook_3",
-        type: "Direct Question" as const,
-        hookText: isHindi
-          ? "क्या आप भी वही 3 ग़लतियां कर रहे हैं जो हर नया क्रिएटर करता है?"
-          : isHinglish
-          ? "Kya aap bhi wahi 3 mistakes kar rahe hain jo 90% creators karte hain?"
-          : "Are you still making this costly mistake without even realizing it?",
-        whyItWorks: "Direct viewer address creating FOMO and an urgent need to verify their own behavior.",
-      },
-    ];
-
-    const timeline: ShortsScene[] = [
-      {
-        sceneNumber: 1,
-        timeRange: "0:00 - 0:04",
-        shotType: "Close-Up Direct Address",
-        productionMethod: "SHOOT YOURSELF",
-        voiceover: hookOptions[0].hookText,
-        visual: "Creator leans directly into lens, high energy delivery with slight camera punch-in on key word.",
-        onScreenText: {
-          text: isHinglish ? "DON'T MAKE THIS MISTAKE" : "THE TRUTH ABOUT SUCCESS",
-          style: "Hook Headline",
-          emphasisWords: ["MISTAKE", "TRUTH"],
-        },
-        editingNote: "Hard zoom-in at 0.8s on the word 'wrong'. Fast text bounce inside 9:16 safe zone.",
-        sfx: "Sub bass drop + subtle record scratch",
-        musicCue: "Sharp silence cut on opening word, beat drops at 0:04",
-      },
-      {
-        sceneNumber: 2,
-        timeRange: "0:04 - 0:14",
-        shotType: "POV Screen Record / Fast Graphic",
-        productionMethod: "SCREEN RECORD",
-        voiceover: isHindi
-          ? "ज़्यादातर लोग घंटों मेहनत करते हैं बिना यह समझे कि एल्गोरिदम और दर्शक वास्तव में क्या चाहते हैं।"
-          : isHinglish
-          ? "Most people 10 ghante lagate hain bina samjhe ki actual output aur viewer psychology kya chahti hai."
-          : "Most people spend 40 hours a week optimizing for the wrong metrics without understanding the core bottleneck.",
-        visual: "Rapid B-roll screen recording showing high effort with zero retention vs. smart streamlined execution.",
-        onScreenText: {
-          text: "80% EFFORT WASTED",
-          style: "Stat Callout",
-          emphasisWords: ["80%", "WASTED"],
-        },
-        editingNote: "Cut every 1.6s. Add sound design clicks on each highlighted stat.",
-        sfx: "Digital mouse clicks + typewriter clack",
-        musicCue: "Energetic lo-fi tech groove starts rising in intensity",
-      },
-      {
-        sceneNumber: 3,
-        timeRange: "0:14 - 0:28",
-        shotType: "Medium Talking Head + Over-the-shoulder Asset",
-        productionMethod: "SHOOT YOURSELF",
-        voiceover: isHindi
-          ? "असली चाबी है: सही सिस्टम बनाना। जब आप सही तरीक़ा अपनाते हैं, तो कम समय में दस गुना बेहतर परिणाम मिलते हैं।"
-          : isHinglish
-          ? "Real game yeh hai: Leverage systems over brute force. Jab aap sahi formula use karte ho, toh time aadha aur impact 10x hota hai."
-          : "The real leverage is ruthless simplification. When you build the right mental model, you achieve 10x results in half the time.",
-        visual: "Split screen: left side shows complex chaotic workflow crossed out in red; right side shows clean 3-step framework.",
-        onScreenText: {
-          text: "THE 10X LEVERAGE RULE",
-          style: "Keyword Badge",
-          emphasisWords: ["10X", "LEVERAGE"],
-        },
-        editingNote: "Slide-in graphics with motion blur. Color shift from muted gray to vibrant coral.",
-        sfx: "Quick whoosh transition + positive bell chime",
-        musicCue: "Bassline progression builds anticipation toward the conclusion",
-      },
-      {
-        sceneNumber: 4,
-        timeRange: "0:28 - 0:40",
-        shotType: "High-Energy Close-Up + Direct CTA",
-        productionMethod: "SHOOT YOURSELF",
-        voiceover: isHindi
-          ? "अगली बार शुरुआत करने से पहले इस एक नियम को याद रखें। कमेंट में बताएं कि आप किस चीज़ पर काम कर रहे हैं।"
-          : isHinglish
-          ? "Next time aap start karo toh pehle yeh check zaroor karna. Comments mein batao aapka favorite framework kaunsa hai!"
-          : "Next time you start your project, test this one rule first. Comment below which approach you're using today!",
-        visual: "Creator smiles, direct eye contact with lens, points down toward the comment section seamlessly.",
-        onScreenText: {
-          text: "TRY THIS TODAY · COMMENT BELOW",
-          style: "Minimal",
-          emphasisWords: ["TODAY", "COMMENT"],
-        },
-        editingNote: "Loop cue: the final sentence bridges naturally back into the opening hook for seamless repeat viewing.",
-        sfx: "Pop sound on comment arrow badge + smooth audio tail",
-        musicCue: "Track fades smoothly on loop point",
-      },
-    ];
-
-    const fullVoiceover = timeline.map((s) => s.voiceover).join(" ");
-    const words = fullVoiceover.split(/\s+/).filter(Boolean).length;
-    const estSec = dur === "15s" ? 15 : dur === "30s" ? 30 : dur === "45s" ? 42 : 55;
-
-    return {
-      topic: q,
-      platform: "YouTube Shorts",
-      strategy: {
-        contentAngle: "High-Energy Counter-Intuitive Framework",
-        whyThisAngleWorks: "Challenges conventional creator wisdom within the first 3 seconds, sustaining viewer curiosity through practical demonstration.",
-        targetAudience: "Ambitious creators, developers, and knowledge-seekers scrolling vertical feed",
-        goal: "Maximize 100%+ View Retention & Comments",
-        tone: "High energy, authoritative, approachable",
-        creatorMode: mode,
-        estimatedWords: words,
-        pacing: "145 WPM · High-Energy Pace",
-      },
-      hooks: {
-        options: hookOptions,
-        selectedHookId: "hook_1",
-        selectedHookText: hookOptions[0].hookText,
-        selectionRationale: "Strongest emotional pattern interrupt with zero preamble.",
-      },
-      script: {
-        fullVoiceover,
-        wordCount: words,
-        estimatedSeconds: estSec,
-        durationFormatted: `${estSec}s`,
-      },
-      timeline,
-      editing: {
-        pacing: "Fast cutting rhythm every 1.5 - 2.2 seconds",
-        cutFrequency: "1.8s average scene change",
-        transitions: ["Hard punch zoom", "Quick directional whoosh", "Split screen reveal"],
-        captionStrategy: {
-          style: "Word-by-word active bounce",
-          colorScheme: { active: "#FF6B4A", default: "#FFFFFF" },
-          highlightKeywords: ["MISTAKE", "TRUTH", "10X", "LEVERAGE", "SYSTEMS"],
-        },
-        audioDirection: {
-          voiceStyle: "Crisp conversational direct address, punchy consonants, no filler words",
-          musicGenre: "Lo-Fi Tech Chill / Fast Instrumental Boom Bap",
-          musicMood: "Rhythmic, confident, driving momentum",
-          targetBpm: 124,
-          intensityCurve: "Instant drop on 0:04, steady drive, crescendo at 0:28",
-          sfxList: [
-            { time: "0:01", sfx: "Sub Bass Drop", purpose: "Anchor verbal hook" },
-            { time: "0:04", sfx: "Tape Stop / Silence", purpose: "Reset audience attention" },
-            { time: "0:14", sfx: "Camera Whoosh", purpose: "Dynamic scene change" },
-            { time: "0:28", sfx: "Bell Chime", purpose: "Affirm key takeaway" },
-          ],
-        },
-      },
-      production: {
-        beforeRecording: [
-          "Set camera/phone to 4K 24fps or 1080p 60fps vertical 9:16",
-          "Position camera lens at eye level (35% from top of screen)",
-          "Check audio levels: lavalier mic 6 inches below mouth, peak at -6dB",
-          "Ensure high-contrast key light on face, no distracting background clutter",
-          "Keep text elements and action strictly within 9:16 Safe Zones",
-        ],
-        duringRecording: [
-          "Start speaking before hitting the record button (zero dead air at 0.0s)",
-          "Over-enunciate consonants for clear mobile speaker reproduction",
-          "Maintain unwavering direct eye contact with the camera lens",
-          "Record 3 takes of the opening hook with varying emotional intensity",
-        ],
-        afterRecording: [
-          "Cut out all breath pauses longer than 0.2 seconds",
-          "Apply word-by-word bounce subtitles with coral keyword accents",
-          "Add seamless audio loop point so video loops smoothly",
-          "Pin an interactive open question in the YouTube comments immediately",
-        ],
-      },
-      finalAiEditorPrompt: `Create a high-retention 9:16 YouTube Short on "${q}". Pacing: 145 WPM. Cut frequency: every 1.8s. Apply active word-by-word subtitle bounce with coral (#FF6B4A) highlights. Use upbeat 124 BPM tech beat with sub bass punch-in at 0:01.`,
-      qualityAssessment: {
-        humanTestPassed: true,
-        specificityScore: 94,
-        durationAccuracy: true,
-        realismVerdict: "Highly actionable vertical video blueprint optimized for YouTube Shorts algorithm.",
-      },
-    };
-  };
-
-  const handleGenerate = async (targetTopic?: string) => {
-    const q = (targetTopic || topic).trim();
+  const handleGenerate = useCallback(async (targetTopic?: string, template?: QuickTemplate) => {
+    const q = (targetTopic ?? topic).trim();
     if (!q) return;
 
+    // A preset starts generation before its state updates have rendered.
+    const selectedMode = template?.creatorMode ?? creatorMode;
+    const selectedLanguage = template?.language ?? language;
     clearError();
     await run(async () => {
-      try {
-        const res = await fetch("/api/generate/shorts-blueprint", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            topic: q,
-            creatorMode,
-            duration,
-            language,
-            researchMode,
-            platform: "YouTube Shorts",
-          }),
-        });
-
-        if (res.ok) {
-          const data: ShortsBlueprintOutput = await res.json();
-          setBlueprint(data);
-          setSelectedHookId(data.hooks.selectedHookId || data.hooks.options[0]?.id || "hook_1");
-          setActiveSceneIndex(0);
-
-          if (activeProject) {
-            updateProject(activeProject.id, {
-              topic: q,
-              language,
-              creatorMode,
-              shorts: [data, ...(activeProject.shorts?.filter((s) => s.topic !== q) || [])],
-              progressPercent: Math.max(activeProject.progressPercent || 0, 75),
-              status: "Ready to Record",
-            });
-          }
-          return;
-        }
-      } catch {
-        // Fallback gracefully below
+      const data = await api.post<ShortsBlueprintOutput>("/api/generate/shorts-blueprint", {
+        topic: q,
+        creatorMode: selectedMode,
+        duration: template?.duration ?? duration,
+        language: selectedLanguage,
+        researchMode,
+        targetAudience: audience,
+        tone,
+        platform: "YouTube Shorts",
+      });
+      if (!Array.isArray(data?.hooks?.options) || !data.script || !data.timeline ||
+          !data.strategy || !data.production || !data.editing) {
+        throw new Error("The Shorts blueprint was incomplete. Please generate it again.");
       }
-
-      // If server route not responding or offline, use deterministic typed blueprint
-      const fallback = createFallbackBlueprint(q, creatorMode, duration, language);
-      setBlueprint(fallback);
-      setSelectedHookId("hook_1");
+      setBlueprint(data);
+      setSelectedHookId(data.hooks.selectedHookId || data.hooks.options[0]?.id || "hook_1");
       setActiveSceneIndex(0);
 
       if (activeProject) {
         updateProject(activeProject.id, {
           topic: q,
-          language,
-          creatorMode,
-          shorts: [fallback, ...(activeProject.shorts?.filter((s) => s.topic !== q) || [])],
+          language: selectedLanguage,
+          creatorMode: selectedMode,
+          shorts: [data, ...(activeProject.shorts?.filter((s) => s.topic !== q) || [])],
           progressPercent: Math.max(activeProject.progressPercent || 0, 75),
           status: "Ready to Record",
         });
       }
     });
-  };
+  }, [activeProject, audience, clearError, creatorMode, duration, language, researchMode, run, tone, topic, updateProject]);
 
   const handleSelectTemplate = (tpl: QuickTemplate) => {
     setTopic(tpl.topic);
     setCreatorMode(tpl.creatorMode);
     setDuration(tpl.duration);
     setLanguage(tpl.language);
-    handleGenerate(tpl.topic);
+    void handleGenerate(tpl.topic, tpl);
   };
 
   const handleSaveToProject = () => {
@@ -511,16 +293,23 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${(blueprint.topic || "shorts_blueprint").replace(/[^a-z0-9]/gi, "_").toLowerCase()}_9x16.md`;
+    a.download = `${(blueprint.topic || "shorts_blueprint").replace(/[^\p{L}\p{M}\p{N}]+/gu, "_").toLowerCase()}_9x16.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   useEffect(() => {
-    if ((state.topic || state.title) && !blueprint) {
-      handleGenerate(state.topic || state.title);
+    const incoming = (state.topic || state.title || "").trim();
+    if (
+      incoming &&
+      !isPlaceholderTopic(incoming) &&
+      !blueprint &&
+      autoGenTopicRef.current !== incoming
+    ) {
+      autoGenTopicRef.current = incoming;
+      void handleGenerate(incoming);
     }
-  }, [state.topic, state.title]);
+  }, [blueprint, handleGenerate, state.title, state.topic]);
 
   const copyToClipboard = async (text: string, sectionKey: string) => {
     try {
@@ -532,10 +321,10 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
     }
   };
 
-  // Teleprompter auto-scroll engine
+  // Smooth requestAnimationFrame teleprompter auto-scroll engine
   useEffect(() => {
     if (!showTeleprompter) {
-      if (prompterScrollInterval.current) clearInterval(prompterScrollInterval.current);
+      if (prompterRafRef.current !== null) cancelAnimationFrame(prompterRafRef.current);
       if (prompterTimerInterval.current) clearInterval(prompterTimerInterval.current);
       setPrompterPlaying(false);
       setPrompterElapsed(0);
@@ -543,23 +332,25 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
     }
 
     if (prompterPlaying) {
-      const scrollStep = Math.max(1, Math.round(prompterSpeed * 1.6));
-      prompterScrollInterval.current = window.setInterval(() => {
+      let lastTs = performance.now();
+      const pxPerSec = Math.max(24, prompterSpeed * 52);
+      const step = (ts: number) => {
+        const dt = (ts - lastTs) / 1000;
+        lastTs = ts;
         if (prompterBodyRef.current) {
-          prompterBodyRef.current.scrollTop += scrollStep;
+          prompterBodyRef.current.scrollTop += pxPerSec * dt;
         }
-      }, 30);
+        prompterRafRef.current = requestAnimationFrame(step);
+      };
+      prompterRafRef.current = requestAnimationFrame(step);
 
       prompterTimerInterval.current = window.setInterval(() => {
         setPrompterElapsed((s) => s + 1);
       }, 1000);
-    } else {
-      if (prompterScrollInterval.current) clearInterval(prompterScrollInterval.current);
-      if (prompterTimerInterval.current) clearInterval(prompterTimerInterval.current);
     }
 
     return () => {
-      if (prompterScrollInterval.current) clearInterval(prompterScrollInterval.current);
+      if (prompterRafRef.current !== null) cancelAnimationFrame(prompterRafRef.current);
       if (prompterTimerInterval.current) clearInterval(prompterTimerInterval.current);
     };
   }, [showTeleprompter, prompterPlaying, prompterSpeed]);
@@ -711,26 +502,29 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
             </button>
 
             <button
+              type="button"
               onClick={handleSaveToProject}
               className="btn btn-secondary"
               style={{ fontSize: 13, gap: 6 }}
+              title="Attaches this generated blueprint into your active project (workspace auto-save only stores draft state)."
             >
-              {savedSuccess ? <Check size={14} color="var(--accent-mint)" /> : <Save size={14} />}
-              {savedSuccess ? "Saved to Project!" : "Save Blueprint"}
+              {savedSuccess ? <Check size={14} color="var(--accent-mint)" aria-hidden="true" /> : <Save size={14} aria-hidden="true" />}
+              {savedSuccess ? "Saved in Project ✓" : "Save Blueprint to Project"}
             </button>
 
             <button
+              type="button"
               onClick={() => navigate("/packaging", { state: { projectId: activeProject?.id, topic: blueprint.topic } })}
-              className="btn btn-primary"
+              className="btn btn-secondary"
               style={{ fontSize: 13, gap: 6 }}
             >
-              <Layers size={14} /> Packaging & Titles →
+              <Layers size={14} aria-hidden="true" /> Title & Thumbnail →
             </button>
           </div>
         )}
       </div>
 
-      {error && <ErrorBanner error={error} onDismiss={clearError} />}
+      {error && <ErrorBanner detail={errorDetail} error={error} onRetry={() => handleGenerate()} onDismiss={clearError} />}
 
       {/* ── 3. Configuration & Generation Card ─────────────────────── */}
       <div
@@ -852,9 +646,7 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                 fontSize: 13,
               }}
             >
-              <option value="English">English (Global Pacing)</option>
-              <option value="Hinglish">Hinglish (Indian Creator Blend)</option>
-              <option value="Hindi">Hindi (Spoken Hindi)</option>
+              {LANGUAGE_OPTIONS.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
 
@@ -870,6 +662,8 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
             </label>
           </div>
         </div>
+
+        <CreatorNote />
 
         {/* Quick Indian Creator Starter Presets (Shows when no blueprint generated yet) */}
         {!blueprint && (
@@ -1794,3 +1588,4 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
     </div>
   );
 }
+

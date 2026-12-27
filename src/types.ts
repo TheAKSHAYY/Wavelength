@@ -54,6 +54,11 @@ export interface CalendarEntry {
   day: string;
   type: string;
   title: string;
+  topic?: string;
+  status?: "Draft" | "Ready" | "Scheduled" | "Published";
+  hasThumbnail?: boolean;
+  hasScript?: boolean;
+  scheduledDate?: string;
 }
 
 export interface Alert {
@@ -179,6 +184,7 @@ export interface User {
   tone?: string;
   youtube_channel_id?: string;
   upload_goal?: string;
+  creator_brief?: string;
   social_links?: SocialLinks;
   created_at?: string;
 }
@@ -239,6 +245,7 @@ export interface Project {
   progressPercent: number;
   
   targetAudience?: string;
+  preferenceMode?: "overrides";
   language?: "English" | "Hindi" | "Hinglish";
   tone?: string;
   creatorMode?: ShortsCreatorMode;

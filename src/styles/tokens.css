@@ -10,10 +10,10 @@
   --bg-alt:           #14141A;
   --bg-dot:           rgba(255, 107, 74, 0.04);
 
-  /* ── 3-Level Text System Only ─────────────────────────────────────────── */
+  /* ── 3-Level Text System (WCAG AA >= 4.5:1 verified) ───────────────────── */
   --text-primary:     #F5F5F7;
-  --text-secondary:   #9A9AA8;
-  --text-tertiary:    #686878;
+  --text-secondary:   #A8A8B8;
+  --text-tertiary:    #8E8EA0;
   --text:             var(--text-primary);
   --text-muted:       var(--text-secondary);
   --text-dim:         var(--text-tertiary);
@@ -34,14 +34,23 @@
   --border-light:     #3A3A48;
   --border-subtle:    #1F1F27;
   --border-glow:      rgba(255, 107, 74, 0.35);
+  --btn-secondary-border: #66667D; /* >= 3.03:1 on all dark surfaces (WCAG 1.4.11) */
 
-  /* ── Accent System (Coral) ────────────────────────────────────────────── */
+  /* ── Accent System — Strict Color-Theory Roles ────────────────────────── */
+  /* Coral (Hue 11°): ACT — primary forward CTAs only */
   --accent:           #FF6B4A;
   --accent-primary:   #FF6B4A;
   --accent-hover:     #FF8566;
   --accent-light:     #FF8566;
   --accent-dark:      #E55535;
-  --accent-foreground:#FFFFFF;
+  /* Dark ink on #FF6B4A = 6.97:1 contrast (passes WCAG AA; white was 2.82:1) */
+  --accent-foreground:#0B0B0F;
+
+  /* Studio Teal (Hue 172°, split-complement): SELECTED / TOGGLE / ACTIVE VIEW */
+  --select:           #2DD4BF;
+  --select-ink:       #5EEAD4;
+  --select-dim:       rgba(45, 212, 191, 0.13);
+  --select-border:    rgba(45, 212, 191, 0.58);
 
   /* Extended semantic palette */
   --accent-mint:      #34D399; /* success */
@@ -105,8 +114,8 @@
   --text:             #14141A;
   --text-primary:     #0B0B0F;
   --text-secondary:   #3A3A48;
-  --text-muted:       #686878;
-  --text-dim:         #9A9AA8;
+  --text-muted:       #525263;
+  --text-dim:         #646476;
 
   --surface-0:        #FFFFFF;
   --surface-1:        #FFFFFF;
@@ -122,13 +131,19 @@
   --border-light:     #D0D0DC;
   --border-subtle:    #EEEEF5;
   --border-glow:      rgba(255, 107, 74, 0.35);
+  --btn-secondary-border: #8B8B9E;
 
   --accent:           #FF6B4A;
   --accent-primary:   #FF6B4A;
   --accent-light:     #FF8566;
   --accent-dark:      #E55535;
   --accent-hover:     #FF8566;
-  --accent-foreground:#FFFFFF;
+  --accent-foreground:#0B0B0F;
+
+  --select:           #0F766E;
+  --select-ink:       #0F766E;
+  --select-dim:       rgba(13, 148, 136, 0.10);
+  --select-border:    rgba(15, 118, 110, 0.55);
 
   --accent-mint:      #059669;
   --accent-amber:     #D97706;
@@ -217,7 +232,7 @@
 
   /* Layout */
   --sidebar-width:     240px;
-  --sidebar-collapsed: 68px;
+  --sidebar-collapsed: 78px;
   --topbar-height:     64px;
 
   /* ── Ratio 1.25 Type Scale: 14 / 16 / 20 / 25 / 31 / 39 / 49 / 61px ──── */

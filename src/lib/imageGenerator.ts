@@ -1,6 +1,4 @@
-/**
- * Wavelength High-Fidelity AI Image & Thumbnail Generator Helper
- */
+import { api } from "./client";
 
 export interface ImageGeneratorOptions {
   width?: number;
@@ -25,31 +23,26 @@ export const THUMBNAIL_PRESETS = [
   {
     name: "Split Comparison Versus",
     stylePrompt: "side-by-side vertical split composition with contrasting lighting tones on each side",
-    desc: "Head-to-head versus battles, migrations, and direct visual comparisons",
+    desc: "Head-to-head versus battles and direct visual comparisons",
   },
   {
     name: "Documentary Film Still",
     stylePrompt: "cinematic film still, volumetric natural light, realistic depth of field",
-    desc: "Documentary & deep-dive cinematic storytelling aesthetic",
+    desc: "Documentary and deep-dive cinematic storytelling aesthetic",
   },
   {
     name: "Clean Minimalist Studio",
     stylePrompt: "clean directional lighting, minimalist uncluttered backdrop, soft directional shadows",
-    desc: "Clean, elegant, distraction-free focal presentation",
+    desc: "Clean, distraction-free focal presentation",
   },
 ];
 
-/**
- * Generates a direct FLUX AI image URL for YouTube thumbnails and graphics.
- * @param prompt Text prompt describing visual
- * @param options Optional dimensions, model, seed, negativePrompt
- */
 export function generateImageUrl(
   prompt: string,
   options: ImageGeneratorOptions = {}
 ): string {
   const {
-    width = 1280, // Default YouTube 16:9 standard
+    width = 1280,
     height = 720,
     model = "flux",
     seed = Math.floor(Math.random() * 1_000_000),
@@ -64,123 +57,66 @@ export function generateImageUrl(
   if (negativePrompt && negativePrompt.trim()) {
     url += `&negative=${encodeURIComponent(negativePrompt.trim())}`;
   }
-
   return url;
 }
 
 export interface GenerateImageParams {
   prompt: string;
+  style?: string;
   negativePrompt?: string;
-  width?: number;
-  height?: number;
-  seed?: number;
 }
 
 export interface GenerateImageResult {
   imageUrl: string;
-  provider: "nano-banana-lite" | "imagen" | "flux" | "direct";
+  provider: "nano-banana";
 }
 
 /**
- * Robust, provider-agnostic image generator with automated multi-tier fallback.
+ * Generates an image exclusively via the authenticated backend pipeline.
+ * Propagates real auth/quota/network errors instead of silently bypassing auth.
  */
 export async function fetchGeneratedImage(
   params: GenerateImageParams
 ): Promise<GenerateImageResult> {
-  const width = params.width || 1280;
-  const height = params.height || 720;
-  const seed = params.seed || Math.floor(Math.random() * 1_000_000);
+  const data = await api.post<{
+    image: string;
+    provider: GenerateImageResult["provider"];
+  }>("/api/gemini/generate-image", {
+    prompt: params.prompt,
+    style: params.style,
+    negativePrompt: params.negativePrompt,
+  });
 
-  // 1. Try server backend route (/api/gemini/generate-image with Nano Banana Pro / Imagen 3 / 16:9 FLUX)
-  try {
-    const res = await fetch("/api/gemini/generate-image", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        prompt: params.prompt,
-        negativePrompt: params.negativePrompt,
-      }),
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      if (data.image && typeof data.image === "string") {
-        return {
-          imageUrl: data.image,
-          provider: data.provider || (data.image.startsWith("data:") ? "imagen" : "flux"),
-        };
-      }
-      } else {
-        console.error("[IMAGE GENERATOR] Server returned non-ok status:", res.status, res.statusText);
-        try {
-          const errData = await res.text();
-          console.error("[IMAGE GENERATOR] Server error body:", errData);
-        } catch {
-          // ignore error reading body
-        }
-      }
-    } catch (err: any) {
-      console.error("[IMAGE GENERATOR] Network error fetching /api/gemini/generate-image:", err?.message || err);
-    }
-  try {
-    const directUrl = generateImageUrl(params.prompt, {
-      width,
-      height,
-      seed,
-      negativePrompt: params.negativePrompt,
-    });
-
-    await preloadImage(directUrl);
-    return {
-      imageUrl: directUrl,
-      provider: "direct",
-    };
-  } catch (directErr) {
-    console.warn("Direct 16:9 generation failed, attempting client fallback:", directErr);
+  if (data.provider !== "nano-banana" || typeof data.image !== "string" ||
+      !/^data:image\/(jpeg|png|webp);base64,/i.test(data.image)) {
+    throw new Error("Gemini did not return a usable image. Try a more specific topic or upload a photo.");
   }
+  // Keep the current preview in place until the new pixels have decoded.
+  await preloadImage(data.image);
 
-  // 3. Last resort client fallback via Puter.js
-  if (typeof window !== "undefined" && (window as any).puter?.ai?.txt2img) {
-    try {
-      const puterImg = await (window as any).puter.ai.txt2img(params.prompt, { width, height });
-      const src = puterImg?.src || (typeof puterImg === "string" ? puterImg : null);
-      if (src && typeof src === "string") {
-        return {
-          imageUrl: src,
-          provider: "puter-flux" as any,
-        };
-      }
-    } catch (puterErr) {
-      console.warn("Puter AI txt2img fallback error:", puterErr);
-    }
-  }
-
-  const fallbackUrl = generateImageUrl(params.prompt, { width, height, seed });
   return {
-    imageUrl: fallbackUrl,
-    provider: "direct",
+    imageUrl: data.image,
+    provider: data.provider,
   };
 }
 
 /**
- * Preload an image URL into browser cache before displaying
+ * Preload an image URL into browser cache; rejects properly on load failure.
  */
-export async function preloadImage(url: string): Promise<void> {
-  return new Promise((resolve) => {
+export function preloadImage(url: string): Promise<void> {
+  return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => resolve();
-    img.onerror = () => resolve();
+    img.onerror = () => reject(new Error("Failed to load image."));
     img.src = url;
   });
 }
 
-/**
- * Downloads an image from a URL as a JPG file
- */
 export async function downloadImageUrl(url: string, filename: string): Promise<void> {
   try {
     const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const blob = await resp.blob();
     const blobUrl = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -191,6 +127,6 @@ export async function downloadImageUrl(url: string, filename: string): Promise<v
     document.body.removeChild(a);
     window.URL.revokeObjectURL(blobUrl);
   } catch {
-    window.open(url, "_blank");
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 }

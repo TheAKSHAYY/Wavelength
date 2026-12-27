@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { api, ApiError } from "./client";
+import { api } from "./client";
 import { extractJSON } from "./parse";
 
 interface GenerateOptions {
@@ -24,27 +24,30 @@ export function parseModelJSON<T>(schema: z.ZodType<T>, text: string): T {
   return parsed.data;
 }
 
+/**
+ * Calls /api/generate exactly once — no blind 5xx retry storm against the same provider chain.
+ */
 export async function generateJSON<T>(
   schema: z.ZodType<T>,
   options: GenerateOptions
 ): Promise<T> {
-  try {
-    const res = await api.post<{ text: string }>("/api/generate", {
-      system: options.system,
-      prompt: options.prompt,
-      useWebSearch: Boolean(options.useWebSearch),
-    });
-    return parseModelJSON(schema, res.text);
-  } catch (err) {
-    if (err instanceof ApiError && err.status >= 500) {
-      const res = await api.post<{ text: string }>("/api/gemini/generate", {
-        system: options.system,
-        prompt: options.prompt,
-      });
-      return parseModelJSON(schema, res.text);
-    }
-    throw err;
-  }
+  const res = await api.post<{ text: string }>("/api/generate", {
+    system: options.system,
+    prompt: options.prompt,
+    useWebSearch: Boolean(options.useWebSearch),
+  });
+  return parseModelJSON(schema, res.text);
+}
+
+/**
+ * Calls the server-owned /api/generate/research endpoint so prompts cannot be overridden client-side.
+ */
+export async function generateResearchJSON<T>(
+  schema: z.ZodType<T>,
+  input: { topic: string; niche?: string; audience?: string; tone?: string; language?: import("./language").OutputLanguage }
+): Promise<T> {
+  const res = await api.post<{ text: string }>("/api/generate/research", input);
+  return parseModelJSON(schema, res.text);
 }
 
 export function uid(): string {

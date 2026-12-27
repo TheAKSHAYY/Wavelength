@@ -1,6 +1,9 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from "react";
 import { Send, Sparkles, Bot, User as UserIcon, BookOpen, Lightbulb, Compass, Wand2, Trash2 } from "lucide-react";
 import { api } from "../lib/client";
+import { projectPreferences } from "../lib/creator";
+import { defaultLanguage } from "../lib/language";
+import { useStore } from "../lib/store";
 
 interface Message {
   id: string;
@@ -18,7 +21,7 @@ interface SuggestedPrompt {
 const SUGGESTED_PROMPTS: SuggestedPrompt[] = [
   { icon: Sparkles, label: "Make Hook Stronger", prompt: "How can I rewrite the opening hook to create stronger curiosity and stakes in the first 3 seconds?" },
   { icon: Wand2, label: "Make More Conversational", prompt: "Rewrite this segment to sound completely conversational and natural for my audience with zero corporate cliches." },
-  { icon: Compass, label: "Convert to Hinglish", prompt: "Convert this script section into natural Hinglish phrasing for Indian college tech students." },
+  { icon: Compass, label: "Convert to Hinglish", prompt: "Rewrite this script section in natural Hinglish for my audience." },
   { icon: Lightbulb, label: "Turn This Into B-Roll", prompt: "Suggest 3 visual b-roll and screen recording cues that support this point without showing talking head." },
   { icon: BookOpen, label: "Create 3 Variations", prompt: "Generate 3 different creative angles and title variations for this video idea." },
   { icon: Trash2, label: "Shorten This Scene", prompt: "Tighten this scene down by 30% while preserving the core insight." },
@@ -56,7 +59,7 @@ function FormattedContent({ text }: { text: string }) {
           const content = trimmed.replace(/^([•\-*])\s+/, "");
           return (
             <div key={idx} style={{ display: "flex", gap: 8, alignItems: "flex-start", paddingLeft: 4 }}>
-              <span style={{ color: "var(--accent-primary, #38bdf8)", fontWeight: 700, marginTop: 1 }}>•</span>
+              <span style={{ color: "var(--accent)", fontWeight: 700, marginTop: 1 }}>•</span>
               <span style={{ flex: 1 }}>{renderInlineStyles(content)}</span>
             </div>
           );
@@ -67,7 +70,7 @@ function FormattedContent({ text }: { text: string }) {
         if (matchNum) {
           return (
             <div key={idx} style={{ display: "flex", gap: 8, alignItems: "flex-start", paddingLeft: 4 }}>
-              <span style={{ color: "var(--accent-primary, #38bdf8)", fontWeight: 700, fontSize: 12.5, minWidth: 16 }}>
+              <span style={{ color: "var(--accent)", fontWeight: 700, fontSize: 12.5, minWidth: 16 }}>
                 {matchNum[1]}.
               </span>
               <span style={{ flex: 1 }}>{renderInlineStyles(matchNum[2])}</span>
@@ -118,7 +121,6 @@ function renderInlineStyles(text: string) {
     return part;
   });
 }
-import { useStore } from "../lib/store";
 
 export default function Chat() {
   const { user, activeProject } = useStore();
@@ -136,7 +138,7 @@ export default function Chat() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "nearest" });
   }, [messages]);
 
   const sendMessage = async (customText?: string) => {
@@ -151,13 +153,11 @@ export default function Chat() {
     try {
       const historyPayload = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
       const projectContext = activeProject ? `[Active Project: "${activeProject.title}" (Type: ${activeProject.contentType}, Status: ${activeProject.status})]` : "";
-      const creatorContext = user?.niche ? `[Creator Niche: ${user.niche}, Target Audience: ${user.target_audience || "General"}, Tone: ${user.tone || "Direct & Punchy"}]` : "";
-
-      const fullMessage = `${projectContext} ${creatorContext} ${text}`.trim();
-
       const response = await api.post<{ reply: string }>("/api/chat", {
-        message: fullMessage,
+        message: `${projectContext} ${text}`.trim(),
         history: historyPayload,
+        ...projectPreferences(user, activeProject),
+        language: activeProject?.language || defaultLanguage(),
       });
 
       const aiMsg: Message = {
@@ -236,11 +236,11 @@ export default function Chat() {
           <div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-dim)", fontWeight: 600 }}>
             Suggested prompts
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <div className="chat-prompts" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {SUGGESTED_PROMPTS.map((p) => (
               <button
                 key={p.label}
-                onClick={() => setInput(p.prompt)}
+                onClick={() => { setInput(p.prompt); inputRef.current?.focus(); }}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -297,8 +297,8 @@ export default function Chat() {
       <div className="chat-input-area">
         <textarea
           ref={inputRef}
-          className="chat-input"
-          placeholder="Ask a question about YouTube strategy, video hooks, titles, or scripts..."
+          className="chat-input" aria-label="Message the assistant"
+          placeholder="Ask about your video…"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}

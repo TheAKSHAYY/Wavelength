@@ -1,16 +1,12 @@
-# Known Issues & Operational Considerations
+# Known Issues & Operational Notes
 
-## 1. Rate Limiting on Free-Tier AI Keys
-- **Behavior**: Free-tier Google Gemini API keys may occasionally encounter HTTP 429 rate limit errors under high-frequency batch test execution.
-- **Mitigation**: Built-in multi-model cascade automatically retries across `gemini-3.5-flash-lite`, `gemini-3.6-flash`, and `gemini-3.7-flash` with exponential backoff. If all fail, an explicit 500/502 error is returned to the user.
+## 1. AI Provider Quota & Failover
+- All AI calls run through `server/services/aiProvider.ts` with a 28s total budget and 10s per-provider timeout.
+- On HTTP `401`, `403`, or `429` from Gemini, Wavelength immediately moves to the next configured provider (Groq → OpenRouter → OpenAI) instead of retrying other models in the same exhausted quota pool.
+- When no AI key is configured or all providers fail, endpoints return explicit HTTP `503` errors — no synthetic/mock data is silently substituted.
 
----
+## 2. Live AI Evaluation Tests
+- Default `npm test` runs offline deterministic tests only. Set `RUN_LIVE_AI_TESTS=1` with valid API keys in `.env` to run live LLM evaluation suites.
 
-## 2. YouTube Data API v3 Search Quota
-- **Behavior**: The public Google Cloud YouTube Data API has a default daily quota limit (100 search units/day on free projects).
-- **Mitigation**: When YouTube search quota is exhausted, Wavelength gracefully falls back to internal AI topic and competitor benchmark synthesis without blocking user workflows.
-
----
-
-## 3. High-DPI Canvas Previews
-- **Behavior**: On ultra-wide desktop monitors, thumbnail preview renders are dynamically constrained to 16:9 aspect ratio (`aspectRatio: "16 / 9"`) to guarantee pixel-accurate representation of YouTube mobile and desktop video cards.
+## 3. Supabase Schema Upgrades
+- Re-run `supabase_schema.sql` after upgrading to add `users.token_version`, `kv.version`, and replace legacy permissive RLS policies with locked-down service-role-only access.

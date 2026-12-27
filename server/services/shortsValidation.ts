@@ -1,7 +1,4 @@
-import type {
-  ShortsDuration,
-  ShortsScene,
-} from "./shortsIntelligence.js";
+import type { ShortsDuration, ShortsScene } from "./shortsIntelligence.js";
 import { getDurationWordLimits } from "./shortsIntelligence.js";
 
 export interface TimelineValidationResult {
@@ -17,36 +14,34 @@ export interface SchemaValidationResult {
 }
 
 /**
- * Parses time range strings like "0-3s", "3-7s", "10-15s" or "0:00 - 0:03" into start and end seconds.
+ * Parses time range strings like "0-3s", "3-7s", or "0:15 - 0:30" into seconds.
+ * Returns duration = 0 when end <= start so invalid ranges are never masked as 1s.
  */
 export function parseTimeRange(timeRange: string): { start: number; end: number; duration: number } {
   if (!timeRange || typeof timeRange !== "string") {
-    return { start: 0, end: 3, duration: 3 };
+    return { start: 0, end: 0, duration: 0 };
   }
 
   const clean = timeRange.replace(/s/gi, "").trim();
   const parts = clean.split(/[-–—]/).map((p) => p.trim());
-
-  if (parts.length === 2) {
-    const parseSec = (s: string): number => {
-      if (s.includes(":")) {
-        const [m, sec] = s.split(":").map(Number);
-        return (m || 0) * 60 + (sec || 0);
-      }
-      return parseFloat(s) || 0;
-    };
-
-    const start = parseSec(parts[0]);
-    const end = parseSec(parts[1]);
-    return { start, end, duration: Math.max(1, end - start) };
+  if (parts.length !== 2) {
+    return { start: 0, end: 0, duration: 0 };
   }
 
-  return { start: 0, end: 3, duration: 3 };
+  const parseSec = (s: string): number => {
+    if (s.includes(":")) {
+      const [m, sec] = s.split(":").map(Number);
+      return (Number.isFinite(m) ? m : 0) * 60 + (Number.isFinite(sec) ? sec : 0);
+    }
+    const n = parseFloat(s);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const start = parseSec(parts[0]);
+  const end = parseSec(parts[1]);
+  return { start, end, duration: end > start ? end - start : 0 };
 }
 
-/**
- * Programmatically validates timeline bounds, continuity, gaps, and duration sums.
- */
 export function validateTimeline(
   scenes: ShortsScene[],
   duration: ShortsDuration
@@ -72,35 +67,28 @@ export function validateTimeline(
     if (range.start < 0 || range.end < 0) {
       issues.push(`Scene ${idx + 1} has negative timestamp: "${scene.timeRange}".`);
     }
-
     if (range.end <= range.start) {
       issues.push(`Scene ${idx + 1} has invalid end timestamp <= start: "${scene.timeRange}".`);
     }
-
     if (idx === 0 && range.start > 1) {
       issues.push(`First scene should start at 0s, but starts at ${range.start}s.`);
     }
-
     if (idx > 0 && range.start < previousEnd - 0.5) {
       issues.push(`Scene ${idx + 1} overlaps with Scene ${idx} (${previousEnd}s vs ${range.start}s).`);
     }
 
     totalDuration += range.duration;
-    previousEnd = range.end;
+    previousEnd = Math.max(previousEnd, range.end);
 
     if (!scene.voiceover || !scene.voiceover.trim()) {
       issues.push(`Scene ${idx + 1} is missing voiceover text.`);
     }
-
     if (!scene.visual || !scene.visual.trim()) {
       issues.push(`Scene ${idx + 1} is missing visual description.`);
     }
   });
 
-  const durationVariance = Math.abs(totalDuration - targetSeconds);
-  const durationValid = durationVariance <= 8; // allow slight creative tolerance
-
-  if (!durationValid) {
+  if (Math.abs(totalDuration - targetSeconds) > 8) {
     issues.push(
       `Total scene duration (${totalDuration}s) deviates significantly from target ${targetSeconds}s.`
     );
@@ -114,30 +102,21 @@ export function validateTimeline(
   };
 }
 
-/**
- * Validates basic schema integrity of Stage 1 Strategist output.
- */
-export function validateStage1Strategy(data: any): SchemaValidationResult {
+export function validateStage1Strategy(data: unknown): SchemaValidationResult {
   const issues: string[] = [];
   if (!data || typeof data !== "object") {
     return { valid: false, issues: ["Strategy data is not an object."] };
   }
-
-  if (!data.coreConcept || typeof data.coreConcept !== "string" || !data.coreConcept.trim()) {
+  const rec = data as Record<string, unknown>;
+  if (typeof rec.coreConcept !== "string" || !rec.coreConcept.trim()) {
     issues.push("Missing or empty 'coreConcept' in Stage 1 strategy.");
   }
-
-  if (!data.contentAngle || typeof data.contentAngle !== "string" || !data.contentAngle.trim()) {
+  if (typeof rec.contentAngle !== "string" || !rec.contentAngle.trim()) {
     issues.push("Missing or empty 'contentAngle' in Stage 1 strategy.");
   }
-
-  const hooks = Array.isArray(data.hooks) ? data.hooks : [];
-  if (hooks.length === 0 && (!data.hookStrategy || typeof data.hookStrategy !== "string")) {
+  const hooks = Array.isArray(rec.hooks) ? rec.hooks : [];
+  if (hooks.length === 0 && (typeof rec.hookStrategy !== "string" || !rec.hookStrategy.trim())) {
     issues.push("Stage 1 strategy did not generate any hook options.");
   }
-
-  return {
-    valid: issues.length === 0,
-    issues,
-  };
+  return { valid: issues.length === 0, issues };
 }

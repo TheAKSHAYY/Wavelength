@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { evaluateShortsQuality, extractTopicKeywords } from "../services/shortsQuality.js";
-import { parseTimeRange, validateTimeline } from "../services/shortsValidation.js";
 
 /**
  * 30 Representative Prompt Test Cases across Categories, Languages, and Durations.

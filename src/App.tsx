@@ -1,15 +1,16 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { Loader2, Zap } from "lucide-react";
+import { AlertTriangle, Loader2, RotateCcw, AudioLines } from "lucide-react";
 import { StoreProvider, useStore } from "./lib/store";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import Sidebar from "./components/Sidebar";
 import TopNav from "./components/TopNav";
 import BottomNav from "./components/BottomNav";
-import Chat from "./components/Chat";
-import AuthPage from "./pages/AuthPage";
-import LandingPage from "./pages/LandingPage";
 import { ToastProvider } from "./components/ui";
 
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const AuthPage = lazy(() => import("./pages/AuthPage"));
+const LegalPage = lazy(() => import("./pages/LegalPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
 const ResearchPage = lazy(() => import("./pages/ResearchPage"));
@@ -20,6 +21,7 @@ const CalendarPage = lazy(() => import("./pages/CalendarPage"));
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const Chat = lazy(() => import("./components/Chat"));
 
 function Splash() {
   return (
@@ -53,13 +55,12 @@ function Splash() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            color: "#fff",
+            color: "#0B0B0F",
             flexShrink: 0,
           }}
         >
-          <Zap size={22} strokeWidth={2.5} />
+          <AudioLines size={22} strokeWidth={2.5} aria-hidden="true" />
         </div>
-
         <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
           <div
             style={{
@@ -83,13 +84,7 @@ function Splash() {
             Initializing studio…
           </div>
         </div>
-
-        <Loader2
-          size={16}
-          className="spin"
-          color="var(--accent)"
-          style={{ marginLeft: 8 }}
-        />
+        <Loader2 size={16} className="spin" color="var(--accent)" aria-hidden="true" />
       </div>
     </div>
   );
@@ -98,27 +93,44 @@ function Splash() {
 function PageFallback() {
   return (
     <div style={{ padding: 40, display: "grid", placeItems: "center", minHeight: "60vh" }}>
-      <div
-        className="card scale-in"
-        style={{
-          padding: "14px 20px",
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-        }}
-      >
-        <Loader2 size={16} className="spin" color="var(--accent)" />
-        <span
-          style={{
-            color: "var(--text-muted)",
-            fontSize: "var(--text-sm)",
-            fontFamily: "var(--font-mono)",
-            letterSpacing: "0.04em",
-          }}
-        >
+      <div className="card scale-in" style={{ padding: "14px 20px", display: "flex", alignItems: "center", gap: 10 }}>
+        <Loader2 size={16} className="spin" color="var(--accent)" aria-hidden="true" />
+        <span style={{ color: "var(--text-muted)", fontSize: "var(--text-sm)", fontFamily: "var(--font-mono)" }}>
           Loading…
         </span>
       </div>
+    </div>
+  );
+}
+
+function SaveErrorBanner() {
+  const { saveStatus, saveError, reloadState } = useStore();
+  if (saveStatus !== "error" || !saveError) return null;
+  return (
+    <div
+      role="alert"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        padding: "10px 20px",
+        background: "rgba(248, 113, 113, 0.12)",
+        borderBottom: "1px solid rgba(248, 113, 113, 0.35)",
+        color: "var(--text-primary)",
+        fontSize: 13,
+      }}
+    >
+      <AlertTriangle size={15} color="var(--accent-red)" aria-hidden="true" />
+      <span style={{ flex: 1 }}>{saveError}</span>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        onClick={() => void reloadState()}
+        style={{ gap: 6 }}
+      >
+        <RotateCcw size={12} aria-hidden="true" />
+        Reload
+      </button>
     </div>
   );
 }
@@ -134,77 +146,63 @@ function AppLayout() {
   }, [location.pathname]);
 
   useEffect(() => {
-    if (mobileOpen) {
-      document.body.classList.add("sidebar-open");
-    } else {
-      document.body.classList.remove("sidebar-open");
-    }
-    return () => {
-      document.body.classList.remove("sidebar-open");
-    };
+    document.body.classList.toggle("sidebar-open", mobileOpen);
+    return () => document.body.classList.remove("sidebar-open");
   }, [mobileOpen]);
 
   if (booting) return <Splash />;
 
-  // Unauthenticated: landing page at "/", auth at "/auth"
   if (!user) {
     return (
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/auth" element={<AuthPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<Splash />}>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/auth" element={<AuthPage />} />
+          <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+          <Route path="/terms" element={<LegalPage kind="terms" />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     );
   }
 
   return (
     <div className="app-layout">
       <Sidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
-      {mobileOpen && <div className="overlay" onClick={() => setMobileOpen(false)} />}
+      {mobileOpen && (
+        <div
+          className="overlay"
+          aria-hidden="true"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
       <div className="app-main">
         <TopNav onMenuClick={() => setMobileOpen((o) => !o)} />
+        <SaveErrorBanner />
         <main className="app-content page-enter">
           <Suspense fallback={<PageFallback />}>
             <Routes>
-              {/* Home / Command Center & App Aliases */}
               <Route path="/" element={<DashboardPage />} />
-              <Route path="/app" element={<DashboardPage />} />
-              <Route path="/app/thumbnail" element={<PackagingPage />} />
-              <Route path="/app/shorts" element={<ShortsPage />} />
-              <Route path="/app/strategy" element={<ResearchPage />} />
-              <Route path="/app/library" element={<ProjectsPage />} />
-              <Route path="/app/settings" element={<SettingsPage />} />
-
-              {/* Studios */}
               <Route path="/shorts" element={<ShortsPage />} />
-              <Route path="/shorts-studio" element={<ShortsPage />} />
               <Route path="/packaging" element={<PackagingPage />} />
-              <Route path="/package" element={<PackagingPage />} />
-              <Route path="/titles" element={<PackagingPage />} />
-              <Route path="/image-generator" element={<PackagingPage />} />
-              <Route path="/thumbnails" element={<PackagingPage />} />
               <Route path="/script" element={<ScriptPage />} />
-              <Route path="/longform" element={<ScriptPage />} />
-
-              {/* Workspace */}
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/research" element={<ResearchPage />} />
-              <Route path="/field-research" element={<ResearchPage />} />
-              <Route path="/keywords" element={<ResearchPage />} />
-              <Route path="/trends" element={<ResearchPage />} />
-              <Route path="/competitors" element={<ResearchPage />} />
-              <Route path="/ideas" element={<ResearchPage />} />
-
-              {/* Plan (accessible via direct link or calendar) */}
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
-
-              {/* System & Copilot */}
               <Route path="/chat" element={<Chat />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+              <Route path="/terms" element={<LegalPage kind="terms" />} />
 
-              {/* Catch-all redirect */}
+              {/* Minimal legacy redirects */}
+              <Route path="/app" element={<Navigate to="/" replace />} />
+              <Route path="/shorts-studio" element={<Navigate to="/shorts" replace />} />
+              <Route path="/titles" element={<Navigate to="/packaging" replace />} />
+              <Route path="/thumbnails" element={<Navigate to="/packaging" replace />} />
+              <Route path="/longform" element={<Navigate to="/script" replace />} />
+              <Route path="/auth" element={<Navigate to="/" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
@@ -217,10 +215,12 @@ function AppLayout() {
 
 export default function App() {
   return (
-    <StoreProvider>
-      <ToastProvider>
-        <AppLayout />
-      </ToastProvider>
-    </StoreProvider>
+    <ErrorBoundary>
+      <StoreProvider>
+        <ToastProvider>
+          <AppLayout />
+        </ToastProvider>
+      </StoreProvider>
+    </ErrorBoundary>
   );
 }

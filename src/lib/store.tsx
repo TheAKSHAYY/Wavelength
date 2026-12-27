@@ -9,11 +9,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "./client";
-import type { AppState, User, Project, ProjectType, Idea } from "../types";
+import { api, ApiError } from "./client";
+import { migratePreferences, projectOverrides } from "./creator";
+import { defaultLanguage } from "./language";
+import type { AppState, Idea, Project, ProjectType, User } from "../types";
 
 export const DEFAULT_STATE: AppState = {
-  niche: "coding, software development and CS student content on YouTube",
+  niche: "",
   currentProjectId: null,
   projects: [],
   savedIdeas: [],
@@ -32,17 +34,21 @@ export const DEFAULT_STATE: AppState = {
   planScripts: {},
 };
 
-type StatePatch =
-  | Partial<AppState>
-  | ((prev: AppState) => AppState);
+export type SaveStatus = "idle" | "saving" | "saved" | "error";
+
+type StatePatch = Partial<AppState> | ((prev: AppState) => AppState);
 
 export interface Store {
   user: User | null;
   booting: boolean;
   ready: boolean;
+  saveStatus: SaveStatus;
+  saveError: string | null;
   state: AppState;
   activeProject: Project | null;
   setState: (patch: StatePatch) => void;
+  resetWorkspaceState: () => Promise<void>;
+  reloadState: () => Promise<void>;
   createProject: (data: Partial<Project> & { title: string; contentType?: ProjectType }) => Project;
   updateProject: (id: string, patch: Partial<Project>) => void;
   deleteProject: (id: string) => void;
@@ -59,13 +65,54 @@ export interface Store {
 
 const StoreCtx = createContext<Store | null>(null);
 
-function mergeState(stored: Partial<AppState>): AppState {
+function mergeState(stored: Partial<AppState> | undefined, user: User | null): AppState {
+  const safe = stored && typeof stored === "object" ? stored : {};
   return {
     ...DEFAULT_STATE,
-    ...stored,
-    projects: Array.isArray(stored?.projects) ? stored.projects : [],
-    savedIdeas: Array.isArray(stored?.savedIdeas) ? stored.savedIdeas : [],
+    ...safe,
+    projects: Array.isArray(safe.projects) ? safe.projects.map((p) => migratePreferences(user, p)) : [],
+    savedIdeas: Array.isArray(safe.savedIdeas) ? safe.savedIdeas : [],
+    calendar: Array.isArray(safe.calendar) ? safe.calendar : [],
+    ideas: Array.isArray(safe.ideas) ? safe.ideas : [],
+    trends: Array.isArray(safe.trends) ? safe.trends : [],
+    titles: Array.isArray(safe.titles) ? safe.titles : [],
+    keywords: Array.isArray(safe.keywords) ? safe.keywords : [],
+    competitors: Array.isArray(safe.competitors) ? safe.competitors : [],
   };
+}
+
+/**
+ * Strips any oversized inline base64 data URLs from persisted state so a single
+ * generated thumbnail never blows past the 2 MB /api/state cap.
+ */
+function stripOversizedInlineMedia(state: AppState): AppState {
+  const isInlineDataUrl = (val: string | undefined) =>
+    typeof val === "string" && val.startsWith("data:") && val.length > 50_000;
+
+  let changed = false;
+  const projects = state.projects.map((p) => {
+    const pkg = p.packaging;
+    if (!pkg) return p;
+    const dropRendered = isInlineDataUrl(pkg.renderedImageUrl);
+    const filteredVariants = Array.isArray(pkg.variants)
+      ? pkg.variants.filter((v) => !isInlineDataUrl(v))
+      : undefined;
+    const dropVariants =
+      Array.isArray(pkg.variants) && filteredVariants && filteredVariants.length !== pkg.variants.length;
+
+    if (!dropRendered && !dropVariants) return p;
+    changed = true;
+    return {
+      ...p,
+      packaging: {
+        ...pkg,
+        renderedImageUrl: dropRendered ? undefined : pkg.renderedImageUrl,
+        variants: dropVariants ? filteredVariants : pkg.variants,
+      },
+    };
+  });
+
+  return changed ? { ...state, projects } : state;
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -73,62 +120,144 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setStateState] = useState<AppState>(DEFAULT_STATE);
   const [booting, setBooting] = useState(true);
   const [ready, setReady] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   const stateRef = useRef(state);
+  const versionRef = useRef<number>(0);
+  const dirtyRef = useRef(false);
   const saveTimer = useRef<number | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
+  const persistState = useCallback(async (snapshot: AppState) => {
+    const payload = stripOversizedInlineMedia(snapshot);
+    setSaveStatus("saving");
+    setSaveError(null);
+    try {
+      const res = await api.put<{ ok: boolean; version: number }>("/api/state", {
+        state: payload,
+        version: versionRef.current,
+      });
+      versionRef.current = res.version;
+      dirtyRef.current = false;
+      setSaveStatus("saved");
+    } catch (err) {
+      setSaveStatus("error");
+      if (err instanceof ApiError && err.status === 409) {
+        setSaveError(
+          "Your workspace was updated in another tab. Refresh to load the latest version."
+        );
+      } else {
+        setSaveError(
+          err instanceof Error ? err.message : "Could not save your workspace changes."
+        );
+      }
+    }
+  }, []);
+
   useEffect(() => {
-    if (!user || !ready) return;
+    if (!user || !ready || !dirtyRef.current) return;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      api.put("/api/state", { state: stateRef.current }).catch(() => {});
-    }, 400);
+      void persistState(stateRef.current);
+    }, 500);
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
     };
-  }, [state, user, ready]);
+  }, [state, user, ready, persistState]);
+
+  // Best-effort keepalive flush if user closes tab with unsaved changes.
+  useEffect(() => {
+    const onBeforeUnload = () => {
+      if (!user || !ready || !dirtyRef.current) return;
+      const body = JSON.stringify({
+        state: stripOversizedInlineMedia(stateRef.current),
+        version: versionRef.current,
+      });
+      if (body.length < 60_000) {
+        void fetch("/api/state", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          keepalive: true,
+          body,
+        });
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [user, ready]);
 
   const setState = useCallback((patch: StatePatch) => {
+    dirtyRef.current = true;
     setStateState((prev) =>
       typeof patch === "function" ? patch(prev) : { ...prev, ...patch }
     );
   }, []);
 
+  const loadUserState = useCallback(async () => {
+    const me = await api.get<{ user: User }>("/api/auth/me");
+    setUser(me.user);
+    const res = await api.get<{ state: Partial<AppState>; version?: number }>("/api/state");
+    versionRef.current = typeof res.version === "number" ? res.version : 0;
+    dirtyRef.current = false;
+    setStateState(mergeState(res.state, me.user));
+    setSaveStatus("idle");
+    setSaveError(null);
+    setReady(true);
+  }, []);
+
+  const reloadState = useCallback(async () => {
+    const res = await api.get<{ state: Partial<AppState>; version?: number }>("/api/state");
+    versionRef.current = typeof res.version === "number" ? res.version : 0;
+    dirtyRef.current = false;
+    setStateState(mergeState(res.state, user));
+    setSaveStatus("saved");
+    setSaveError(null);
+  }, [user]);
+
+  const resetWorkspaceState = useCallback(async () => {
+    if (saveTimer.current) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    const fresh: AppState = { ...DEFAULT_STATE, niche: user?.niche || "" };
+    stateRef.current = fresh;
+    setStateState(fresh);
+    dirtyRef.current = true;
+    await persistState(fresh);
+  }, [persistState, user?.niche]);
+
   useEffect(() => {
     (async () => {
       try {
-        const me = await api.get<{ user: User }>("/api/auth/me");
-        setUser(me.user);
-        const res = await api.get<{ state: Partial<AppState> }>("/api/state");
-        setStateState(mergeState(res.state));
-        setReady(true);
+        await loadUserState();
       } catch {
         setUser(null);
       } finally {
         setBooting(false);
       }
     })();
-  }, []);
+  }, [loadUserState]);
 
   useEffect(() => {
     const onExpired = () => {
+      if (saveTimer.current) {
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
+      dirtyRef.current = false;
       setUser(null);
       setReady(false);
       setStateState(DEFAULT_STATE);
+      setSaveStatus("idle");
+      setSaveError(null);
     };
     window.addEventListener("auth:expired", onExpired);
     return () => window.removeEventListener("auth:expired", onExpired);
-  }, []);
-
-  const loadUserState = useCallback(async () => {
-    const me = await api.get<{ user: User }>("/api/auth/me");
-    setUser(me.user);
-    const res = await api.get<{ state: Partial<AppState> }>("/api/state");
-    setStateState(mergeState(res.state));
-    setReady(true);
   }, []);
 
   const login = useCallback(
@@ -141,11 +270,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(
     async (email: string, password: string, name: string) => {
-      await api.post<{ user: User }>("/api/auth/register", {
-        email,
-        password,
-        name,
-      });
+      await api.post<{ user: User }>("/api/auth/register", { email, password, name });
       await loadUserState();
     },
     [loadUserState]
@@ -155,8 +280,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (data: Partial<User>) => {
       const res = await api.put<{ user: User }>("/api/auth/profile", data);
       setUser(res.user);
-      if (data.niche) {
-        setState((prev) => ({ ...prev, niche: data.niche! }));
+      if (data.niche !== undefined) {
+        setState((prev) => ({ ...prev, niche: res.user.niche || "" }));
       }
       return res.user;
     },
@@ -174,18 +299,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    try {
-      await api.put("/api/state", { state: stateRef.current });
-    } catch {
-      // best-effort flush
+    if (saveTimer.current) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    if (dirtyRef.current) {
+      try {
+        await api.put("/api/state", {
+          state: stripOversizedInlineMedia(stateRef.current),
+          version: versionRef.current,
+        });
+      } catch {
+        // best-effort flush before logout
+      }
     }
     try {
       await api.post("/api/auth/logout");
     } catch {
-      // ignore
+      // ignore network error on logout
     }
+    dirtyRef.current = false;
+    versionRef.current = 0;
     setUser(null);
     setReady(false);
+    setSaveStatus("idle");
+    setSaveError(null);
     setStateState(DEFAULT_STATE);
   }, []);
 
@@ -196,25 +334,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         contentType: "Short",
         status: "Draft",
         progressPercent: 15,
-        targetAudience: user?.target_audience || "YouTube Viewers",
-        language: "English",
-        tone: user?.tone || "Direct & Punchy",
+        language: defaultLanguage(),
         creatorMode: "Educator",
         visualStyle: "Cinematic & High-Contrast",
         ...data,
+        ...projectOverrides(user, data),
         id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         title: data.title.trim(),
         topic: data.topic?.trim() || data.title.trim(),
         createdAt: now,
         updatedAt: now,
       };
-
       setState((prev) => ({
         ...prev,
         projects: [newProj, ...(prev.projects || [])],
         currentProjectId: newProj.id,
       }));
-
       return newProj;
     },
     [setState, user]
@@ -223,19 +358,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const updateProject = useCallback(
     (id: string, patch: Partial<Project>) => {
       const now = new Date().toISOString();
-      setState((prev) => {
-        const updated = (prev.projects || []).map((p) => {
-          if (p.id !== id) return p;
-          return {
-            ...p,
-            ...patch,
-            updatedAt: now,
-          };
-        });
-        return { ...prev, projects: updated };
-      });
+      setState((prev) => ({
+        ...prev,
+        projects: (prev.projects || []).map((p) =>
+          p.id === id ? { ...p, ...patch, ...projectOverrides(user, patch), updatedAt: now } : p
+        ),
+      }));
     },
-    [setState]
+    [setState, user]
   );
 
   const deleteProject = useCallback(
@@ -251,7 +381,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const duplicateProject = useCallback(
     (id: string): Project | null => {
-      const target = (state.projects || []).find((p) => p.id === id);
+      const target = (stateRef.current.projects || []).find((p) => p.id === id);
       if (!target) return null;
       const now = new Date().toISOString();
       const clone: Project = {
@@ -269,7 +399,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }));
       return clone;
     },
-    [state.projects, setState]
+    [setState]
   );
 
   const setCurrentProject = useCallback(
@@ -286,10 +416,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           (i) => i.id === idea.id || i.title.toLowerCase() === idea.title.toLowerCase()
         );
         if (exists) return prev;
-        return {
-          ...prev,
-          savedIdeas: [idea, ...(prev.savedIdeas || [])],
-        };
+        return { ...prev, savedIdeas: [idea, ...(prev.savedIdeas || [])] };
       });
     },
     [setState]
@@ -315,9 +442,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       user,
       booting,
       ready,
+      saveStatus,
+      saveError,
       state,
       activeProject,
       setState,
+      resetWorkspaceState,
+      reloadState,
       createProject,
       updateProject,
       deleteProject,
@@ -335,9 +466,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       user,
       booting,
       ready,
+      saveStatus,
+      saveError,
       state,
       activeProject,
       setState,
+      resetWorkspaceState,
+      reloadState,
       createProject,
       updateProject,
       deleteProject,

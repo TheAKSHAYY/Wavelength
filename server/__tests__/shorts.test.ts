@@ -5,6 +5,8 @@ import {
   buildMasterAiEditorPrompt,
 } from "../services/shortsIntelligence.js";
 
+const runLive = Boolean(process.env.RUN_LIVE_AI_TESTS);
+
 describe("Shorts Studio Intelligence Engine", () => {
   it("calculates accurate duration word count budgets", () => {
     const d15 = getDurationWordLimits("15s");
@@ -24,7 +26,7 @@ describe("Shorts Studio Intelligence Engine", () => {
     expect(d60.seconds).toBe(60);
   });
 
-  it("generates a human-first, production-ready Shorts blueprint with scene timeline and hooks", async () => {
+  it.skipIf(!runLive)("generates a human-first, production-ready Shorts blueprint with scene timeline and hooks", async () => {
     const blueprint = await generateShortsBlueprint({
       topic: "Why BCA students struggle to get internships",
       creatorMode: "Educator",
@@ -69,7 +71,7 @@ describe("Shorts Studio Intelligence Engine", () => {
     expect(blueprint.finalAiEditorPrompt).toContain("SCENE-BY-SCENE EDITING TIMELINE:");
   }, 45000);
 
-  it("enforces zero invented personal experience when user gives a general topic", async () => {
+  it.skipIf(!runLive)("enforces zero invented personal experience when user gives a general topic", async () => {
     const blueprint = await generateShortsBlueprint({
       topic: "Java memory leaks in production",
       creatorMode: "Explainer",
@@ -160,7 +162,7 @@ describe("Shorts Studio Intelligence Engine", () => {
     expect(prompt).toContain("CAPTIONS & TYPOGRAPHY:");
   });
 
-  it("generates natural Hinglish short blueprints with conversational Latin script phrasing", async () => {
+  it.skipIf(!runLive)("generates natural Hinglish short blueprints with conversational Latin script phrasing", async () => {
     const blueprint = await generateShortsBlueprint({
       topic: "BCA students internship guide",
       creatorMode: "Educator",
@@ -173,7 +175,7 @@ describe("Shorts Studio Intelligence Engine", () => {
     expect(blueprint.timeline.length).toBeGreaterThanOrEqual(2);
   }, 45000);
 
-  it("generates authentic Hindi short blueprints with Devanagari script support", async () => {
+  it.skipIf(!runLive)("generates authentic Hindi short blueprints with Devanagari script support", async () => {
     const blueprint = await generateShortsBlueprint({
       topic: "Coding career tips in 2026",
       creatorMode: "Educator",

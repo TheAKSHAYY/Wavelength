@@ -26,6 +26,8 @@ export type ShortsProductionMethod =
 
 export interface ShortsInput {
   topic: string;
+  niche?: string;
+  brief?: string;
   creatorMode?: ShortsCreatorMode;
   duration?: ShortsDuration;
   language?: "English" | "Hindi" | "Hinglish";
@@ -247,7 +249,8 @@ export async function generateShortsBlueprint(
       productionBlueprint = await repairShortsBlueprint(
         productionBlueprint,
         highSeverityIssues,
-        duration
+        duration,
+        input
       );
 
       // Re-run QA post-repair
@@ -264,7 +267,7 @@ export async function generateShortsBlueprint(
         }
       );
     } catch (repairErr) {
-      console.warn("Repair step error, continuing with production blueprint:", repairErr);
+      console.warn("Shorts repair step skipped:", repairErr instanceof Error ? repairErr.message : repairErr);
     }
   }
 

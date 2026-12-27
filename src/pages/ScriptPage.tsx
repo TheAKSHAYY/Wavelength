@@ -16,6 +16,9 @@ import {
 import { ErrorBanner } from "../components/SharedUI";
 import { api } from "../lib/client";
 import { useAppState, useStore } from "../lib/store";
+import { projectPreferences } from "../lib/creator";
+import CreatorNote from "../components/CreatorNote";
+import { defaultLanguage, LANGUAGE_OPTIONS } from "../lib/language";
 import { useTask } from "../lib/hooks";
 import ProjectWorkflowBar from "../components/ProjectWorkflowBar";
 import type { Script } from "../types";
@@ -31,22 +34,30 @@ export default function ScriptPage() {
 
   const [script, setScript] = useAppState("script");
   const [title, setTitle] = useState(passedTitle || activeProject?.title || "");
-  const [topic, setTopic] = useState(passedBaseTopic || passedTitle || activeProject?.topic || "Why Senior Developers Write Less Code");
-  const [audience, setAudience] = useState(passedAudience || activeProject?.targetAudience || user?.target_audience || "Software engineers and learners");
-  const [language, setLanguage] = useState<"English" | "Hindi" | "Hinglish">(activeProject?.language || "English");
+  const [topic, setTopic] = useState(passedBaseTopic || passedTitle || activeProject?.topic || "");
+  const preferences = projectPreferences(user, activeProject);
+  const [audienceDraft, setAudienceDraft] = useState<string>();
+  const audience = audienceDraft ?? (passedAudience || preferences.audience || "");
+  const targetAudience = audience.trim() || undefined;
+  const [language, setLanguage] = useState<"English" | "Hindi" | "Hinglish">(
+    activeProject?.language || defaultLanguage()
+  );
   const [duration, setDuration] = useState<"5-8 minutes" | "8-12 minutes" | "12-15 minutes">("8-12 minutes");
   const [mode, setMode] = useState<"outline" | "full">("full");
   const [copied, setCopied] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [showTeleprompter, setShowTeleprompter] = useState(false);
 
-  const { loading, error, clearError, run } = useTask();
+  const { loading, error, errorDetail, clearError, run } = useTask();
 
   useEffect(() => {
     if (passedTitle) setTitle(passedTitle);
     if (passedBaseTopic) setTopic(passedBaseTopic);
-    if (passedAudience) setAudience(passedAudience);
-  }, [passedTitle, passedBaseTopic, passedAudience]);
+  }, [passedTitle, passedBaseTopic]);
+
+  useEffect(() => {
+    setAudienceDraft(undefined);
+  }, [activeProject?.id, passedAudience]);
 
   const generate = async (customMode?: "outline" | "full") => {
     const targetMode = customMode || mode;
@@ -57,7 +68,8 @@ export default function ScriptPage() {
       const parsed = await api.post<Script>("/api/generate/script", {
         topic: topic.trim() || title.trim(),
         title: title.trim() || topic.trim(),
-        audience: audience.trim(),
+        audience: targetAudience,
+        tone: preferences.tone,
         angle: passedAngle,
         language,
         duration,
@@ -68,6 +80,8 @@ export default function ScriptPage() {
       if (activeProject) {
         updateProject(activeProject.id, {
           title: parsed.title || title || topic,
+          targetAudience,
+          language,
           status: "Writing",
           progressPercent: Math.max(activeProject.progressPercent || 0, 85),
           longFormScript: {
@@ -82,7 +96,15 @@ export default function ScriptPage() {
               visualCue: s.retentionOpportunity || "",
             })),
             cta: parsed.cta,
-            estimatedMinutes: 8,
+            estimatedMinutes: Math.max(
+              1,
+              Math.round(
+                `${parsed.hook} ${parsed.intro} ${(parsed.sections || []).map((s) => s.content).join(" ")} ${parsed.cta}`
+                  .trim()
+                  .split(/\s+/)
+                  .filter(Boolean).length / 140
+              )
+            ),
           },
         });
       }
@@ -109,6 +131,8 @@ export default function ScriptPage() {
     if (activeProject) {
       updateProject(activeProject.id, {
         longFormScript: longFormObj,
+        targetAudience,
+        language,
         title: script.title || title || activeProject.title,
         progressPercent: Math.max(activeProject.progressPercent || 0, 85),
         status: "Writing",
@@ -118,6 +142,8 @@ export default function ScriptPage() {
         title: script.title || title || topic,
         topic: topic || title,
         contentType: "Full Video",
+        targetAudience,
+        language,
         longFormScript: longFormObj,
         progressPercent: 85,
         status: "Writing",
@@ -143,7 +169,7 @@ export default function ScriptPage() {
       script.chapters && script.chapters.length > 0 ? `\n--- CHAPTERS ---\n${script.chapters.join("\n")}` : "",
     ].join("\n");
 
-    navigator.clipboard.writeText(fullText);
+    navigator.clipboard?.writeText(fullText).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -166,7 +192,7 @@ export default function ScriptPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${(script.title || title || topic).toLowerCase().replace(/[^a-z0-9]/g, "-")}-script.md`;
+    a.download = `${(script.title || title || topic).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")}-script.md`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -175,7 +201,10 @@ export default function ScriptPage() {
 
   // Approximate spoken reading words and duration
   const totalWords = script
-    ? `${script.hook} ${script.intro} ${script.sections?.map((s) => s.content).join(" ") || ""} ${script.cta}`.trim().split(/\s+/).length
+    ? `${script.hook} ${script.intro} ${script.sections?.map((s) => s.content).join(" ") || ""} ${script.cta}`
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean).length
     : 0;
   const estimatedReadMinutes = Math.round((totalWords / 140) * 10) / 10;
 
@@ -249,26 +278,29 @@ export default function ScriptPage() {
             </button>
 
             <button
+              type="button"
               onClick={handleSaveToProject}
               className="btn btn-secondary"
               style={{ fontSize: 13, gap: 6 }}
+              title="Attaches this script to your active project blueprint."
             >
-              {savedSuccess ? <Check size={14} color="var(--accent-mint)" /> : <Save size={14} />}
-              {savedSuccess ? "Saved!" : "Save to Project"}
+              {savedSuccess ? <Check size={14} color="var(--accent-mint)" aria-hidden="true" /> : <Save size={14} aria-hidden="true" />}
+              {savedSuccess ? "Saved in Project ✓" : "Save Blueprint to Project"}
             </button>
 
             <button
+              type="button"
               onClick={() => navigate("/packaging", { state: { projectId: activeProject?.id, title: script.title || title } })}
-              className="btn btn-primary"
+              className="btn btn-secondary"
               style={{ fontSize: 13, gap: 6 }}
             >
-              <Layers size={14} /> Design Thumbnail & Titles →
+              <Layers size={14} aria-hidden="true" /> Title & Thumbnail →
             </button>
           </div>
         )}
       </div>
 
-      {error && <ErrorBanner error={error} onDismiss={clearError} />}
+      {error && <ErrorBanner detail={errorDetail} error={error} onRetry={() => generate()} onDismiss={clearError} />}
 
       {/* ── 3. Configuration & Generation Card ─────────────────────── */}
       <div
@@ -283,7 +315,7 @@ export default function ScriptPage() {
         }}
       >
         <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 280 }}>
+          <div style={{ flex: 1, minWidth: "min(100%, 280px)" }}>
             <label style={{ display: "block", fontSize: 11.5, fontWeight: 700, color: "var(--text-muted)", marginBottom: 6, textTransform: "uppercase" }}>
               Video Concept or Working Title
             </label>
@@ -319,7 +351,21 @@ export default function ScriptPage() {
         </div>
 
         {/* Filters */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 232px), 1fr))", gap: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+          <div>
+            <label htmlFor="script-audience" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--text-muted)", marginBottom: 4, textTransform: "uppercase" }}>
+              Target audience
+            </label>
+            <input
+              id="script-audience"
+              className="input"
+              value={audience}
+              onChange={(e) => setAudienceDraft(e.target.value)}
+              maxLength={200}
+              placeholder={user?.target_audience || "Who is this video for?"}
+              style={{ width: "100%", height: 38, padding: "0 10px", fontSize: 13 }}
+            />
+          </div>
           <div>
             <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--text-muted)", marginBottom: 4 }}>
               Target Length
@@ -362,9 +408,7 @@ export default function ScriptPage() {
                 fontSize: 13,
               }}
             >
-              <option value="English">English (Global Technical)</option>
-              <option value="Hinglish">Hinglish (Natural Creator Conversation)</option>
-              <option value="Hindi">Hindi (हिंदी - Spoken Hindi)</option>
+              {LANGUAGE_OPTIONS.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
 
@@ -375,16 +419,18 @@ export default function ScriptPage() {
             <div style={{ display: "flex", gap: 6 }}>
               <button
                 type="button"
+                aria-pressed={mode === "full"}
                 onClick={() => setMode("full")}
-                className={`btn ${mode === "full" ? "btn-primary" : "btn-secondary"}`}
+                className={`btn ${mode === "full" ? "btn-select" : "btn-secondary"}`}
                 style={{ flex: 1, height: 38, fontSize: 12 }}
               >
                 Full Word-for-Word
               </button>
               <button
                 type="button"
+                aria-pressed={mode === "outline"}
                 onClick={() => setMode("outline")}
-                className={`btn ${mode === "outline" ? "btn-primary" : "btn-secondary"}`}
+                className={`btn ${mode === "outline" ? "btn-select" : "btn-secondary"}`}
                 style={{ flex: 1, height: 38, fontSize: 12 }}
               >
                 Bullet Outline
@@ -392,6 +438,7 @@ export default function ScriptPage() {
             </div>
           </div>
         </div>
+        <CreatorNote audience={targetAudience ?? user?.target_audience ?? ""} />
       </div>
 
       {/* ── 4. Script Document Display ─────────────────────────────── */}

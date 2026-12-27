@@ -1,7 +1,8 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import { config } from "./config.js";
+import { assertProductionConfig, config } from "./config.js";
+import { csrfOriginCheck, errorHandler, securityHeaders } from "./middleware.js";
 import authRouter from "./routes/auth.js";
 import stateRouter from "./routes/state.js";
 import generateRouter from "./routes/generate.js";
@@ -10,27 +11,57 @@ import youtubeRouter from "./routes/youtube.js";
 import chatRouter from "./routes/chat.js";
 import exportRouter from "./routes/export.js";
 
-const app = express();
+assertProductionConfig();
 
+const app = express();
+app.disable("x-powered-by");
+
+if (config.isProduction || process.env.VERCEL) {
+  app.set("trust proxy", 1);
+}
+
+app.use(securityHeaders);
 app.use(cors({ origin: config.corsOrigins, credentials: true }));
-app.use(express.json({ limit: "10mb" }));
+app.use("/api/export/thumbnail", express.json({ limit: "8mb" }));
+app.use(express.json({ limit: "4mb" }));
 app.use(cookieParser());
+app.use("/api", csrfOriginCheck);
 
 app.get("/api/health", (_req, res) => {
+  const freellmapiActive =
+    Boolean(config.freellmapiApiKey) || config.preferredProvider === "freellmapi";
+  const providers = {
+    gemini: Boolean(config.geminiApiKey),
+    freellmapi: freellmapiActive,
+    groq: Boolean(config.groqApiKey),
+    openrouter: Boolean(config.openrouterApiKey),
+    openai: Boolean(config.openaiApiKey),
+    youtube: Boolean(config.youtubeApiKey),
+  };
+  const activeModel =
+    config.preferredProvider === "freellmapi" && freellmapiActive
+      ? config.freellmapiModel
+      : config.geminiApiKey && config.preferredProvider !== "freellmapi"
+        ? config.geminiModel
+        : freellmapiActive
+          ? config.freellmapiModel
+          : config.groqApiKey
+            ? config.groqModel
+            : config.openrouterApiKey
+              ? config.openrouterModel
+              : config.openaiApiKey
+                ? config.openaiModel
+                : null;
+
   res.json({
     ok: true,
-    providers: {
-      openai: Boolean(config.openaiApiKey),
-      gemini: Boolean(config.geminiApiKey),
-      groq: Boolean(config.groqApiKey),
-      openrouter: Boolean(config.openrouterApiKey),
-      youtube: Boolean(config.youtubeApiKey),
-    },
-    activeModel:
-      config.geminiApiKey ? config.geminiModel :
-      config.groqApiKey ? config.groqModel :
-      config.openrouterApiKey ? config.openrouterModel :
-      config.openaiApiKey ? config.openaiModel : "local-synthesizer",
+    providers,
+    preferredProvider: config.preferredProvider || null,
+    freellmapiBaseUrl: config.freellmapiBaseUrl,
+    aiConfigured: Boolean(activeModel),
+    activeModel,
+    imageModel: providers.gemini ? config.geminiImageModel : null,
+    persistence: config.supabaseUrl && config.supabaseServiceRoleKey ? "supabase" : "sqlite",
   });
 });
 
@@ -42,31 +73,31 @@ app.use("/api/youtube", youtubeRouter);
 app.use("/api/chat", chatRouter);
 app.use("/api/export", exportRouter);
 
-if (config.isProduction && config.jwtSecret === "dev-only-secret-change-me") {
-  console.warn(
-    "WARNING: using the default JWT_SECRET in production. Set JWT_SECRET to a long random string."
-  );
-}
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "API route not found." });
+});
+
+app.use(errorHandler);
 
 export { app };
 export default app;
 
-if (!process.env.VERCEL) {
+if (!process.env.VERCEL && process.env.NODE_ENV !== "test") {
   app.listen(config.port, "0.0.0.0", () => {
     console.log(`Wavelength backend running at http://localhost:${config.port}`);
     const activeProviders = [
       config.geminiApiKey && "Google Gemini",
+      (config.freellmapiApiKey || config.preferredProvider === "freellmapi") && "FreeLLMAPI",
       config.groqApiKey && "Groq Cloud",
       config.openrouterApiKey && "OpenRouter",
       config.openaiApiKey && "OpenAI",
       config.youtubeApiKey && "YouTube Data API",
     ].filter(Boolean);
 
-    if (activeProviders.length > 0) {
-      console.log(`Active API Providers: ${activeProviders.join(", ")}`);
-    } else {
-      console.log("Running in offline zero-key mode with local research synthesis & Pollinations FLUX engine.");
-    }
+    console.log(
+      activeProviders.length > 0
+        ? `Active providers: ${activeProviders.join(", ")}`
+        : "No AI API keys configured — AI endpoints will return explicit 503 errors until a key is set."
+    );
   });
 }
-

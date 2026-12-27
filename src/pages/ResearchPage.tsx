@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Search,
@@ -13,11 +13,16 @@ import {
   Flame,
   Users,
 } from "lucide-react";
-import { generateJSON } from "../lib/ai";
+import { generateResearchJSON } from "../lib/ai";
 import { useTask } from "../lib/hooks";
 import { useStore } from "../lib/store";
 import { ErrorBanner } from "../components/SharedUI";
+import { Tabs } from "../components/ui";
 import ProjectWorkflowBar from "../components/ProjectWorkflowBar";
+import CreatorNote from "../components/CreatorNote";
+import { projectPreferences } from "../lib/creator";
+import { defaultLanguage, LANGUAGE_OPTIONS, type OutputLanguage } from "../lib/language";
+import { CANONICAL_LABELS, isPlaceholderTopic } from "../lib/project";
 import { z } from "zod";
 
 const str = (fallback = "") =>
@@ -28,8 +33,8 @@ const str = (fallback = "") =>
 
 const researchOverviewSchema = z.object({
   topic: str(),
-  niche: str("General"),
-  audience: str("Creators & Tech Learners"),
+  niche: str(),
+  audience: str(),
   intent: str("Educational & Strategic"),
   contentOpportunity: str("High demand topic with strong breakout potential."),
   burningQuestions: z.array(
@@ -74,81 +79,99 @@ const researchOverviewSchema = z.object({
 
 type ResearchOverview = z.infer<typeof researchOverviewSchema>;
 
+function researchStarters(language: OutputLanguage, niche?: string) {
+  const subject = niche && niche.length <= 160 ? niche : "";
+  if (language === "Hindi") return subject ? [
+    `${subject} में शुरुआत करते वक्त लोग कौन सी गलतियाँ करते हैं?`,
+    `${subject} की कौन सी टिप 60 सेकंड में दिखा सकता हूँ?`,
+    `${subject} से जुड़ी किस बात को कैमरे पर टेस्ट करके दिखाऊँ?`,
+  ] : [
+    "रात में फोन से अच्छी वीडियो कैसे शूट करें?",
+    "चाट की दुकान पर एक दिन में कितनी कमाई होती है?",
+    "पहली बार AI इस्तेमाल कर रहे हैं तो कहाँ से शुरू करें?",
+  ];
+  if (language === "Hinglish") return subject ? [
+    `${subject} mein beginners kaunsi galtiyan karte hain?`,
+    `${subject} ki kaunsi tip 60 seconds mein dikha sakta hoon?`,
+    `${subject} se juda kaunsa myth camera pe test karun?`,
+  ] : [
+    "Raat mein phone se achhi video kaise shoot karein?",
+    "Chaat ki dukaan par ek din mein kitni kamai hoti hai?",
+    "Pehli baar AI use kar rahe hain toh kahan se shuru karein?",
+  ];
+  return subject ? [
+    `What do beginners often get wrong about ${subject}?`,
+    `What can I demonstrate about ${subject} in 60 seconds?`,
+    `Which common myths about ${subject} could I test on camera?`,
+  ] : ["What can a phone camera do after dark?", "How much does a street food stall earn?", "What should beginners know before learning AI?"];
+}
+
 export default function ResearchPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, createProject, setCurrentProject, saveIdea } = useStore();
-  const state = (location.state || {}) as { topic?: string };
+  const { user, activeProject, createProject, updateProject, setCurrentProject, saveIdea } = useStore();
+  const state = (location.state || {}) as { topic?: string; projectId?: string };
+  const source = state.projectId === activeProject?.id ? activeProject : null;
+  const { audience, tone } = projectPreferences(user, source);
+  const [language, setLanguage] = useState<OutputLanguage>(() =>
+    source?.language || defaultLanguage()
+  );
 
-  const [topic, setTopic] = useState(state.topic || user?.niche || "AI Agents for Beginners");
+  const [topic, setTopic] = useState(state.topic || user?.niche || "");
   const [data, setData] = useState<ResearchOverview | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "keywords" | "trends" | "competitors" | "roadmap">("overview");
   const [savedIdeasMap, setSavedIdeasMap] = useState<Record<string, boolean>>({});
+  const lastAutoTopicRef = useRef<string | null>(null);
 
-  const { loading, error, clearError, run } = useTask();
+  const { loading, error, errorDetail, clearError, run } = useTask();
 
-  const analyzeTopic = async (topicToAnalyze?: string) => {
-    const target = (topicToAnalyze || topic).trim();
-    if (!target) return;
+  const analyzeTopic = useCallback(async (topicToAnalyze?: string) => {
+    const target = (topicToAnalyze ?? topic).trim();
+    if (!target || isPlaceholderTopic(target)) return;
 
     clearError();
     await run(async () => {
-      const parsed = await generateJSON(researchOverviewSchema, {
-        system: `You are Wavelength Research AI, an expert YouTube market researcher.
-Analyze the user's topic and output ONLY valid JSON matching this schema:
-{
-  "topic": "string",
-  "niche": "string",
-  "audience": "string",
-  "intent": "string",
-  "contentOpportunity": "string",
-  "burningQuestions": ["string", "string", "string"],
-  "keywords": [
-    { "term": "string", "volume": "High|Medium|Low", "competition": "Low|Medium|High", "intent": "string" }
-  ],
-  "contentGaps": ["string", "string"],
-  "trends": [
-    { "trendAngle": "string", "whyRising": "string", "formatFit": "Short|Long-Form" }
-  ],
-  "competitorGaps": [
-    { "competitorFlaw": "string", "yourWinningAngle": "string" }
-  ],
-  "fiveVideoRoadmap": [
-    { "videoNumber": 1, "title": "string", "hook": "string", "angle": "string" },
-    { "videoNumber": 2, "title": "string", "hook": "string", "angle": "string" },
-    { "videoNumber": 3, "title": "string", "hook": "string", "angle": "string" },
-    { "videoNumber": 4, "title": "string", "hook": "string", "angle": "string" },
-    { "videoNumber": 5, "title": "string", "hook": "string", "angle": "string" }
-  ]
-}
-Never include Markdown code fences outside JSON. Never default to coding examples unless the topic is specifically programming.`,
-        prompt: `Topic to Research: "${target}"\nCreator Niche: "${user?.niche || "General"}"\nTarget Audience: "${user?.target_audience || "General"}"\n\nReturn complete YouTube market research overview JSON for this topic.`,
-        useWebSearch: true,
+      const parsed = await generateResearchJSON(researchOverviewSchema, {
+        topic: target,
+        language,
+        niche: user?.niche || undefined,
+        audience,
+        tone,
       });
-      setData(parsed);
+      setActiveTab("overview");
+      setData({
+        ...parsed,
+        topic: target,
+        niche: user?.niche || parsed.niche || "General",
+        audience: audience || parsed.audience || "YouTube viewers",
+      });
     });
-  };
+  }, [clearError, run, topic, user?.niche, audience, tone, language]);
 
   useEffect(() => {
-    if (state.topic) {
-      setTopic(state.topic);
-      analyzeTopic(state.topic);
+    const incoming = state.topic?.trim();
+    if (incoming && !isPlaceholderTopic(incoming) && lastAutoTopicRef.current !== incoming) {
+      lastAutoTopicRef.current = incoming;
+      setTopic(incoming);
+      void analyzeTopic(incoming);
     }
-  }, [state.topic]);
+  }, [analyzeTopic, state.topic]);
 
   const handleCreateProjectFromAngle = (title: string, angle?: string, type: "Short" | "Thumbnail" | "Full Video" = "Short") => {
     const proj = createProject({
       title,
-      topic: topic || title,
+      topic: data?.topic || topic || title,
       contentType: type,
+      language,
       research: {
-        topic: topic || title,
+        topic: data?.topic || topic || title,
         angle: angle || data?.contentOpportunity,
         summary: data?.contentOpportunity,
         burningQuestions: data?.burningQuestions,
         contentGaps: data?.contentGaps,
       },
-      targetAudience: data?.audience || user?.target_audience,
+      targetAudience: audience || data?.audience?.slice(0, 200),
+      tone,
       progressPercent: 30,
       status: "Researching",
     });
@@ -164,14 +187,33 @@ Never include Markdown code fences outside JSON. Never default to coding example
     }
   };
 
+  const openPackaging = () => {
+    if (!data) return navigate("/packaging");
+    if (!source || (source.topic || source.title).trim() !== data.topic) {
+      return handleCreateProjectFromAngle(data.fiveVideoRoadmap[0]?.title || data.topic, data.contentOpportunity, "Thumbnail");
+    }
+    updateProject(source.id, {
+      language,
+      research: {
+        ...source.research,
+        topic: data.topic,
+        angle: source.research?.angle || data.contentOpportunity,
+        summary: data.contentOpportunity,
+        burningQuestions: data.burningQuestions,
+        contentGaps: data.contentGaps,
+      },
+    });
+    navigate("/packaging", { state: { projectId: source.id, title: source.title, topic: data.topic } });
+  };
+
   const handleSaveIdea = (title: string) => {
     saveIdea({
       id: `idea_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       title,
-      viral: 85,
-      demand: "High",
+      viral: 0,
+      demand: "Medium",
       difficulty: "Medium",
-      audience: data?.audience || "YouTube Viewers",
+      audience: data?.audience || user?.target_audience || "YouTube Viewers",
     });
     setSavedIdeasMap((prev) => ({ ...prev, [title]: true }));
   };
@@ -181,29 +223,23 @@ Never include Markdown code fences outside JSON. Never default to coding example
       {/* Workflow Stepper Bar (if active project) */}
       <ProjectWorkflowBar
         currentPhase="research"
-        onNextPhase={() => {
-          if (data?.topic) {
-            handleCreateProjectFromAngle(data.fiveVideoRoadmap[0]?.title || data.topic, data.fiveVideoRoadmap[0]?.angle, "Full Video");
-          } else {
-            navigate("/packaging");
-          }
-        }}
-        nextPhaseLabel="Packaging Studio →"
+        onNextPhase={openPackaging}
+        nextPhaseLabel={`Next: ${CANONICAL_LABELS.packaging} →`}
       />
 
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
         <div>
           <h1 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 700, margin: "0 0 4px 0" }}>
-            Topic & Competitor Research
+            {CANONICAL_LABELS.research}
           </h1>
           <p style={{ fontSize: 13.5, color: "var(--text-secondary)", margin: 0 }}>
-            Discover high-demand content opportunities, keywords, and competitor gaps to build your next video
+            Enter a topic to find viewer questions and plan your next video.
           </p>
         </div>
       </div>
 
-      <ErrorBanner error={error} onDismiss={clearError} />
+      <ErrorBanner detail={errorDetail} error={error} onRetry={() => analyzeTopic()} onDismiss={clearError} />
 
       {/* Topic Input Bar */}
       <div
@@ -215,18 +251,23 @@ Never include Markdown code fences outside JSON. Never default to coding example
         }}
       >
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <div style={{ position: "relative", flex: 1, minWidth: 280 }}>
+          <div style={{ position: "relative", flex: 1, minWidth: "min(100%,280px)" }}>
             <Search size={16} color="var(--text-muted)" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)" }} />
             <input
               className="input"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && analyzeTopic()}
-              placeholder="Enter any niche, topic, or search term (e.g. AI Agents, Indian Street Food, Java DSA, Fitness)..."
+              aria-label="Video research topic" placeholder="Enter a niche, question or topic"
               style={{ width: "100%", paddingLeft: 38, fontSize: 14 }}
               disabled={loading}
             />
           </div>
+          <select className="input" aria-label="Output language" value={language}
+            onChange={(e) => setLanguage(e.target.value as OutputLanguage)}
+            style={{ width: "auto", maxWidth: "100%" }} disabled={loading}>
+            {LANGUAGE_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
           <button
             onClick={() => analyzeTopic()}
             disabled={loading || !topic.trim()}
@@ -246,30 +287,45 @@ Never include Markdown code fences outside JSON. Never default to coding example
         </div>
       </div>
 
+      <CreatorNote planning audience={audience} tone={tone} />
+
+      {!data && !loading && !error && (
+        <section className="research-starters">
+          <h2>Try a research question</h2>
+          {researchStarters(language, user?.niche).map(question => (
+            <button key={question} type="button" onClick={() => setTopic(question)}>{question}<span aria-hidden="true">↗</span></button>
+          ))}
+        </section>
+      )}
+
       {/* Results View */}
       {data && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div className="research-output" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           {/* Top Level Strategic Summary Card */}
           <div
             className="card"
             style={{
               padding: "clamp(18px, 3vw, 24px)",
-              background: "radial-gradient(ellipse at 90% 0%, rgba(56, 189, 248, 0.06) 0%, var(--surface) 80%)",
-              border: "1px solid rgba(56, 189, 248, 0.25)",
+              background: "radial-gradient(ellipse at 90% 0%, rgba(255, 107, 74, 0.06) 0%, var(--surface) 80%)",
+              border: "1px solid rgba(255, 107, 74, 0.25)",
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Target size={18} color="var(--accent-primary, #38bdf8)" />
-                <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Topic Overview & Opportunity</h3>
+                <Target size={18} color="var(--accent)" />
+                <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>{data.topic}</h3>
               </div>
-              <button
-                onClick={() => handleCreateProjectFromAngle(data.fiveVideoRoadmap[0]?.title || topic, data.contentOpportunity, "Short")}
-                className="btn btn-primary"
-                style={{ fontSize: 12.5, padding: "6px 14px", display: "inline-flex", alignItems: "center", gap: 6 }}
-              >
-                Launch Project from this Topic <ArrowRight size={13} />
-              </button>
+              <div className="research-actions">
+                <button className="btn btn-secondary btn-sm" onClick={() => handleCreateProjectFromAngle(data.topic, data.contentOpportunity, "Short")}>
+                  Plan a Short
+                </button>
+                <button className="btn btn-secondary btn-sm" onClick={() => handleCreateProjectFromAngle(data.topic, data.contentOpportunity, "Full Video")}>
+                  Write a script
+                </button>
+                <button className="btn btn-primary btn-sm" onClick={openPackaging}>
+                  Title &amp; thumbnail <ArrowRight size={14} />
+                </button>
+              </div>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 12 }}>
@@ -285,7 +341,7 @@ Never include Markdown code fences outside JSON. Never default to coding example
 
               <div style={{ background: "var(--surface-2)", padding: 12, borderRadius: "var(--radius-md)", border: "1px solid var(--border)" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Niche Category</div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: "var(--accent-primary, #38bdf8)", marginTop: 4 }}>{data.niche}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: "var(--accent)", marginTop: 4 }}>{data.niche}</div>
               </div>
             </div>
 
@@ -299,42 +355,26 @@ Never include Markdown code fences outside JSON. Never default to coding example
             </div>
           </div>
 
-          {/* Sub-Navigation Tabs */}
-          <div style={{ display: "flex", gap: 8, borderBottom: "1px solid var(--border)", paddingBottom: 8, overflowX: "auto" }}>
-            {[
+          {/* Sub-Navigation Tabs (accessible ARIA tablist) */}
+          <Tabs
+            tabs={[
               { id: "overview", label: "Questions & Gaps" },
-              { id: "keywords", label: "Keywords & Volume" },
-              { id: "trends", label: "Rising Trend Angles" },
-              { id: "competitors", label: "Competitor Teardown" },
-              { id: "roadmap", label: "5-Video Series Roadmap" },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                style={{
-                  fontSize: 13,
-                  fontWeight: activeTab === tab.id ? 700 : 500,
-                  color: activeTab === tab.id ? "var(--accent-primary, #38bdf8)" : "var(--text-secondary)",
-                  background: activeTab === tab.id ? "rgba(56, 189, 248, 0.1)" : "none",
-                  border: "none",
-                  borderBottom: activeTab === tab.id ? "2px solid var(--accent-primary, #38bdf8)" : "none",
-                  borderRadius: "4px 4px 0 0",
-                  padding: "8px 14px",
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+              { id: "keywords", label: "Keywords" },
+              { id: "trends", label: "Trends" },
+              { id: "competitors", label: "Competitors" },
+              { id: "roadmap", label: "Series plan" },
+            ]}
+            activeId={activeTab}
+            onChange={(id) => setActiveTab(id as typeof activeTab)}
+            className="research-tabs"
+          />
 
           {/* Tab 1: Overview Questions & Gaps */}
           {activeTab === "overview" && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 480px), 1fr))", gap: 16 }}>
               <div className="card" style={{ padding: 20 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-                  <HelpCircle size={16} color="var(--accent-primary, #38bdf8)" />
+                  <HelpCircle size={16} color="var(--accent)" />
                   <h4 style={{ fontSize: 14.5, fontWeight: 700, margin: 0 }}>Top Audience Burning Questions</h4>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -360,8 +400,8 @@ Never include Markdown code fences outside JSON. Never default to coding example
                           fontWeight: 600,
                           padding: "4px 8px",
                           borderRadius: 4,
-                          background: "rgba(56, 189, 248, 0.15)",
-                          color: "#38bdf8",
+                          background: "var(--accent-primary-dim)",
+                          color: "var(--accent)",
                           border: "none",
                           cursor: "pointer",
                           whiteSpace: "nowrap",
@@ -425,7 +465,7 @@ Never include Markdown code fences outside JSON. Never default to coding example
                 <Key size={16} color="#a78bfa" />
                 <h4 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>High-Demand Keyword Signals</h4>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", gap: 12 }}>
                 {data.keywords.map((kw, idx) => (
                   <div
                     key={idx}
@@ -441,7 +481,7 @@ Never include Markdown code fences outside JSON. Never default to coding example
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{kw.term}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: "rgba(56, 189, 248, 0.15)", color: "#38bdf8" }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: "var(--accent-primary-dim)", color: "var(--accent)" }}>
                         {kw.volume} Volume
                       </span>
                     </div>
@@ -457,8 +497,8 @@ Never include Markdown code fences outside JSON. Never default to coding example
                           fontWeight: 600,
                           padding: "5px 8px",
                           borderRadius: 4,
-                          background: "rgba(56, 189, 248, 0.12)",
-                          color: "#38bdf8",
+                          background: "var(--accent-primary-dim)",
+                          color: "var(--accent)",
                           border: "none",
                           cursor: "pointer",
                         }}
@@ -493,7 +533,7 @@ Never include Markdown code fences outside JSON. Never default to coding example
                 <Flame size={16} color="#f59e0b" />
                 <h4 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Rising Opportunities & Angles</h4>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))", gap: 12 }}>
                 {data.trends.map((tr, idx) => (
                   <div
                     key={idx}
@@ -513,7 +553,7 @@ Never include Markdown code fences outside JSON. Never default to coding example
                       <span style={{ fontSize: 11, color: "var(--text-dim)" }}>Format: {tr.formatFit}</span>
                       <button
                         onClick={() => handleCreateProjectFromAngle(tr.trendAngle, tr.whyRising, tr.formatFit === "Long-Form" ? "Full Video" : "Short")}
-                        className="btn-primary"
+                        className="btn btn-secondary btn-sm"
                         style={{ padding: "5px 12px", fontSize: 11.5, fontWeight: 600, borderRadius: 4 }}
                       >
                         Launch Project →
@@ -548,7 +588,7 @@ Never include Markdown code fences outside JSON. Never default to coding example
                       gap: 12,
                     }}
                   >
-                    <div style={{ flex: 1, minWidth: 260 }}>
+                    <div style={{ flex: 1, minWidth: "min(100%, 260px)" }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: "#f87171", textTransform: "uppercase" }}>
                         What Competitors Do Wrong:
                       </div>
@@ -561,7 +601,7 @@ Never include Markdown code fences outside JSON. Never default to coding example
 
                     <button
                       onClick={() => handleCreateProjectFromAngle(cg.yourWinningAngle, "Competitor counter-angle", "Short")}
-                      className="btn-primary"
+                      className="btn btn-secondary btn-sm"
                       style={{ padding: "6px 14px", fontSize: 12, fontWeight: 600, borderRadius: 4 }}
                     >
                       Use Winning Angle →
@@ -576,7 +616,7 @@ Never include Markdown code fences outside JSON. Never default to coding example
           {activeTab === "roadmap" && (
             <div className="card" style={{ padding: 20 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-                <Layers size={16} color="var(--accent-primary, #38bdf8)" />
+                <Layers size={16} color="var(--accent)" />
                 <h4 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>5-Video Series Production Roadmap</h4>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -595,14 +635,14 @@ Never include Markdown code fences outside JSON. Never default to coding example
                       gap: 14,
                     }}
                   >
-                    <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flex: 1, minWidth: 260 }}>
+                    <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flex: 1, minWidth: "min(100%, 260px)" }}>
                       <div
                         style={{
                           width: 28,
                           height: 28,
                           borderRadius: "50%",
-                          background: "rgba(56, 189, 248, 0.15)",
-                          color: "var(--accent-primary, #38bdf8)",
+                          background: "var(--accent-primary-dim)",
+                          color: "var(--accent)",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
@@ -622,7 +662,7 @@ Never include Markdown code fences outside JSON. Never default to coding example
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", gap: 8 }}>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <button
                         onClick={() => handleCreateProjectFromAngle(v.title, v.angle, "Short")}
                         style={{
@@ -630,8 +670,8 @@ Never include Markdown code fences outside JSON. Never default to coding example
                           fontSize: 12,
                           fontWeight: 600,
                           borderRadius: 4,
-                          background: "rgba(56, 189, 248, 0.15)",
-                          color: "#38bdf8",
+                          background: "var(--accent-primary-dim)",
+                          color: "var(--accent)",
                           border: "none",
                           cursor: "pointer",
                         }}

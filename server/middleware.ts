@@ -1,14 +1,17 @@
-import type { NextFunction, Request, Response } from "express";
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { NextFunction, Request, RequestHandler, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { config } from "./config.js";
 import { verifyToken } from "./auth.js";
 import { findUserById } from "./db.js";
+import { creatorDefaults, type CreatorPreferences } from "./services/creatorPreferences.js";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      user?: { id: string; email: string; name: string };
+      creatorPreferences?: CreatorPreferences;
+      user?: { id: string; email: string; name: string; token_version: number };
     }
   }
 }
@@ -18,34 +21,126 @@ export const authLimiter = rateLimit({
   max: 20,
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  message: { error: "Too many authentication attempts. Please try again in a minute." },
 });
 
 export const aiLimiter = rateLimit({
   windowMs: 60_000,
-  max: 60,
+  max: 45,
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  message: { error: "AI rate limit reached. Please wait a moment and retry." },
 });
 
-export async function requireAuth(req: Request, res: Response, next: NextFunction) {
-  const token = req.cookies?.wl_token as string | undefined;
-  const payload = token ? verifyToken(token) : null;
-  if (!payload) {
-    return res.status(401).json({ error: "Authentication required." });
+export const suggestLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Suggestion rate limit reached. Please slow down." },
+});
+
+export function securityHeaders(_req: Request, res: Response, next: NextFunction) {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("X-DNS-Prefetch-Control", "off");
+  if (config.isProduction) {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
-  const user = await findUserById(payload.sub);
-  if (!user) {
-    return res.status(401).json({ error: "User no longer exists." });
-  }
-  req.user = { id: user.id, email: user.email, name: user.name };
   next();
 }
 
-// Accepts either a logged-in cookie session or the shared API_TOKEN (for
-// non-browser / headless clients). Used to gate the paid AI proxy.
+export function csrfOriginCheck(req: Request, res: Response, next: NextFunction) {
+  const safeMethods = req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
+  if (safeMethods) return next();
+
+  // API-key authenticated headless requests are not vulnerable to cookie CSRF.
+  if (config.apiToken && safeTokenEquals(req.get("x-api-key") || "", config.apiToken)) {
+    return next();
+  }
+
+  const origin = req.get("origin");
+  if (!origin) return next();
+
+  const host = req.get("host");
+  const isSameHost = (() => {
+    if (!host) return false;
+    try {
+      return new URL(origin).host === host;
+    } catch {
+      return false;
+    }
+  })();
+
+  if (isSameHost || config.corsOrigins.includes(origin)) {
+    return next();
+  }
+  return res.status(403).json({ error: "Cross-origin request denied." });
+}
+
+function safeTokenEquals(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const da = createHash("sha256").update(a).digest();
+  const db = createHash("sha256").update(b).digest();
+  return timingSafeEqual(da, db);
+}
+
+export function asyncHandler(
+  fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>
+): RequestHandler {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}
+
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+  try {
+    const token = req.cookies?.wl_token as string | undefined;
+    const payload = token ? verifyToken(token) : null;
+    if (!payload) {
+      return res.status(401).json({ error: "Authentication required." });
+    }
+    const user = await findUserById(payload.sub);
+    if (!user) {
+      return res.status(401).json({ error: "User no longer exists." });
+    }
+    const expectedTv = user.token_version ?? 0;
+    const tokenTv = payload.tv ?? 0;
+    if (tokenTv !== expectedTv) {
+      return res.status(401).json({ error: "Session invalidated. Please sign in again." });
+    }
+    req.creatorPreferences = creatorDefaults(user);
+    req.user = {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      token_version: expectedTv,
+    };
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export function requireAuthOrToken(req: Request, res: Response, next: NextFunction) {
-  if (config.apiToken && req.get("x-api-key") === config.apiToken) {
+  if (config.apiToken && safeTokenEquals(req.get("x-api-key") || "", config.apiToken)) {
     return next();
   }
   return requireAuth(req, res, next);
+}
+
+export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
+  console.error("Unhandled server error:", err instanceof Error ? err.message : err);
+  if (res.headersSent) return;
+  const status =
+    err && typeof err === "object" && "status" in err && typeof err.status === "number"
+      ? err.status
+      : 500;
+  const message =
+    status < 500 && err instanceof Error
+      ? err.message
+      : "An unexpected server error occurred. Please try again.";
+  res.status(status).json({ error: message });
 }

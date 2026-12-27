@@ -1,0 +1,174 @@
+.film-banner,
+.studio-sunset {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  border-radius: 20px;
+  background: #24130d;
+  --shade: linear-gradient(90deg, #100b09db, #120c0966 44%, transparent 70%);
+}
+.sunset,
+.sunset::after,
+.sunset-camera {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sunset {
+  --sunset-anchor: 68%;
+  --motion: paused;
+  z-index: -1;
+  overflow: hidden;
+  container-type: size;
+}
+.sunset[data-playing="true"] {
+  --motion: running;
+}
+.sunset-camera {
+  transform-origin: var(--sunset-anchor) center;
+  animation: sunset-travel 9s ease-in-out -3s infinite alternate;
+  animation-play-state: var(--motion);
+}
+@keyframes sunset-travel {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.11) translate(-1%, 1%);
+  }
+}
+/* The video, poster and fallback animation share one 3:1 coordinate space. */
+.sunset-frame {
+  position: absolute;
+  width: max(100cqw, 300cqh);
+  aspect-ratio: 3;
+  left: var(--sunset-anchor);
+  top: 50%;
+  transform: translate(calc(-1 * var(--sunset-anchor)), -50%);
+  background: url("/covers/solar-drift.webp") center/cover;
+}
+.sunset video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* A 48-frame scarf loop, plus its first frame repeated at the end. */
+.sunset-scarf {
+  position: absolute;
+  left: calc(1256 / 2172 * 100%);
+  top: calc(290 / 724 * 100%);
+  width: calc(224 / 2172 * 100%);
+  height: calc(112 / 724 * 100%);
+  background: url("/covers/scarf-frames.webp") 0 0 / 100% 4900%;
+  animation: sunset-scarf 4s steps(48) infinite;
+  animation-play-state: var(--motion);
+}
+@keyframes sunset-scarf {
+  to {
+    background-position: 0 100%;
+  }
+}
+.sunset::after {
+  content: "";
+  background: var(--shade);
+}
+.sunset-toggle {
+  z-index: 1;
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: white;
+  background: #100b0999;
+  border: 1px solid #ffffff55;
+  cursor: pointer;
+  transition: background 0.18s;
+}
+.sunset-toggle:hover {
+  background: #100b09e0;
+}
+.film-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 11px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #ffe3c8;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.film-kicker::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  background: #ff8046;
+}
+.studio-sunset {
+  padding: 30px 36px;
+}
+.studio-sunset .film-kicker {
+  margin: 0 0 9px;
+}
+.app-main .studio-sunset h1 {
+  font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.12;
+  color: white;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+.app-main .studio-sunset h1::before {
+  display: none;
+}
+.studio-sunset p {
+  font-size: 15px;
+  margin: 10px 0 0;
+  color: #fff2eb;
+  max-width: 54%;
+}
+body .studio-auth {
+  background-color: #1a0e09;
+  background:
+    linear-gradient(180deg, #0d09087a, #140c088c 35%, #0d0908f5 85%),
+    url("/covers/solar-drift.webp") 66% center/cover;
+}
+@media (max-width: 700px) {
+  .studio-sunset .sunset {
+    --sunset-anchor: 61%;
+  }
+  .film-banner,
+  .studio-sunset {
+    --shade:
+      linear-gradient(90deg, #130c0ae8, #130c0a91 53%, #130c0a0a 87%), linear-gradient(0deg, #09050388, transparent 55%);
+  }
+  .sunset-toggle {
+    right: 10px;
+    bottom: 10px;
+  }
+  .studio-sunset {
+    padding: 22px 18px;
+    border-radius: 16px;
+  }
+  .studio-sunset h1,
+  .studio-sunset p {
+    max-width: 70%;
+  }
+  .studio-sunset p {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sunset-camera {
+    animation: none;
+  }
+  /* Allow deliberate playback, including when WebM is unavailable. */
+  .sunset-scarf {
+    animation-duration: 4s !important;
+    animation-iteration-count: infinite !important;
+  }
+}

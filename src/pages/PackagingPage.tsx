@@ -1,690 +1,1237 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState, useRef, type ChangeEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  Loader2,
   ArrowRight,
-  RefreshCw,
-  Image as ImageIcon,
-  Sparkles,
-  Download,
   Check,
-  Smartphone,
+  Download,
+  Image as ImageIcon,
+  Layers,
+  Loader2,
   Monitor,
+  Palette,
+  RefreshCw,
+  Save,
+  Shield,
+  Smartphone,
+  Sparkles,
   Type,
+  Upload,
+  X,
 } from "lucide-react";
 import { ErrorBanner } from "../components/SharedUI";
-import { generateImageUrl, fetchGeneratedImage } from "../lib/imageGenerator";
+import { api } from "../lib/client";
+import { fetchGeneratedImage, type GenerateImageResult } from "../lib/imageGenerator";
 import { useTask } from "../lib/hooks";
 import { useStore } from "../lib/store";
+import { projectPreferences } from "../lib/creator";
+import { defaultLanguage, LANGUAGE_OPTIONS, type OutputLanguage } from "../lib/language";
+import "../styles/packaging.css";
+import CreatorNote from "../components/CreatorNote";
 import { initials } from "../lib/format";
+import { CANONICAL_LABELS, isPlaceholderTopic } from "../lib/project";
+import {
+  getBackdropDataUrl,
+  THUMBNAIL_BACKDROPS,
+  type BackdropPreset,
+  type ThumbnailTemplate,
+  type ThumbnailTheme,
+} from "../lib/thumbnailBackdrops";
 import ProjectWorkflowBar from "../components/ProjectWorkflowBar";
-import { z } from "zod";
 
-const titlesResponseSchema = z.object({
-  recommendedTitle: z.string(),
-  whyRecommended: z.string(),
-  titles: z.array(
-    z.object({
-      framework: z.string(),
-      title: z.string(),
-      score: z.number(),
-      trigger: z.string(),
-    })
-  ).min(3),
-});
+interface TitleFormulaItem {
+  framework: string;
+  title: string;
+  score: number;
+  trigger: string;
+}
+
+interface TitleIntelligenceState {
+  recommendedTitle: string;
+  whyRecommended: string;
+  titles: TitleFormulaItem[];
+}
+
+type EditorLayerTab = "background" | "text" | "layout";
+
+const TEMPLATES: Array<{ id: ThumbnailTemplate; label: string; desc: string }> = [
+  { id: "split-left", label: "Split Left", desc: "Huge left stack" },
+  { id: "impact-corner", label: "Impact Corner", desc: "Bottom punch + bar" },
+  { id: "top-banner", label: "Top Banner", desc: "Centered top hook" },
+  { id: "pill-pop", label: "Pill Pop", desc: "Bordered badge pill" },
+];
+
+const THEMES: Array<{
+  id: ThumbnailTheme;
+  label: string;
+  headline: string;
+  secondary: string;
+  accent: string;
+  badgeBg: string;
+  badgeFg: string;
+  pillBg: string;
+  pillBorder: string;
+  stroke: string;
+  isLight?: boolean;
+}> = [
+  {
+    id: "yellow-dark",
+    label: "Yellow / Dark",
+    headline: "#FFE600",
+    secondary: "#FFFFFF",
+    accent: "#FFE600",
+    badgeBg: "#FFE600",
+    badgeFg: "#0B0B0F",
+    pillBg: "rgba(11,11,15,0.92)",
+    pillBorder: "#FFE600",
+    stroke: "#000000",
+  },
+  {
+    id: "coral-dark",
+    label: "Coral / Dark",
+    headline: "#FFFFFF",
+    secondary: "#FFE4DE",
+    accent: "#FF6B4A",
+    badgeBg: "#FF6B4A",
+    badgeFg: "#0B0B0F",
+    pillBg: "#0B0B0F",
+    pillBorder: "#FF6B4A",
+    stroke: "#000000",
+  },
+  {
+    id: "teal-dark",
+    label: "Teal / Dark",
+    headline: "#FFFFFF",
+    secondary: "#5EEAD4",
+    accent: "#2DD4BF",
+    badgeBg: "#2DD4BF",
+    badgeFg: "#0B0B0F",
+    pillBg: "#0B0B0F",
+    pillBorder: "#2DD4BF",
+    stroke: "#000000",
+  },
+  {
+    id: "crimson-white",
+    label: "Crimson Punch",
+    headline: "#FFFFFF",
+    secondary: "#FFE600",
+    accent: "#FFE600",
+    badgeBg: "#0B0B0F",
+    badgeFg: "#FFE600",
+    pillBg: "#DC2626",
+    pillBorder: "#FFFFFF",
+    stroke: "#0B0B0F",
+  },
+  {
+    id: "ink-light",
+    label: "Ink / Light",
+    headline: "#0B0B0F",
+    secondary: "#DC2626",
+    accent: "#FF4D2A",
+    badgeBg: "#0B0B0F",
+    badgeFg: "#FFE600",
+    pillBg: "#FFE600",
+    pillBorder: "#0B0B0F",
+    stroke: "#FFFFFF",
+    isLight: true,
+  },
+];
+
+// Each A/B/C variant uses a VISUALLY DISTINCT scene backdrop, layout, and color palette.
+const ABC_VARIANTS: Array<{
+  id: string;
+  label: string;
+  backdrop: BackdropPreset;
+  template: ThumbnailTemplate;
+  theme: ThumbnailTheme;
+  scrim: number;
+  sampleHeadline: string;
+  sampleBadge: string;
+}> = [
+  {
+    id: "A",
+    label: "A · Cobalt Finance",
+    backdrop: "cobalt-chart",
+    template: "split-left",
+    theme: "yellow-dark",
+    scrim: 0.72,
+    sampleHeadline: "WHO PAYS ₹0?",
+    sampleBadge: "UPI 2026",
+  },
+  {
+    id: "B",
+    label: "B · Coral Energy",
+    backdrop: "coral-burst",
+    template: "impact-corner",
+    theme: "crimson-white",
+    scrim: 0.48,
+    sampleHeadline: "STOP DOING THIS",
+    sampleBadge: "FIX IN 60S",
+  },
+  {
+    id: "C",
+    label: "C · Light Editorial",
+    backdrop: "light-editorial",
+    template: "split-left",
+    theme: "ink-light",
+    scrim: 0.25,
+    sampleHeadline: "3X BETTER CTR",
+    sampleBadge: "CASE STUDY",
+  },
+];
+
+const QUICK_STARTERS: Array<{
+  label: string;
+  headline: string;
+  badge: string;
+  backdrop: BackdropPreset;
+  template: ThumbnailTemplate;
+  theme: ThumbnailTheme;
+  scrim: number;
+}> = [
+  {
+    label: "Finance",
+    headline: "WHO PAYS ₹0?",
+    badge: "UPI 2026",
+    backdrop: "cobalt-chart",
+    template: "split-left",
+    theme: "yellow-dark",
+    scrim: 0.72,
+  },
+  {
+    label: "Hook Fix",
+    headline: "STOP DOING THIS",
+    badge: "MISTAKE",
+    backdrop: "coral-burst",
+    template: "impact-corner",
+    theme: "crimson-white",
+    scrim: 0.48,
+  },
+  {
+    label: "Explainer",
+    headline: "REAL TRUTH",
+    badge: "EXPLAINED",
+    backdrop: "light-editorial",
+    template: "split-left",
+    theme: "ink-light",
+    scrim: 0.25,
+  },
+  {
+    label: "Tech",
+    headline: "BUILD IT FAST",
+    badge: "STEP 1",
+    backdrop: "teal-circuit",
+    template: "split-left",
+    theme: "teal-dark",
+    scrim: 0.72,
+  },
+  {
+    label: "Compare",
+    headline: "OLD vs NEW",
+    badge: "2026 TEST",
+    backdrop: "red-green-vs",
+    template: "top-banner",
+    theme: "yellow-dark",
+    scrim: 0.56,
+  },
+];
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+function shortHeadline(title: string) {
+  const words = title.trim().split(/\s+/).slice(0, 3).join(" ").toUpperCase();
+  return words.length <= 64 ? words : "";
+}
+
+function filename(title: string) {
+  return (
+    title
+      .trim()
+      .replace(/[^\p{L}\p{M}\p{N}_-]+/gu, "_")
+      .toLowerCase() || "wavelength"
+  );
+}
+
+function wrapPreviewLines(text: string, maxChars: number): string[] {
+  const words = text.trim().toUpperCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  if (words.join(" ").length <= maxChars) return [words.join(" ")];
+  const lines: string[] = [];
+  let cur = "";
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const next = words[i + 1];
+    const isNumUnit = /^\d+[KMB%]?$/.test(w) && next !== undefined && next.length <= 5;
+    const cand = cur ? `${cur} ${w}` : w;
+    if (cur && (cand.length > maxChars || (isNumUnit && `${cand} ${next}`.length > maxChars))) {
+      lines.push(cur);
+      cur = w;
+      if (lines.length === 2) {
+        cur = [w, ...words.slice(i + 1)].join(" ");
+        break;
+      }
+    } else {
+      cur = cand;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, 3);
+}
+
+// Use the same 1280×720 geometry and font metrics as server/routes/export.ts.
+const TEXT_LAYOUTS = {
+  "split-left": { wrap: 11, width: 720, max: 132 },
+  "top-banner": { wrap: 22, width: 1150, max: 110 },
+  "pill-pop": { wrap: 16, width: 960, max: 98 },
+  "impact-corner": { wrap: 15, width: 980, max: 124 },
+};
+
+function fitPreview(text: string, tag: string, font: string, template: ThumbnailTemplate, textSize: number) {
+  const layout = TEXT_LAYOUTS[template];
+  let limit = layout.wrap;
+  let lines = wrapPreviewLines(text, limit);
+  while (lines.length === 3 && lines[2].length > limit) lines = wrapPreviewLines(text, ++limit);
+
+  const devanagari = /\p{Script=Devanagari}/u;
+  const hindi = devanagari.test(text);
+  const hindiStack = "'Noto Sans Devanagari', 'Nirmala UI', Mangal, sans-serif";
+  const stack = hindi ? hindiStack : `'${font}', Impact, 'Arial Black', 'Segoe UI Black', 'DejaVu Sans', sans-serif`;
+  const badgeStack = devanagari.test(tag) ? hindiStack : "'Montserrat', 'Arial Black', 'Segoe UI Black', sans-serif";
+  const tracking = hindi ? 0 : 2;
+  const badgeTracking = devanagari.test(tag) ? 0 : 2;
+  const ctx = document.createElement("canvas").getContext("2d");
+  const measure = (line: string, family: string) => {
+    if (!ctx) return line.length * 0.66;
+    ctx.font = `900 100px ${family}`;
+    return ctx.measureText(line).width / 100;
+  };
+  const widths = lines.map((line) => measure(line, stack));
+  const spacing = lines.map((line) => line.length * tracking);
+  const size = Math.floor(
+    Math.min(layout.max, textSize, ...widths.map((width, i) => (layout.width - spacing[i]) / Math.max(1, width)))
+  );
+  return {
+    lines,
+    stack,
+    size,
+    tracking,
+    badgeStack,
+    badgeTracking,
+    hindi,
+    lineH: Math.ceil(size * (hindi ? 1.5 : 1.08)),
+    baseline: Math.round(size * (hindi ? 1.12 : 0.86)),
+    textWidth: Math.max(0, ...widths.map((width, i) => width * size + spacing[i])),
+    badgeWidth: Math.max(122, Math.ceil(measure(tag, badgeStack) * 24 + tag.length * badgeTracking + 42)),
+  };
+}
+
+/**
+ * Container-query proportional 16:9 thumbnail preview matching Sharp's 1280x720 export
+ * at desktop (~700px), home feed (320px), and mobile shelf (168px).
+ */
+function ThumbnailFrame({
+  backgroundUrl,
+  backdropPreset,
+  objectPosition,
+  template,
+  theme,
+  headline,
+  badge,
+  fontFamily,
+  scrimOpacity,
+  textSize,
+  layoutZone = "bottom-left",
+  showHeadline,
+  showBadge,
+  showSafeZone,
+  showDuration = true,
+}: {
+  backgroundUrl: string | null;
+  backdropPreset: BackdropPreset;
+  objectPosition: "left" | "center" | "right";
+  template: ThumbnailTemplate;
+  theme: ThumbnailTheme;
+  headline: string;
+  badge: string;
+  fontFamily: "Anton" | "Bebas Neue" | "Montserrat";
+  scrimOpacity: number;
+  textSize: number;
+  layoutZone?: string;
+  showHeadline: boolean;
+  showBadge: boolean;
+  showSafeZone?: boolean;
+  showDuration?: boolean;
+}) {
+  const th = THEMES.find((t) => t.id === theme) || THEMES[0];
+  const text = showHeadline ? headline : "";
+  const tag = showBadge ? badge.trim().toUpperCase().replace(/\s+/g, " ") : "";
+  const { lines, stack, size, tracking, lineH, baseline, textWidth, badgeWidth, badgeStack, badgeTracking, hindi } =
+    useMemo(() => fitPreview(text, tag, fontFamily, template, textSize), [text, tag, fontFamily, template, textSize]);
+  const hasOverlay = lines.length > 0 || Boolean(tag);
+  const split = template === "split-left";
+  const top = template === "top-banner";
+  const pill = template === "pill-pop";
+  const blockH = lines.length * lineH;
+  const splitY = Math.round((720 - blockH - (tag ? 70 : 0)) / 2);
+  const pillW = Math.max(250, badgeWidth, Math.ceil(textWidth + 72));
+  const pillRight = layoutZone.includes("right");
+  const pillTop = layoutZone.startsWith("top");
+  const pillX = layoutZone === "top" ? (1280 - pillW) / 2 : pillRight ? 1216 - pillW : 64;
+  const pillY = pillTop ? (tag ? 98 : 64) : 720 - (pillRight ? 116 : 64) - blockH - 40;
+  const x = split ? 68 : top ? 640 : pill ? pillX + pillW / 2 : 86;
+  const y = split ? splitY + (tag ? 70 : 0) : top ? (tag ? 98 : 42) : pill ? pillY + 20 : 654 - blockH;
+  const badgeX = top ? 640 - badgeWidth / 2 : pill ? pillX : x;
+  const badgeY = split ? splitY : top ? 28 : pill ? pillY - 62 : y - 68;
+  const objPos =
+    objectPosition === "left" ? "left center" : objectPosition === "right" ? "right center" : "center center";
+  const src = backgroundUrl || getBackdropDataUrl(backdropPreset);
+  const scrimRgb = th.isLight ? "255,255,255" : "5,5,8";
+  return (
+    <div
+      style={{
+        containerType: "inline-size",
+        position: "relative",
+        width: "100%",
+        aspectRatio: "16 / 9",
+        borderRadius: 8,
+        overflow: "hidden",
+        background: "#0B0B0F",
+        border: "1px solid rgba(255,255,255,0.1)",
+      }}
+    >
+      <img
+        src={src}
+        alt="Thumbnail background layer"
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          objectPosition: backgroundUrl ? objPos : "center center",
+          display: "block",
+        }}
+      />
+
+      {hasOverlay && scrimOpacity > 0.12 && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            background:
+              template === "split-left"
+                ? `linear-gradient(90deg, rgba(${scrimRgb},${scrimOpacity}) 0%, rgba(${scrimRgb},${(scrimOpacity * 0.65).toFixed(2)}) 46%, rgba(${scrimRgb},0) 72%)`
+                : top || (pill && pillTop)
+                  ? `linear-gradient(180deg, rgba(${scrimRgb},${scrimOpacity}) 0%, rgba(${scrimRgb},0) 56%)`
+                  : `linear-gradient(0deg, rgba(${scrimRgb},${scrimOpacity}) 0%, rgba(${scrimRgb},0) 62%)`,
+          }}
+        />
+      )}
+
+      {hasOverlay && (
+        <svg
+          viewBox="0 0 1280 720"
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}
+          fontWeight={900}
+        >
+          {split && <rect width={16} height={720} fill={th.accent} />}
+          {top && <rect width={1280} height={12} fill={th.accent} />}
+          {template === "impact-corner" && (
+            <rect x={56} y={y - 6} width={14} height={blockH + 12} rx={4} fill={th.accent} />
+          )}
+          {pill && (
+            <rect
+              x={pillX}
+              y={pillY}
+              width={pillW}
+              height={blockH + 40}
+              rx={18}
+              fill={th.pillBg}
+              stroke={th.pillBorder}
+              strokeWidth={6}
+            />
+          )}
+          {tag && (
+            <g transform={`translate(${badgeX} ${badgeY})`}>
+              <rect width={badgeWidth} height={48} rx={8} fill={th.badgeBg} />
+              <text
+                x={badgeWidth / 2}
+                y={33}
+                textAnchor="middle"
+                fontFamily={badgeStack}
+                fontSize={24}
+                letterSpacing={badgeTracking}
+                fill={th.badgeFg}
+              >
+                {tag}
+              </text>
+            </g>
+          )}
+          <g fontFamily={stack} fontSize={size} letterSpacing={tracking} textAnchor={top || pill ? "middle" : "start"}>
+            {lines.map((line, index) => {
+              const secondary = split ? index > 0 && index === lines.length - 1 : !pill && index > 0;
+              const stroke = Math.min(pill ? 8 : 9, Math.max(1, size * (hindi || th.isLight ? 0.04 : 0.08)));
+              return (
+                <g key={index} transform={`translate(${x} ${y + baseline + index * lineH})`}>
+                  {!th.isLight && (
+                    <text x={5} y={7} fill="#000" fillOpacity={0.72} aria-hidden="true">
+                      {line}
+                    </text>
+                  )}
+                  <text
+                    fill={secondary ? th.secondary : th.headline}
+                    stroke={th.stroke}
+                    strokeWidth={stroke}
+                    paintOrder="stroke"
+                  >
+                    {line}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+      )}
+
+      {showSafeZone && (
+        <div
+          style={{
+            position: "absolute",
+            right: "1.2%",
+            bottom: "1.8%",
+            width: "16%",
+            height: "15%",
+            border: "1.5px dashed #FBBF24",
+            background: "rgba(251, 191, 36, 0.2)",
+            borderRadius: 4,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: "1.8cqw",
+            fontFamily: "var(--font-mono)",
+            color: "#FCD34D",
+            fontWeight: 700,
+          }}
+        >
+          SAFE
+        </div>
+      )}
+
+      {showDuration && (
+        <div
+          style={{
+            position: "absolute",
+            right: "1.5%",
+            bottom: "2.2%",
+            background: "rgba(0,0,0,0.88)",
+            color: "#FFFFFF",
+            fontSize: "2.3cqw",
+            fontWeight: 700,
+            fontFamily: "var(--font-mono)",
+            padding: "0.35cqw 0.9cqw",
+            borderRadius: "0.5cqw",
+          }}
+        >
+          12:45
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function PackagingPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, activeProject, updateProject, createProject, setCurrentProject } = useStore();
+  const { audience, tone } = projectPreferences(user, activeProject);
   const state = (location.state || {}) as {
     title?: string;
     topic?: string;
     hook?: string;
-    angle?: string;
     projectId?: string;
-    keyPoints?: string[];
   };
 
-  const [currentIdea, setCurrentIdea] = useState(
-    state.title || state.topic || activeProject?.topic || activeProject?.title || "Why Senior Developers Write Less Code"
+  const rawInitial = state.topic || state.title || activeProject?.topic || activeProject?.title || "";
+  const safeInitial = isPlaceholderTopic(rawInitial) ? "" : rawInitial;
+
+  const [language, setLanguage] = useState<OutputLanguage>(() => activeProject?.language || defaultLanguage());
+  const [currentIdea, setCurrentIdea] = useState(safeInitial);
+  const [selectedTitle, setSelectedTitle] = useState(
+    activeProject?.packaging?.selectedTitle || state.title || safeInitial
   );
-  const [selectedTitle, setSelectedTitle] = useState(state.title || activeProject?.title || currentIdea);
-  const hook = state.hook || "Most developers are building software completely wrong...";
+  const hook = state.hook || "";
 
-  // Title intelligence state
-  const [titleData, setTitleData] = useState<z.infer<typeof titlesResponseSchema> | null>(null);
-
-  // Thumbnail intelligence state
+  const [titleData, setTitleData] = useState<TitleIntelligenceState | null>(() => {
+    const saved = activeProject?.packaging;
+    return saved?.titles?.length
+      ? {
+          titles: saved.titles,
+          recommendedTitle: saved.recommendedTitle || saved.titles[0].title,
+          whyRecommended: saved.whyRecommended || "",
+        }
+      : null;
+  });
   const [thumbnailData, setThumbnailData] = useState<any>(null);
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
+  const [uploadedPhotoUrl, setUploadedPhotoUrl] = useState<string | null>(null);
   const [variants, setVariants] = useState<string[]>([]);
-  const [generatingVariants, setGeneratingVariants] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
-  const [exportingThumbnail, setExportingThumbnail] = useState(false);
+  const [uploadError, setUploadError] = useState("");
 
-  // Dynamic text overlay overrides
-  const [overlayText, setOverlayText] = useState("");
-  const [textColor, setTextColor] = useState("#FFE600");
-  const [pillColor, setPillColor] = useState("rgba(0, 0, 0, 0.85)");
+  // Editable layer state — starts on a punchy, high-contrast YouTube thumbnail example (honestly labeled)
+  const [layerTab, setLayerTab] = useState<EditorLayerTab>("background");
+  const [template, setTemplate] = useState<ThumbnailTemplate>("split-left");
+  const [theme, setTheme] = useState<ThumbnailTheme>("yellow-dark");
+  const [backdropPreset, setBackdropPreset] = useState<BackdropPreset>("cobalt-chart");
+  const [objectPosition, setObjectPosition] = useState<"left" | "center" | "right">("right");
+  const [scrimOpacity, setScrimOpacity] = useState<number>(0.72);
+  const [textSize, setTextSize] = useState<number>(112);
+  const [overlayText, setOverlayText] = useState(
+    activeProject?.packaging?.overlayText ?? (safeInitial ? shortHeadline(safeInitial) : "WHO PAYS ₹0?")
+  );
+  const [badgeText, setBadgeText] = useState(activeProject?.packaging?.overlayBadge ?? (safeInitial ? "" : "TEMPLATE"));
   const [selectedFont, setSelectedFont] = useState<"Anton" | "Bebas Neue" | "Montserrat">("Anton");
-  const [showOverlay, setShowOverlay] = useState(true);
+  const [showHeadline, setShowHeadline] = useState(true);
+  const [showBadge, setShowBadge] = useState(true);
+  const [showSafeZone, setShowSafeZone] = useState(false);
   const [aiHookOptions, setAiHookOptions] = useState<string[]>([]);
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
 
-  const { loading: titlesLoading, error: titlesError, clearError: clearTitlesError, run: runTitles } = useTask();
-  const { loading: thumbLoading, error: thumbError, clearError: clearThumbError, run: runThumb } = useTask();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const titlesRef = useRef<HTMLElement>(null);
+  const reveal = useRef<"preview" | "titles" | null>(null);
 
-  const fetchTitleIntelligence = async (ideaText: string) => {
-    clearTitlesError();
-    await runTitles(async () => {
-      const res = await fetch("/api/generate/title-intelligence", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: ideaText }),
-      });
-      if (!res.ok) {
-        throw new Error(`Failed to generate titles: ${res.statusText}`);
-      }
-      const data = await res.json();
-      const recommended = data.titles?.[0]?.title || ideaText;
-      setTitleData({
-        recommendedTitle: recommended,
-        whyRecommended: data.titles?.[0]?.psychologicalTrigger || "Maximum curiosity gap and clickability",
-        titles: (data.titles || []).map((t: any) => ({
-          framework: t.framework,
-          title: t.title,
-          score: t.score || 92,
-          trigger: t.psychologicalTrigger || t.framework,
-        })),
-      });
-      setSelectedTitle(recommended);
-    });
+  const {
+    loading: titlesLoading,
+    error: titlesError,
+    errorDetail: titlesErrorDetail,
+    clearError: clearTitlesError,
+    run: runTitles,
+  } = useTask();
+  const {
+    loading: thumbLoading,
+    error: thumbError,
+    errorDetail: thumbErrorDetail,
+    clearError: clearThumbError,
+    run: runThumb,
+  } = useTask();
+
+  const image = useTask();
+  const jpeg = useTask();
+  const headlines = useTask();
+  const busy = titlesLoading || thumbLoading || image.loading || jpeg.loading || headlines.loading;
+  useEffect(() => {
+    if (busy || !reveal.current) return;
+    const target = reveal.current === "preview" ? previewRef.current : titlesRef.current;
+    reveal.current = null;
+    if (!titlesError && !thumbError && !image.error) target?.scrollIntoView({ block: "nearest" });
+  }, [busy, image.error, thumbError, titlesError]);
+
+  const activeTheme = THEMES.find((t) => t.id === theme) || THEMES[0];
+  const activeBackgroundUrl = uploadedPhotoUrl || generatedImageUrl;
+
+  const sourceLabel = uploadedPhotoUrl
+    ? { text: "Uploaded Photo", tone: "mint" as const }
+    : generatedImageUrl
+      ? { text: "Gemini image", tone: "teal" as const }
+      : { text: "Template", tone: "amber" as const };
+
+  const applyStarter = (st: (typeof QUICK_STARTERS)[number]) => {
+    setUploadedPhotoUrl(null);
+    setGeneratedImageUrl(null);
+    setBackdropPreset(st.backdrop);
+    setTemplate(st.template);
+    setTheme(st.theme);
+    setScrimOpacity(st.scrim);
+    setOverlayText(st.headline);
+    setBadgeText(st.badge);
+    setShowHeadline(true);
+    setShowBadge(true);
   };
 
-  const fetchThumbnailIntelligence = async (titleText: string) => {
-    clearThumbError();
-    await runThumb(async () => {
-      const res = await fetch("/api/generate/thumbnail-intelligence", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: titleText,
-          topic: currentIdea,
-          hook,
-        }),
-      });
-
-      if (!res.ok) {
-        throw new Error(`Thumbnail intelligence failed: ${res.statusText}`);
-      }
-
-      const blueprint = await res.json();
-      setThumbnailData(blueprint);
-      const defaultText = blueprint.textStrategy?.overlayText || blueprint.overlayText || "MUST WATCH";
-      setOverlayText(defaultText);
-      setTextColor(blueprint.textStrategy?.textColor || "#FFE600");
-      setPillColor(blueprint.textStrategy?.pillColor || "rgba(0, 0, 0, 0.85)");
-      setSelectedFont((blueprint.textStrategy?.fontFamily as any) || "Anton");
-      setAiHookOptions(blueprint.textStrategy?.suggestedHooks || [defaultText]);
-
-      // Trigger high-res image generation via backend pipeline
-      if (blueprint.enginePrompt) {
-        setGeneratingVariants(true);
-        fetchGeneratedImage({
-          prompt: blueprint.enginePrompt,
-          negativePrompt: blueprint.negativePrompt,
-          width: 1280,
-          height: 720,
-        })
-          .then((res) => {
-            if (res.imageUrl) {
-              setGeneratedImageUrl(res.imageUrl);
-              setVariants([res.imageUrl]);
-            }
-          })
-          .catch((err) => {
-            console.warn("Backend image generation fallback to client FLUX:", err);
-            const fallback = generateImageUrl(blueprint.enginePrompt, {
-              width: 1280,
-              height: 720,
-              model: "flux",
-              negativePrompt: blueprint.negativePrompt,
-            });
-            setGeneratedImageUrl(fallback);
-            setVariants([fallback]);
-          })
-          .finally(() => {
-            setGeneratingVariants(false);
-          });
-      }
-    });
-  };
-
-  const handleGenerateVariations = () => {
-    if (!thumbnailData?.enginePrompt) return;
-    setGeneratingVariants(true);
-    try {
-      const basePrompt = thumbnailData.enginePrompt;
-      const seedBase = Math.floor(Math.random() * 10000);
-
-      const v1 = generateImageUrl(
-        `${basePrompt}, extreme macro close-up on the hero subject, intense tight crop, shallow depth of field`,
-        { width: 1280, height: 720, model: "flux", seed: seedBase + 11 }
-      );
-      const v2 = generateImageUrl(
-        `${basePrompt}, wide cinematic establishing shot, deep background atmosphere, 24mm wide angle perspective`,
-        { width: 1280, height: 720, model: "flux", seed: seedBase + 22 }
-      );
-      const v3 = generateImageUrl(
-        `${basePrompt}, dramatic low-angle hero framing with powerful scale and high visual contrast`,
-        { width: 1280, height: 720, model: "flux", seed: seedBase + 33 }
-      );
-
-      setVariants([v1, v2, v3]);
-    } finally {
-      setGeneratingVariants(false);
+  const selectBackdrop = (preset: BackdropPreset) => {
+    const meta = THUMBNAIL_BACKDROPS.find((b) => b.id === preset);
+    setUploadedPhotoUrl(null);
+    setGeneratedImageUrl(null);
+    setBackdropPreset(preset);
+    if (meta) {
+      setTheme(meta.defaultTheme);
+      setTemplate(meta.defaultTemplate);
+      setScrimOpacity(meta.defaultScrim);
     }
   };
 
+  const changeTopic = (value: string) => {
+    headlines.clearError();
+    setCurrentIdea(value);
+    setSelectedTitle(value);
+    setTitleData(null);
+    setThumbnailData(null);
+    setAiHookOptions([]);
+    clearTitlesError();
+    clearThumbError();
+    image.clearError();
+    if (!activeBackgroundUrl) {
+      setOverlayText(shortHeadline(value));
+      setBadgeText("");
+    }
+  };
+
+  const changeLanguage = (value: OutputLanguage) => {
+    if (value === language) return;
+    headlines.clearError();
+    setLanguage(value);
+    setTitleData(null);
+    setThumbnailData(null);
+    setAiHookOptions([]);
+    clearTitlesError();
+    clearThumbError();
+    image.clearError();
+    if (activeProject) updateProject(activeProject.id, { language: value });
+  };
+
+  const fetchTitleIntelligence = async (titlesOnly: boolean) => {
+    const topic = currentIdea.trim();
+    if (isPlaceholderTopic(topic)) return;
+    let recommended: string | undefined;
+    await runTitles(async () => {
+      const data = await api.post<{
+        titles: Array<{ framework: string; title: string; score: number; whyItWorks?: string }>;
+      }>("/api/generate/title-intelligence", { topic, audience, tone, language });
+      const first = data.titles?.[0];
+      if (!first?.title?.trim()) throw new Error("No titles were returned. Try a more specific topic.");
+      recommended = first.title;
+      setTitleData({
+        recommendedTitle: recommended,
+        whyRecommended: first.whyItWorks || "",
+        titles: data.titles.map((t) => ({
+          framework: t.framework,
+          title: t.title,
+          score: t.score,
+          trigger: t.whyItWorks || t.framework,
+        })),
+      });
+      setSelectedTitle(recommended);
+      if (titlesOnly) reveal.current = "titles";
+      setThumbnailData(null);
+      setAiHookOptions([]);
+    });
+    return recommended;
+  };
+
+  const suggestHeadlines = () =>
+    headlines.run(async () => {
+      const data = await api.post<{ hooks: string[] }>("/api/generate/thumbnail-hooks", {
+        topic: currentIdea.trim(),
+        title: selectedTitle.trim(),
+        language,
+        audience,
+        tone,
+      });
+      if (!data.hooks?.length) throw new Error("No matching headlines returned. Try a different title.");
+      setAiHookOptions(data.hooks);
+    });
+
+  const generateImage = async (prompt: string, negativePrompt?: string) => {
+    await image.run(async () => {
+      const result = await fetchGeneratedImage({
+        prompt: prompt.slice(0, 1500),
+        negativePrompt: negativePrompt?.slice(0, 800),
+      });
+      reveal.current = "preview";
+      setUploadedPhotoUrl(null);
+      setGeneratedImageUrl(result.imageUrl);
+      setVariants((prev) => Array.from(new Set([result.imageUrl, ...prev])).slice(0, 3));
+    });
+  };
+
+  const imagePrompt = (title: string) =>
+    `Create a cinematic thumbnail for the video "${title}". Topic: ${currentIdea.trim()}. Leave space for an editable ${language} headline.`;
+
+  const generateThumbnail = async (title: string, keepPhoto = false) => {
+    const topic = currentIdea.trim() || title;
+    if (isPlaceholderTopic(topic)) return;
+    let prompt = imagePrompt(title);
+    let negativePrompt: string | undefined;
+    image.clearError();
+    setThumbnailData(null);
+    setAiHookOptions([]);
+    await runThumb(async () => {
+      const blueprint = await api.post<any>("/api/generate/thumbnail-intelligence", {
+        title,
+        topic,
+        script: hook || undefined,
+        audience,
+        tone,
+        language,
+      });
+      setThumbnailData(blueprint);
+      const headline = blueprint.textStrategy?.overlayText || shortHeadline(title);
+      setOverlayText(headline);
+      setShowHeadline(true);
+      if (badgeText === "TEMPLATE") setBadgeText("");
+      if (blueprint.textStrategy?.fontFamily) setSelectedFont(blueprint.textStrategy.fontFamily);
+      setAiHookOptions(blueprint.textStrategy?.suggestedHooks || [headline]);
+      prompt = blueprint.enginePrompt || prompt;
+      negativePrompt = blueprint.negativePrompt;
+    });
+    // Gemini can draw the topic even if the separate text service is unavailable.
+    if (!keepPhoto) await generateImage(prompt, negativePrompt);
+  };
+
+  const generatePackage = async () => {
+    if (busy || isPlaceholderTopic(currentIdea)) return;
+    const title = await fetchTitleIntelligence(false);
+    await generateThumbnail(title || currentIdea.trim(), Boolean(uploadedPhotoUrl));
+  };
+
+  const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadError("");
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setUploadError("Please upload a PNG, JPEG, or WebP image.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setUploadError("Image must be 5 MB or smaller.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setUploadedPhotoUrl(reader.result);
+        image.clearError();
+      }
+    };
+    reader.onerror = () => setUploadError("Could not read image file.");
+    reader.readAsDataURL(file);
+  };
+
+  const handleGenerateAIBackground = () =>
+    generateImage(
+      thumbnailData?.enginePrompt || imagePrompt(selectedTitle || currentIdea),
+      thumbnailData?.negativePrompt
+    );
+
+  const handleGenerateVariations = async () => {
+    const basePrompt = thumbnailData?.enginePrompt || imagePrompt(selectedTitle || currentIdea);
+    await image.run(async () => {
+      const results = await Promise.allSettled(
+        ["Tight close-up with shallow depth of field", "Wide establishing shot with atmospheric depth"].map((style) =>
+          fetchGeneratedImage({ prompt: basePrompt, style, negativePrompt: thumbnailData?.negativePrompt })
+        )
+      );
+      const urls = results
+        .filter((r): r is PromiseFulfilledResult<GenerateImageResult> => r.status === "fulfilled")
+        .map((r) => r.value.imageUrl);
+      if (urls.length) {
+        setUploadedPhotoUrl(null);
+        setVariants((prev) => Array.from(new Set([...urls, ...prev])).slice(0, 3));
+        setGeneratedImageUrl(urls[0]);
+      }
+      const failed = results.find((r) => r.status === "rejected");
+      if (failed?.status === "rejected") throw failed.reason;
+    });
+  };
+
   const handleSaveToProject = () => {
+    const safeRenderedUrl = generatedImageUrl && !generatedImageUrl.startsWith("data:") ? generatedImageUrl : undefined;
     const packagingObj = {
       recommendedTitle: titleData?.recommendedTitle,
       whyRecommended: titleData?.whyRecommended,
       selectedTitle,
       titles: titleData?.titles,
-      visualBlueprint: thumbnailData ? {
-        subject: thumbnailData.visualStory?.primaryFocalSubject || thumbnailData.focalSubject || "",
-        visualMedium: thumbnailData.blueprint?.visualMedium || "",
-        lightingScheme: thumbnailData.blueprint?.lightingScheme || "",
-        cameraFraming: thumbnailData.blueprint?.cameraFraming || "",
-        visualStyle: thumbnailData.blueprint?.visualStyle || "",
-        environment: thumbnailData.blueprint?.environment || "",
-        emotionalTone: thumbnailData.blueprint?.emotionalTone || "",
-        composition: thumbnailData.blueprint?.composition || "",
-        colorPalette: thumbnailData.colorDirection?.primary || "#FFE600",
-        enginePrompt: thumbnailData.enginePrompt || "",
-        negativePrompt: thumbnailData.negativePrompt || "",
-      } : undefined,
-      renderedImageUrl: generatedImageUrl || undefined,
-      variants,
-      overlayText,
+      visualBlueprint: thumbnailData
+        ? {
+            subject: thumbnailData.visualStory?.primaryFocalSubject || "",
+            visualMedium: thumbnailData.blueprint?.visualMedium || "",
+            lightingScheme: thumbnailData.blueprint?.lightingScheme || "",
+            cameraFraming: thumbnailData.blueprint?.cameraFraming || "",
+            visualStyle: thumbnailData.blueprint?.visualStyle || "",
+            environment: thumbnailData.blueprint?.environment || "",
+            emotionalTone: thumbnailData.blueprint?.emotionalTone || "",
+            composition: template,
+            colorPalette: activeTheme.accent,
+            enginePrompt: thumbnailData.enginePrompt || "",
+            negativePrompt: thumbnailData.negativePrompt || "",
+          }
+        : undefined,
+      renderedImageUrl: safeRenderedUrl,
+      overlayText: showHeadline ? overlayText : "",
+      overlayBadge: showBadge && badgeText ? badgeText : undefined,
     };
 
     if (activeProject) {
       updateProject(activeProject.id, {
         packaging: packagingObj,
-        title: selectedTitle,
-        progressPercent: Math.max(activeProject.progressPercent || 0, 70),
-        status: "Packaged",
+        title: selectedTitle || activeProject.title,
+        topic: currentIdea.trim() || activeProject.topic,
+        language,
+        status: activeProject.status === "Draft" ? "Packaged" : activeProject.status,
       });
-    } else {
+    } else if (!isPlaceholderTopic(currentIdea || selectedTitle)) {
       const proj = createProject({
-        title: selectedTitle,
-        topic: currentIdea,
+        title: selectedTitle || currentIdea,
+        topic: currentIdea || selectedTitle,
         contentType: "Thumbnail",
+        language,
         packaging: packagingObj,
-        progressPercent: 70,
         status: "Packaged",
       });
       setCurrentProject(proj.id);
     }
     setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 2500);
+    setTimeout(() => setSavedSuccess(false), 2600);
   };
 
-  const handleDownloadBakedThumbnail = async () => {
-    if (!generatedImageUrl) return;
-    setExportingThumbnail(true);
-    try {
-      const res = await fetch("/api/export/thumbnail", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          imageUrl: generatedImageUrl,
-          overlayText: showOverlay ? overlayText : "",
-          textColor,
-          pillColor,
-          fontFamily: selectedFont,
-          layoutZone: thumbnailData?.textStrategy?.layoutZone || "left",
-        }),
+  const handleDownloadBakedThumbnail = () =>
+    jpeg.run(async () => {
+      const data = await api.post<{ imageUrl?: string }>("/api/export/thumbnail", {
+        imageUrl: activeBackgroundUrl || undefined,
+        backdropPreset,
+        overlayText: showHeadline ? overlayText : "",
+        badgeText: showBadge ? badgeText : "",
+        textSize,
+        scrimOpacity,
+        objectPosition,
+        fontFamily: selectedFont,
+        template,
+        theme,
+        layoutZone: thumbnailData?.textStrategy?.layoutZone || "bottom-left",
       });
-
-      if (!res.ok) throw new Error("Failed to bake overlay");
-      const data = await res.json();
-      if (data.imageUrl) {
-        const a = document.createElement("a");
-        a.href = data.imageUrl;
-        a.download = `${selectedTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_thumbnail.jpg`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      }
-    } catch (err) {
+      if (!data.imageUrl) throw new Error("Server returned an empty thumbnail export.");
       const a = document.createElement("a");
-      a.href = generatedImageUrl;
-      a.download = `${selectedTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_thumbnail_raw.jpg`;
+      a.href = data.imageUrl;
+      a.download = `${filename(selectedTitle || overlayText)}_1280x720.jpg`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-    } finally {
-      setExportingThumbnail(false);
-    }
+    });
+
+  const handleDownloadCleanBg = () => {
+    const src = activeBackgroundUrl || getBackdropDataUrl(backdropPreset);
+    const a = document.createElement("a");
+    a.href = src;
+    const ext = src.startsWith("data:image/jpeg")
+      ? "jpg"
+      : src.startsWith("data:image/webp")
+        ? "webp"
+        : activeBackgroundUrl
+          ? "png"
+          : "svg";
+    a.download = `${filename(selectedTitle || backdropPreset)}_bg.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   };
 
   const handleNextStep = () => {
     handleSaveToProject();
     if (activeProject?.contentType === "Short") {
-      navigate("/shorts", {
-        state: {
-          projectId: activeProject?.id,
-          title: selectedTitle,
-          topic: currentIdea,
-          hook,
-        },
-      });
+      navigate("/shorts", { state: { projectId: activeProject?.id, title: selectedTitle, topic: currentIdea, hook } });
     } else {
-      navigate("/script", {
-        state: {
-          projectId: activeProject?.id,
-          title: selectedTitle,
-          topic: currentIdea,
-          hook,
-        },
-      });
+      navigate("/script", { state: { projectId: activeProject?.id, title: selectedTitle, topic: currentIdea, hook } });
     }
   };
 
-  // Initial load auto-trigger
-  useEffect(() => {
-    if (!titleData && !titlesLoading && currentIdea) {
-      fetchTitleIntelligence(currentIdea);
-    }
-  }, [currentIdea]);
-
-  useEffect(() => {
-    if (selectedTitle && !thumbnailData && !thumbLoading) {
-      fetchThumbnailIntelligence(selectedTitle);
-    }
-  }, [selectedTitle]);
-
   return (
     <div
-      className="page-enter"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 24,
-        maxWidth: 1240,
-        margin: "0 auto",
-        paddingBottom: 60,
-      }}
+      className="page-enter film-editor package-page"
+      style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 1280, margin: "0 auto", paddingBottom: 60 }}
     >
-      {/* ── 1. Top Workflow Bar ────────────────────────────────────── */}
       <ProjectWorkflowBar
         currentPhase="packaging"
         onNextPhase={handleNextStep}
-        nextPhaseLabel={activeProject?.contentType === "Short" ? "Next: Shorts Studio →" : "Next: Write Script →"}
+        nextPhaseLabel={
+          activeProject?.contentType === "Short"
+            ? `Next: ${CANONICAL_LABELS.shorts} →`
+            : `Next: ${CANONICAL_LABELS.script} →`
+        }
       />
 
-      {/* ── 2. Studio Title & Quick Topic Input ────────────────────── */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-end",
-          flexWrap: "wrap",
-          gap: 16,
+      <header className="package-heading">
+        <h1>{CANONICAL_LABELS.packaging}</h1>
+        <button
+          type="button"
+          onClick={handleSaveToProject}
+          disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
+          className="btn btn-secondary btn-sm"
+        >
+          {savedSuccess ? <Check size={14} /> : <Save size={14} />}
+          {savedSuccess ? "Saved to project" : "Save to project"}
+        </button>
+      </header>
+
+      <form
+        className="card package-controls"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy) void generatePackage();
         }}
       >
+        <div className="package-inputs">
+          <label>
+            Video idea
+            <input
+              className="input"
+              value={currentIdea}
+              placeholder={language === "Hindi" ? "जैसे, घर की चाय इतनी खास क्यों है?" : "What is your video about?"}
+              onChange={(event) => changeTopic(event.target.value)}
+              maxLength={240}
+              disabled={busy}
+            />
+          </label>
+          <label>
+            Output language
+            <select
+              className="input"
+              value={language}
+              disabled={busy}
+              onChange={(event) => changeLanguage(event.target.value as OutputLanguage)}
+            >
+              {LANGUAGE_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="package-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy || isPlaceholderTopic(currentIdea)}>
+            <Sparkles size={16} />
+            {uploadedPhotoUrl ? "Titles & photo headline" : "Generate titles & thumbnail"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => fetchTitleIntelligence(true)}
+            disabled={busy || isPlaceholderTopic(currentIdea)}
+          >
+            Titles only
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => generateThumbnail(selectedTitle.trim() || currentIdea.trim())}
+            disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
+          >
+            <ImageIcon size={15} /> {uploadedPhotoUrl ? "Replace with Gemini" : "Gemini thumbnail"}
+          </button>
+        </div>
+        <div role="status" className="package-status">
+          {busy ? (
+            <>
+              <Loader2 className="spin" size={15} />
+              {titlesLoading
+                ? "Writing titles…"
+                : thumbLoading
+                  ? "Planning your thumbnail…"
+                  : headlines.loading
+                    ? "Writing headlines…"
+                    : image.loading
+                      ? "Gemini is creating your image…"
+                      : "Preparing JPEG…"}
+            </>
+          ) : (
+            <CreatorNote />
+          )}
+        </div>
+      </form>
+
+      {titlesError && (
+        <ErrorBanner
+          detail={titlesErrorDetail}
+          error={titlesError}
+          onRetry={busy ? undefined : () => fetchTitleIntelligence(true)}
+          onDismiss={clearTitlesError}
+        />
+      )}
+      {thumbError && (
+        <ErrorBanner
+          detail={thumbErrorDetail}
+          message={`Headline and image brief failed. ${thumbError}`}
+          onRetry={busy ? undefined : () => generateThumbnail(selectedTitle || currentIdea, true)}
+          onDismiss={clearThumbError}
+        />
+      )}
+      {image.error && (
         <div>
-          <h1 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 700, margin: "0 0 6px 0" }}>
-            Thumbnail & Title Studio
-          </h1>
-          <p style={{ fontSize: 13.5, color: "var(--text-secondary)", margin: 0 }}>
-            Pair high-CTR psychological title formulas with synchronized thumbnail visuals and live feed simulation
-          </p>
-        </div>
-
-        <div style={{ display: "flex", gap: 10 }}>
-          <button
-            onClick={() => {
-              fetchTitleIntelligence(currentIdea);
-              if (selectedTitle) fetchThumbnailIntelligence(selectedTitle);
-            }}
-            disabled={titlesLoading || thumbLoading}
-            className="btn btn-secondary"
-            style={{ gap: 6, fontSize: 13 }}
-          >
-            {titlesLoading || thumbLoading ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}
-            Regenerate All
-          </button>
-
-          <button
-            onClick={handleSaveToProject}
-            className="btn btn-secondary"
-            style={{ gap: 6, fontSize: 13 }}
-          >
-            {savedSuccess ? <Check size={15} color="var(--accent-mint)" /> : null}
-            {savedSuccess ? "Saved to Project!" : "Save Blueprint"}
-          </button>
-        </div>
-      </div>
-
-      {titlesError && <ErrorBanner error={titlesError} onDismiss={clearTitlesError} />}
-      {thumbError && <ErrorBanner error={thumbError} onDismiss={clearThumbError} />}
-
-      {/* ── 3. Main 2-Column Packaging Studio ──────────────────────── */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 480px), 1fr))", gap: 24 }}>
-        {/* Left Column: 10 High-CTR Title Formulas */}
-        <div
-          style={{
-            borderRadius: "var(--radius-lg)",
-            padding: "22px 24px",
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            display: "flex",
-            flexDirection: "column",
-            gap: 18,
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Sparkles size={17} color="var(--accent-amber)" />
-              <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: "var(--text-primary)" }}>
-                Title Formulas & Rationale
-              </h2>
-            </div>
-            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              {titleData?.titles?.length || 0} Variations
-            </span>
-          </div>
-
-          {/* Current Idea Input */}
-          <div>
-            <label style={{ display: "block", fontSize: 11.5, fontWeight: 700, color: "var(--text-muted)", marginBottom: 6, textTransform: "uppercase" }}>
-              Core Topic
-            </label>
-            <div style={{ display: "flex", gap: 8 }}>
-              <input
-                type="text"
-                value={currentIdea}
-                onChange={(e) => setCurrentIdea(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && currentIdea.trim()) fetchTitleIntelligence(currentIdea);
-                }}
-                style={{
-                  flex: 1,
-                  height: 42,
-                  padding: "0 14px",
-                  borderRadius: "var(--radius-md)",
-                  background: "var(--surface-2)",
-                  border: "1px solid var(--border)",
-                  color: "var(--text)",
-                  fontSize: 13.5,
-                  outline: "none",
-                }}
-              />
-              <button
-                onClick={() => fetchTitleIntelligence(currentIdea)}
-                disabled={titlesLoading}
-                className="btn btn-secondary"
-                style={{ padding: "0 14px", height: 42 }}
-              >
-                {titlesLoading ? <Loader2 size={15} className="spin" /> : "Update"}
-              </button>
-            </div>
-          </div>
-
-          {/* Titles List */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 520, overflowY: "auto", paddingRight: 4 }}>
-            {titlesLoading && (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "40px 0", gap: 10, color: "var(--text-muted)" }}>
-                <Loader2 size={20} className="spin" color="var(--accent)" />
-                <span style={{ fontSize: 13 }}>Analyzing psychological title angles...</span>
-              </div>
-            )}
-
-            {!titlesLoading && titleData?.titles?.map((t, idx) => {
-              const isSelected = selectedTitle === t.title;
-              return (
-                <div
-                  key={idx}
-                  onClick={() => {
-                    setSelectedTitle(t.title);
-                    fetchThumbnailIntelligence(t.title);
-                  }}
-                  style={{
-                    padding: "14px 16px",
-                    borderRadius: "var(--radius-md)",
-                    background: isSelected ? "rgba(255, 107, 74, 0.1)" : "var(--surface-2)",
-                    border: isSelected ? "1.5px solid var(--accent)" : "1px solid var(--border)",
-                    cursor: "pointer",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                    transition: "all 0.18s ease",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        fontFamily: "var(--font-mono)",
-                        color: isSelected ? "var(--accent)" : "var(--text-muted)",
-                        background: isSelected ? "rgba(255, 107, 74, 0.15)" : "rgba(255, 255, 255, 0.04)",
-                        padding: "2px 8px",
-                        borderRadius: 4,
-                      }}
-                    >
-                      {t.framework}
-                    </span>
-
-                    <span style={{ fontSize: 11, fontWeight: 700, color: t.score > 90 ? "var(--accent-mint)" : "var(--text-muted)" }}>
-                      CTR: {t.score}%
-                    </span>
-                  </div>
-
-                  <div style={{ fontSize: 14, fontWeight: 700, color: isSelected ? "#fff" : "var(--text)", lineHeight: 1.4 }}>
-                    "{t.title}"
-                  </div>
-
-                  <div style={{ fontSize: 11.5, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 5 }}>
-                    <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>Trigger:</span> {t.trigger}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Right Column: Thumbnail Canvas & Live Feed Simulator */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          {/* Live YouTube Feed Preview Toggle Card */}
-          <div
-            style={{
-              borderRadius: "var(--radius-lg)",
-              padding: "20px 22px",
-              background: "var(--surface)",
-              border: "1px solid var(--border)",
-              display: "flex",
-              flexDirection: "column",
-              gap: 16,
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <ImageIcon size={17} color="var(--accent)" />
-                <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: "var(--text-primary)" }}>
-                  Live YouTube Feed Simulator
-                </h2>
-              </div>
-
-              {/* View Toggle */}
-              <div style={{ display: "inline-flex", background: "var(--surface-2)", borderRadius: "var(--radius-md)", padding: 3, border: "1px solid var(--border)" }}>
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode("desktop")}
-                  style={{
-                    padding: "5px 10px",
-                    borderRadius: 6,
-                    border: "none",
-                    background: previewMode === "desktop" ? "var(--surface-3)" : "transparent",
-                    color: previewMode === "desktop" ? "#fff" : "var(--text-muted)",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <Monitor size={13} /> Desktop
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode("mobile")}
-                  style={{
-                    padding: "5px 10px",
-                    borderRadius: 6,
-                    border: "none",
-                    background: previewMode === "mobile" ? "var(--surface-3)" : "transparent",
-                    color: previewMode === "mobile" ? "#fff" : "var(--text-muted)",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <Smartphone size={13} /> Mobile Feed
-                </button>
-              </div>
-            </div>
-
-            {/* Simulated YouTube Feed Video Item */}
-            <div
-              className="yt-mockup-container"
-              style={{
-                padding: previewMode === "mobile" ? "12px 14px" : "18px 20px",
-                maxWidth: previewMode === "mobile" ? 380 : "100%",
-                margin: "0 auto",
-                width: "100%",
+          <ErrorBanner
+            detail={image.errorDetail}
+            message={`Gemini image failed. ${image.error}`}
+            onRetry={busy ? undefined : handleGenerateAIBackground}
+            onDismiss={image.clearError}
+          />
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+            <button type="button" className="btn btn-secondary" onClick={() => fileInputRef.current?.click()}>
+              Use my own photo
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setLayerTab("text");
+                image.clearError();
+                requestAnimationFrame(() => document.getElementById("headline-options")?.focus());
               }}
             >
-              {/* Thumbnail 16:9 Frame */}
-              <div
-                style={{
-                  position: "relative",
-                  width: "100%",
-                  paddingTop: "56.25%", // 16:9 Aspect Ratio
-                  background: "#181818",
-                  borderRadius: 10,
-                  overflow: "hidden",
-                }}
-              >
-                {generatedImageUrl ? (
-                  <img
-                    src={generatedImageUrl}
-                    alt="Thumbnail preview"
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
-                    }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 8,
-                      color: "#666",
-                    }}
-                  >
-                    {thumbLoading ? (
-                      <>
-                        <Loader2 size={24} className="spin" color="var(--accent)" />
-                        <span style={{ fontSize: 12 }}>Generating high-res visual blueprint...</span>
-                      </>
-                    ) : (
-                      <>
-                        <ImageIcon size={28} />
-                        <span style={{ fontSize: 12 }}>Thumbnail Image Preview</span>
-                      </>
-                    )}
-                  </div>
-                )}
+              Edit headline instead
+            </button>
+          </div>
+        </div>
+      )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        onChange={handlePhotoUpload}
+        hidden
+      />
+      {jpeg.error && (
+        <ErrorBanner
+          detail={jpeg.errorDetail}
+          message={`JPEG export failed. ${jpeg.error}`}
+          onRetry={busy ? undefined : handleDownloadBakedThumbnail}
+          onDismiss={jpeg.clearError}
+        />
+      )}
+      {uploadError && <ErrorBanner error={uploadError} onDismiss={() => setUploadError("")} />}
 
-                {/* Baked / Live Overlay Text */}
-                {showOverlay && overlayText && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      left: "6%",
-                      bottom: "12%",
-                      transform: "rotate(-2deg)",
-                      background: pillColor,
-                      padding: "4px 12px",
-                      borderRadius: 6,
-                      boxShadow: "0 4px 14px rgba(0,0,0,0.8)",
-                      pointerEvents: "none",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontFamily: selectedFont === "Anton" ? "'Anton', Impact, sans-serif" : selectedFont,
-                        fontSize: previewMode === "mobile" ? 18 : 26,
-                        letterSpacing: "0.04em",
-                        color: textColor,
-                        textTransform: "uppercase",
-                        textShadow: "0 2px 4px rgba(0,0,0,0.9)",
-                        lineHeight: 1,
-                      }}
-                    >
-                      {overlayText}
-                    </span>
-                  </div>
-                )}
-
-                {/* Video Duration Badge */}
-                <div
+      {/* Focused 2-column studio */}
+      <div style={{ display: "grid", gap: 20, alignItems: "start" }} className="grid-cols-1 film-columns">
+        {/* Left: Live 16:9 Canvas + Quick Style Starters + Distinct A/B/C Variants + Small-Size Check */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div className="card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <ImageIcon size={16} color="var(--select-ink)" aria-hidden="true" />
+                <span style={{ fontSize: 14.5, fontWeight: 700 }}>Thumbnail preview</span>
+                <span
                   style={{
-                    position: "absolute",
-                    right: 8,
-                    bottom: 8,
-                    background: "rgba(0,0,0,0.85)",
-                    color: "#fff",
-                    fontSize: 11,
-                    fontWeight: 700,
                     fontFamily: "var(--font-mono)",
-                    padding: "2px 5px",
-                    borderRadius: 4,
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    padding: "2px 8px",
+                    borderRadius: 5,
+                    background:
+                      sourceLabel.tone === "mint"
+                        ? "var(--accent-mint-dim)"
+                        : sourceLabel.tone === "teal"
+                          ? "var(--select-dim)"
+                          : "var(--accent-amber-dim)",
+                    color:
+                      sourceLabel.tone === "mint"
+                        ? "var(--accent-mint)"
+                        : sourceLabel.tone === "teal"
+                          ? "var(--select-ink)"
+                          : "var(--accent-amber)",
+                    border: `1px solid ${
+                      sourceLabel.tone === "mint"
+                        ? "rgba(52,211,153,0.35)"
+                        : sourceLabel.tone === "teal"
+                          ? "var(--select-border)"
+                          : "rgba(251,191,36,0.35)"
+                    }`,
                   }}
                 >
-                  12:45
-                </div>
+                  {sourceLabel.text}
+                </span>
               </div>
 
-              {/* YouTube Video Info Below Thumbnail */}
-              <div style={{ display: "flex", gap: 12, marginTop: 12 }}>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  aria-pressed={showSafeZone}
+                  onClick={() => setShowSafeZone((v) => !v)}
+                  className={`btn btn-sm ${showSafeZone ? "btn-select" : "btn-secondary"}`}
+                  style={{ gap: 4 }}
+                >
+                  <Shield size={12} aria-hidden="true" /> Safe Zone
+                </button>
                 <div
                   style={{
-                    width: 36,
-                    height: 36,
+                    display: "inline-flex",
+                    background: "var(--surface-2)",
+                    borderRadius: 8,
+                    padding: 2,
+                    border: "1px solid var(--border)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={previewMode === "desktop"}
+                    onClick={() => setPreviewMode("desktop")}
+                    className={`btn btn-sm ${previewMode === "desktop" ? "btn-select" : "btn-ghost"}`}
+                    style={{
+                      minHeight: 44,
+                      padding: "4px 8px",
+                      border: previewMode === "desktop" ? undefined : "none",
+                    }}
+                  >
+                    <Monitor size={12} aria-hidden="true" /> Desktop
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={previewMode === "mobile"}
+                    onClick={() => setPreviewMode("mobile")}
+                    className={`btn btn-sm ${previewMode === "mobile" ? "btn-select" : "btn-ghost"}`}
+                    style={{ minHeight: 44, padding: "4px 8px", border: previewMode === "mobile" ? undefined : "none" }}
+                  >
+                    <Smartphone size={12} aria-hidden="true" /> Phone
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="yt-mockup-container"
+              ref={previewRef}
+              style={{
+                padding: previewMode === "mobile" ? 12 : 16,
+                maxWidth: previewMode === "mobile" ? 360 : "100%",
+                width: "100%",
+                margin: "0 auto",
+              }}
+            >
+              <ThumbnailFrame
+                backgroundUrl={activeBackgroundUrl}
+                backdropPreset={backdropPreset}
+                objectPosition={objectPosition}
+                template={template}
+                theme={theme}
+                headline={overlayText}
+                badge={badgeText}
+                fontFamily={selectedFont}
+                scrimOpacity={scrimOpacity}
+                textSize={textSize}
+                layoutZone={thumbnailData?.textStrategy?.layoutZone}
+                showHeadline={showHeadline}
+                showBadge={showBadge}
+                showSafeZone={showSafeZone}
+              />
+
+              <div style={{ display: "flex", gap: 10, marginTop: 11 }}>
+                <div
+                  style={{
+                    width: 34,
+                    height: 34,
                     borderRadius: "50%",
                     background: user?.avatar_color || "var(--accent)",
-                    color: "#fff",
+                    color: "#0B0B0F",
                     fontWeight: 700,
-                    fontSize: 13,
+                    fontSize: 12,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -693,181 +1240,730 @@ export default function PackagingPage() {
                 >
                   {initials(user?.name || user?.channel_name || "Creator")}
                 </div>
-
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div
                     style={{
-                      fontSize: previewMode === "mobile" ? 13.5 : 14.5,
+                      overflowWrap: "anywhere",
+                      fontSize: previewMode === "mobile" ? 13 : 14.5,
                       fontWeight: 600,
                       color: "#f1f1f1",
                       lineHeight: 1.35,
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden",
                     }}
                   >
-                    {selectedTitle}
+                    {selectedTitle || "Your video title"}
                   </div>
-
-                  <div style={{ fontSize: 12, color: "#aaa", marginTop: 4 }}>
-                    {user?.channel_name || user?.name || "Wavelength Creator Studio"} • 148K views • 2 days ago
+                  <div style={{ fontSize: 12, color: "#A8A8B8", marginTop: 2 }}>
+                    {user?.channel_name || user?.name || "Your Channel"} · Preview
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Thumbnail Actions */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, paddingTop: 4 }}>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button
-                  onClick={handleGenerateVariations}
-                  disabled={generatingVariants || !thumbnailData?.enginePrompt}
-                  className="btn btn-secondary"
-                  style={{ fontSize: 12.5, gap: 5 }}
-                >
-                  {generatingVariants ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
-                  3 Variants
-                </button>
+            <label className="package-title">
+              Video title
+              <input
+                className="input"
+                value={selectedTitle}
+                maxLength={240}
+                disabled={busy}
+                placeholder="Enter a video title"
+                onChange={(event) => {
+                  setSelectedTitle(event.target.value);
+                  setThumbnailData(null);
+                  setAiHookOptions([]);
+                }}
+              />
+            </label>
 
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 10,
+                flexWrap: "wrap",
+                paddingTop: 4,
+                borderTop: "1px solid var(--border)",
+              }}
+            >
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button
+                  type="button"
                   onClick={handleDownloadBakedThumbnail}
-                  disabled={exportingThumbnail || !generatedImageUrl}
-                  className="btn btn-secondary"
-                  style={{ fontSize: 12.5, gap: 5 }}
+                  disabled={busy}
+                  className="btn btn-primary"
+                  style={{ gap: 7 }}
                 >
-                  {exportingThumbnail ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
-                  Download Image
+                  {jpeg.loading ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
+                  Export 1280×720 JPEG
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadCleanBg}
+                  className="btn btn-secondary btn-sm"
+                  style={{ gap: 5 }}
+                >
+                  <Download size={13} /> Clean BG
                 </button>
               </div>
 
-              <button
-                onClick={handleNextStep}
-                className="btn btn-primary"
-                style={{ fontSize: 13, gap: 6, padding: "8px 18px" }}
-              >
-                <span>Write Script</span>
-                <ArrowRight size={14} />
+              <button type="button" onClick={handleNextStep} className="btn btn-secondary btn-sm" style={{ gap: 6 }}>
+                <span>
+                  {activeProject?.contentType === "Short" ? CANONICAL_LABELS.shorts : CANONICAL_LABELS.script}
+                </span>
+                <ArrowRight size={13} />
               </button>
             </div>
           </div>
 
-          {/* Typography & Overlay Controls */}
           <div
-            style={{
-              borderRadius: "var(--radius-lg)",
-              padding: "20px 22px",
-              background: "var(--surface)",
-              border: "1px solid var(--border)",
-              display: "flex",
-              flexDirection: "column",
-              gap: 14,
-            }}
+            className="card package-examples"
+            style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Type size={16} color="var(--accent-amber)" />
-                <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>
-                  Thumbnail Text Overlay
-                </span>
-              </div>
-
-              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, cursor: "pointer", color: "var(--text-muted)" }}>
-                <input
-                  type="checkbox"
-                  checked={showOverlay}
-                  onChange={(e) => setShowOverlay(e.target.checked)}
-                />
-                Show on thumbnail
-              </label>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontFamily: "var(--font-mono)",
+                  color: "var(--text-dim)",
+                  textTransform: "uppercase",
+                  marginRight: 4,
+                }}
+              >
+                Example templates
+              </span>
+              {QUICK_STARTERS.map((st) => {
+                const active = !activeBackgroundUrl && backdropPreset === st.backdrop;
+                return (
+                  <button
+                    key={st.label}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => applyStarter(st)}
+                    className={`btn btn-sm ${active ? "btn-select" : "btn-secondary"}`}
+                    style={{ fontSize: 11.5, padding: "4px 10px" }}
+                  >
+                    {st.label}
+                  </button>
+                );
+              })}
             </div>
 
-            {showOverlay && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <input
-                    type="text"
-                    value={overlayText}
-                    onChange={(e) => setOverlayText(e.target.value)}
-                    placeholder="Short punchy text (e.g. MUST WATCH)"
-                    style={{
-                      flex: 1,
-                      height: 40,
-                      padding: "0 12px",
-                      borderRadius: "var(--radius-md)",
-                      background: "var(--surface-2)",
-                      border: "1px solid var(--border)",
-                      color: "var(--text)",
-                      fontSize: 13.5,
-                      outline: "none",
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 10 }}>
+              {ABC_VARIANTS.map((v) => {
+                const selected = !activeBackgroundUrl && backdropPreset === v.backdrop && template === v.template;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setUploadedPhotoUrl(null);
+                      setGeneratedImageUrl(null);
+                      setBackdropPreset(v.backdrop);
+                      setTemplate(v.template);
+                      setTheme(v.theme);
+                      setScrimOpacity(v.scrim);
+                      if (!currentIdea) {
+                        setOverlayText(v.sampleHeadline);
+                        setBadgeText(v.sampleBadge);
+                      }
                     }}
-                  />
-
-                  {/* Font picker */}
-                  <select
-                    value={selectedFont}
-                    onChange={(e) => setSelectedFont(e.target.value as any)}
                     style={{
-                      height: 40,
-                      padding: "0 10px",
-                      borderRadius: "var(--radius-md)",
-                      background: "var(--surface-2)",
-                      border: "1px solid var(--border)",
-                      color: "var(--text)",
-                      fontSize: 12.5,
-                      fontWeight: 600,
+                      padding: 6,
+                      borderRadius: 9,
+                      background: selected ? "var(--select-dim)" : "var(--surface-2)",
+                      border: selected ? "1.5px solid var(--select-border)" : "1px solid var(--border)",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 6,
                     }}
                   >
-                    <option value="Anton">Anton (Bold)</option>
-                    <option value="Bebas Neue">Bebas Neue</option>
-                    <option value="Montserrat">Montserrat</option>
-                  </select>
+                    <ThumbnailFrame
+                      backgroundUrl={activeBackgroundUrl}
+                      backdropPreset={v.backdrop}
+                      objectPosition={objectPosition}
+                      template={v.template}
+                      theme={v.theme}
+                      headline={currentIdea ? overlayText : v.sampleHeadline}
+                      badge={currentIdea ? badgeText : v.sampleBadge}
+                      fontFamily={selectedFont}
+                      scrimOpacity={v.scrim}
+                      textSize={textSize}
+                      layoutZone={thumbnailData?.textStrategy?.layoutZone}
+                      showHeadline={showHeadline}
+                      showBadge={showBadge}
+                    />
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontFamily: "var(--font-mono)",
+                        fontWeight: 600,
+                        color: selected ? "var(--select-ink)" : "var(--text-secondary)",
+                      }}
+                    >
+                      {v.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-                  {/* Color picker */}
-                  <input
-                    type="color"
-                    value={textColor}
-                    onChange={(e) => setTextColor(e.target.value)}
-                    title="Text Color"
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: "var(--radius-md)",
-                      border: "1px solid var(--border)",
-                      background: "transparent",
-                      cursor: "pointer",
-                      padding: 2,
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                paddingTop: 10,
+                borderTop: "1px solid var(--border)",
+                flexWrap: "wrap",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 11,
+                  fontFamily: "var(--font-mono)",
+                  color: "var(--text-dim)",
+                  textTransform: "uppercase",
+                }}
+              >
+                Mobile Shelf Check (168×94):
+              </span>
+              <div style={{ width: 168, flexShrink: 0 }}>
+                <ThumbnailFrame
+                  backgroundUrl={activeBackgroundUrl}
+                  backdropPreset={backdropPreset}
+                  objectPosition={objectPosition}
+                  template={template}
+                  theme={theme}
+                  headline={overlayText}
+                  badge={badgeText}
+                  fontFamily={selectedFont}
+                  scrimOpacity={scrimOpacity}
+                  textSize={textSize}
+                  layoutZone={thumbnailData?.textStrategy?.layoutZone}
+                  showHeadline={showHeadline}
+                  showBadge={showBadge}
+                />
+              </div>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5, maxWidth: "34ch" }}>
+                Preview uses exact proportional scaling (<code>cqw</code>) so you can verify headline legibility at
+                168px wide before exporting 1280×720.
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="package-tools">
+          {titleData && (
+            <section className="card package-titles" ref={titlesRef}>
+              <h2>Title ideas</h2>
+              <div>
+                {titleData.titles.map((entry, index) => (
+                  <button
+                    type="button"
+                    key={index}
+                    aria-pressed={selectedTitle === entry.title}
+                    disabled={busy}
+                    onClick={() => {
+                      setSelectedTitle(entry.title);
+                      setOverlayText(shortHeadline(entry.title));
+                      setAiHookOptions([]);
+                      setThumbnailData(null);
                     }}
+                  >
+                    <small>{entry.framework}</small>
+                    <strong>{entry.title}</strong>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          <div className="card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Layers size={15} color="var(--select-ink)" aria-hidden="true" />
+              <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Editable Layers</h2>
+            </div>
+
+            <div role="tablist" aria-label="Thumbnail editor layers" className="tabs" style={{ flexWrap: "wrap" }}>
+              {(
+                [
+                  { id: "background", label: "Background", icon: ImageIcon },
+                  { id: "text", label: "Text & Badge", icon: Type },
+                  { id: "layout", label: "Layout & Theme", icon: Palette },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={layerTab === tab.id}
+                    className={`tab ${layerTab === tab.id ? "active" : ""}`}
+                    onClick={() => setLayerTab(tab.id)}
+                    style={{
+                      flex: "1 1 100px",
+                      justifyContent: "center",
+                      fontSize: 12,
+                      minHeight: 44,
+                      whiteSpace: "normal",
+                    }}
+                  >
+                    <Icon size={13} aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {layerTab === "background" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="btn btn-secondary btn-sm"
+                    style={{ flex: 1, gap: 6 }}
+                  >
+                    <Upload size={13} /> Upload Photo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGenerateAIBackground}
+                    disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
+                    className="btn btn-secondary btn-sm"
+                    style={{ flex: 1, gap: 6 }}
+                  >
+                    {image.loading ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
+                    Gemini background
+                  </button>
+                </div>
+
+                {uploadedPhotoUrl && (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      fontSize: 12,
+                      color: "var(--accent-mint)",
+                    }}
+                  >
+                    <span>Using your uploaded photo</span>
+                    <button
+                      type="button"
+                      onClick={() => setUploadedPhotoUrl(null)}
+                      className="btn btn-ghost btn-sm"
+                      style={{ gap: 4 }}
+                    >
+                      <X size={12} /> Remove
+                    </button>
+                  </div>
+                )}
+
+                {activeBackgroundUrl && (
+                  <div>
+                    <span
+                      style={{
+                        display: "block",
+                        fontSize: 11,
+                        fontWeight: 700,
+                        color: "var(--text-dim)",
+                        textTransform: "uppercase",
+                        marginBottom: 6,
+                      }}
+                    >
+                      Focal Subject Position (keeps faces uncropped)
+                    </span>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+                      {(["left", "center", "right"] as const).map((pos) => (
+                        <button
+                          key={pos}
+                          type="button"
+                          aria-pressed={objectPosition === pos}
+                          onClick={() => setObjectPosition(pos)}
+                          className={`btn btn-sm ${objectPosition === pos ? "btn-select" : "btn-secondary"}`}
+                        >
+                          {pos.charAt(0).toUpperCase() + pos.slice(1)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                    <label
+                      htmlFor="scrim-range"
+                      style={{ fontSize: 11, fontWeight: 700, color: "var(--text-dim)", textTransform: "uppercase" }}
+                    >
+                      Scrim Contrast Strength
+                    </label>
+                    <span style={{ fontSize: 11, fontFamily: "var(--font-mono)", color: "var(--text-secondary)" }}>
+                      {Math.round(scrimOpacity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    id="scrim-range"
+                    type="range"
+                    min={0.1}
+                    max={0.96}
+                    step={0.02}
+                    value={scrimOpacity}
+                    onChange={(e) => setScrimOpacity(Number(e.target.value))}
+                    style={{ width: "100%", accentColor: "var(--select)" }}
                   />
                 </div>
 
-                {/* AI Hook Suggestions */}
-                {aiHookOptions.length > 0 && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-dim)", textTransform: "uppercase" }}>
-                      Suggestions:
-                    </span>
-                    {aiHookOptions.map((hk, i) => (
+                <div>
+                  <span
+                    style={{
+                      display: "block",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: "var(--text-dim)",
+                      textTransform: "uppercase",
+                      marginBottom: 6,
+                    }}
+                  >
+                    Illustrated Templates (Not AI Output)
+                  </span>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                    {THUMBNAIL_BACKDROPS.map((b) => {
+                      const active = !activeBackgroundUrl && backdropPreset === b.id;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => selectBackdrop(b.id)}
+                          style={{
+                            padding: 4,
+                            borderRadius: 8,
+                            background: active ? "var(--select-dim)" : "var(--surface-2)",
+                            border: active ? "2px solid var(--select)" : "1px solid var(--border)",
+                            cursor: "pointer",
+                            textAlign: "left",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 4,
+                          }}
+                        >
+                          <img
+                            src={getBackdropDataUrl(b.id)}
+                            alt={`${b.label} template`}
+                            style={{
+                              width: "100%",
+                              aspectRatio: "16 / 9",
+                              objectFit: "cover",
+                              borderRadius: 4,
+                              display: "block",
+                            }}
+                          />
+                          <div
+                            style={{
+                              padding: "0 3px 2px",
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: 4,
+                            }}
+                          >
+                            <span
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: active ? "var(--select-ink)" : "var(--text-primary)",
+                              }}
+                            >
+                              {b.label}
+                            </span>
+                            <span style={{ fontSize: 9.5, color: "var(--text-dim)" }}>{b.genre}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {variants.length > 0 && (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+                    {variants.map((url, idx) => (
                       <button
-                        key={i}
+                        key={url.slice(0, 64) + idx}
                         type="button"
-                        onClick={() => setOverlayText(hk)}
+                        aria-pressed={generatedImageUrl === url && !uploadedPhotoUrl}
+                        onClick={() => {
+                          setUploadedPhotoUrl(null);
+                          setGeneratedImageUrl(url);
+                        }}
                         style={{
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          padding: "3px 9px",
+                          padding: 0,
                           borderRadius: 6,
-                          background: "var(--surface-2)",
-                          border: "1px solid var(--border)",
-                          color: overlayText === hk ? "var(--accent)" : "var(--text-secondary)",
+                          overflow: "hidden",
+                          aspectRatio: "16 / 9",
+                          border:
+                            generatedImageUrl === url && !uploadedPhotoUrl
+                              ? "2px solid var(--select)"
+                              : "1px solid var(--border)",
                           cursor: "pointer",
                         }}
+                      >
+                        <img
+                          src={url}
+                          alt={`AI Variant ${idx + 1}`}
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleGenerateVariations}
+                  disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
+                  className="btn btn-ghost btn-sm"
+                  style={{ alignSelf: "flex-start", gap: 5 }}
+                >
+                  <RefreshCw size={12} /> Generate 2 Gemini images
+                </button>
+              </div>
+            )}
+
+            {layerTab === "text" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div style={{ display: "flex", gap: 14, fontSize: 12.5, color: "var(--text-secondary)" }}>
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                    <input type="checkbox" checked={showHeadline} onChange={(e) => setShowHeadline(e.target.checked)} />
+                    Show Headline
+                  </label>
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                    <input type="checkbox" checked={showBadge} onChange={(e) => setShowBadge(e.target.checked)} />
+                    Show Badge
+                  </label>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="thumb-headline"
+                    style={{
+                      display: "block",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: "var(--text-dim)",
+                      textTransform: "uppercase",
+                      marginBottom: 4,
+                    }}
+                  >
+                    Headline (2–4 punchy words work best)
+                  </label>
+                  <input
+                    id="thumb-headline"
+                    type="text"
+                    className="input"
+                    value={overlayText}
+                    onChange={(e) => setOverlayText(e.target.value)}
+                    placeholder="e.g. WHO PAYS ₹0?"
+                    maxLength={64}
+                    style={{ height: 40 }}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="thumb-badge"
+                    style={{
+                      display: "block",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: "var(--text-dim)",
+                      textTransform: "uppercase",
+                      marginBottom: 4,
+                    }}
+                  >
+                    Eyebrow Badge (Optional)
+                  </label>
+                  <input
+                    id="thumb-badge"
+                    type="text"
+                    className="input"
+                    value={badgeText}
+                    onChange={(e) => setBadgeText(e.target.value)}
+                    placeholder="e.g. 2026 or ₹0 FEE"
+                    maxLength={24}
+                    style={{ height: 38 }}
+                  />
+                </div>
+
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                    <label
+                      htmlFor="size-range"
+                      style={{ fontSize: 11, fontWeight: 700, color: "var(--text-dim)", textTransform: "uppercase" }}
+                    >
+                      Headline Size
+                    </label>
+                    <span style={{ fontSize: 11, fontFamily: "var(--font-mono)", color: "var(--text-secondary)" }}>
+                      {textSize}px
+                    </span>
+                  </div>
+                  <input
+                    id="size-range"
+                    type="range"
+                    min={64}
+                    max={132}
+                    step={2}
+                    value={textSize}
+                    onChange={(e) => setTextSize(Number(e.target.value))}
+                    style={{ width: "100%", accentColor: "var(--select)" }}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="font-picker"
+                    style={{
+                      display: "block",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: "var(--text-dim)",
+                      textTransform: "uppercase",
+                      marginBottom: 4,
+                    }}
+                  >
+                    Display Font
+                  </label>
+                  <select
+                    id="font-picker"
+                    className="input"
+                    value={selectedFont}
+                    onChange={(e) => setSelectedFont(e.target.value as "Anton" | "Bebas Neue" | "Montserrat")}
+                    style={{ height: 38, fontSize: 13 }}
+                  >
+                    <option value="Anton">Anton (Ultra Bold)</option>
+                    <option value="Bebas Neue">Bebas Neue (Condensed)</option>
+                    <option value="Montserrat">Montserrat (Modern Heavy)</option>
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  id="headline-options"
+                  className="btn btn-secondary"
+                  onClick={suggestHeadlines}
+                  disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
+                >
+                  <Sparkles size={15} /> {headlines.loading ? "Writing…" : "Suggest headlines"}
+                </button>
+                {headlines.error && (
+                  <ErrorBanner
+                    detail={headlines.errorDetail}
+                    error={headlines.error}
+                    onDismiss={headlines.clearError}
+                  />
+                )}
+                {aiHookOptions.length > 0 && (
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {aiHookOptions.map((hk, i) => (
+                      <button
+                        key={`${hk}-${i}`}
+                        type="button"
+                        onClick={() => {
+                          setOverlayText(hk);
+                          setShowHeadline(true);
+                        }}
+                        className={`btn btn-sm ${overlayText === hk ? "btn-select" : "btn-secondary"}`}
+                        style={{ fontSize: 14, whiteSpace: "normal", overflowWrap: "anywhere", minHeight: 40 }}
                       >
                         {hk}
                       </button>
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {layerTab === "layout" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                <div>
+                  <span
+                    style={{
+                      display: "block",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: "var(--text-dim)",
+                      textTransform: "uppercase",
+                      marginBottom: 6,
+                    }}
+                  >
+                    Composition Template
+                  </span>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                    {TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        aria-pressed={template === tpl.id}
+                        onClick={() => setTemplate(tpl.id)}
+                        className={`btn btn-sm ${template === tpl.id ? "btn-select" : "btn-secondary"}`}
+                        style={{
+                          flexDirection: "column",
+                          height: "auto",
+                          alignItems: "flex-start",
+                          padding: "8px 10px",
+                          gap: 2,
+                        }}
+                      >
+                        <span>{tpl.label}</span>
+                        <span style={{ fontSize: 10, fontWeight: 400, opacity: 0.8 }}>{tpl.desc}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span
+                    style={{
+                      display: "block",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: "var(--text-dim)",
+                      textTransform: "uppercase",
+                      marginBottom: 6,
+                    }}
+                  >
+                    High-Contrast Color Theme
+                  </span>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                    {THEMES.map((th) => (
+                      <button
+                        key={th.id}
+                        type="button"
+                        aria-pressed={theme === th.id}
+                        onClick={() => setTheme(th.id)}
+                        className={`btn btn-sm ${theme === th.id ? "btn-select" : "btn-secondary"}`}
+                        style={{ justifyContent: "flex-start", gap: 7 }}
+                      >
+                        <span
+                          style={{
+                            width: 11,
+                            height: 11,
+                            borderRadius: "50%",
+                            background: th.isLight ? "#FFFFFF" : th.accent,
+                            border: th.isLight ? "2px solid #0B0B0F" : "none",
+                            flexShrink: 0,
+                          }}
+                        />
+                        {th.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
           </div>

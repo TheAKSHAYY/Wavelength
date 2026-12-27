@@ -1,33 +1,53 @@
 import dotenv from "dotenv";
-dotenv.config({ override: true });
+dotenv.config();
 
-function list(value: string | undefined, fallback: string[]): string[] {
-  return (value || "")
+const DEFAULT_JWT_SECRET = "dev-only-secret-change-me";
+
+function parseList(value: string | undefined, fallback: string[]): string[] {
+  const parsed = (value || "")
     .split(",")
     .map((s) => s.trim())
-    .filter(Boolean)
-    .length
-    ? (value || "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : fallback;
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : fallback;
+}
+
+const isProduction = process.env.NODE_ENV === "production";
+
+export type AIProviderName = "gemini" | "freellmapi" | "groq" | "openrouter" | "openai";
+
+function parsePreferredProvider(value: string | undefined): AIProviderName | "" {
+  const norm = (value || "").trim().toLowerCase();
+  if (
+    norm === "gemini" ||
+    norm === "freellmapi" ||
+    norm === "groq" ||
+    norm === "openrouter" ||
+    norm === "openai"
+  ) {
+    return norm;
+  }
+  return "";
 }
 
 export const config = {
   port: Number(process.env.PORT || 4180),
+  preferredProvider: parsePreferredProvider(process.env.AI_PROVIDER),
+  freellmapiApiKey: process.env.FREELLMAPI_API_KEY || "",
+  freellmapiBaseUrl: process.env.FREELLMAPI_BASE_URL || "http://localhost:3001/v1",
+  freellmapiModel: process.env.FREELLMAPI_MODEL || "auto",
   openaiApiKey: process.env.OPENAI_API_KEY || "",
   openaiModel: process.env.OPENAI_MODEL || "gpt-4o-mini",
   openaiBaseUrl: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1",
   geminiApiKey: process.env.GEMINI_API_KEY || "",
-  geminiModel: process.env.GEMINI_MODEL || "gemini-3.5-flash",
+  geminiImageModel: process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3.1-flash-lite-image",
+  geminiModel: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
   groqApiKey: process.env.GROQ_API_KEY || "",
   groqModel: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
   openrouterApiKey: process.env.OPENROUTER_API_KEY || "",
   openrouterModel: process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free",
-  jwtSecret: process.env.JWT_SECRET || "dev-only-secret-change-me",
+  jwtSecret: process.env.JWT_SECRET || DEFAULT_JWT_SECRET,
   jwtExpiresIn: "7d",
-  corsOrigins: list(process.env.CORS_ORIGIN, [
+  corsOrigins: parseList(process.env.CORS_ORIGIN, [
     "http://localhost:5173",
     "http://localhost:5174",
     "http://127.0.0.1:5173",
@@ -37,13 +57,21 @@ export const config = {
   dbPath: process.env.DB_PATH || "./data/wavelength.db",
   youtubeApiKey: process.env.YOUTUBE_API_KEY || "",
   youtubeChannelId: process.env.YOUTUBE_CHANNEL_ID || "",
-  supabaseUrl: process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "",
-  supabaseKey:
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    "",
-  cookieSecure: process.env.COOKIE_SECURE === "true",
-  isProduction: process.env.NODE_ENV === "production",
+  supabaseUrl: process.env.SUPABASE_URL || "",
+  // Service role key only — backend must never fall back to anon key with hardened RLS.
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+  cookieSecure: process.env.COOKIE_SECURE
+    ? process.env.COOKIE_SECURE === "true"
+    : isProduction,
+  isProduction,
+  publicAppUrl: process.env.PUBLIC_APP_URL || "",
 };
 
+export function assertProductionConfig(): void {
+  if (!config.isProduction) return;
+  if (config.jwtSecret === DEFAULT_JWT_SECRET || config.jwtSecret.length < 32) {
+    throw new Error(
+      "FATAL: JWT_SECRET must be set to a random string of at least 32 characters in production."
+    );
+  }
+}

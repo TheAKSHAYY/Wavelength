@@ -1,28 +1,90 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Response } from "express";
+import { z } from "zod";
 import { config } from "../config.js";
-import { hashPassword, signToken, verifyPassword, verifyToken } from "../auth.js";
-import { createUser, findUserByEmail, findUserById, updateUserProfile, updateUserPassword, type UserRow } from "../db.js";
-import { authLimiter } from "../middleware.js";
+import {
+  hashPassword,
+  signToken,
+  verifyDummyPassword,
+  verifyPassword,
+} from "../auth.js";
+import {
+  createUser,
+  findUserByEmail,
+  findUserById,
+  updateUserPassword,
+  updateUserProfile,
+  type UserRow,
+} from "../db.js";
+import { asyncHandler, authLimiter, requireAuth } from "../middleware.js";
 
 const COOKIE = "wl_token";
 
+const cookieOptions = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: config.cookieSecure,
+  path: "/",
+};
+
 function setTokenCookie(res: Response, token: string) {
   res.cookie(COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: config.cookieSecure,
-    path: "/",
+    ...cookieOptions,
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 }
 
-function publicUser(user: UserRow | { id: string; email: string; name: string }) {
-  const row = user as UserRow;
+const registerSchema = z.object({
+  email: z.string().trim().toLowerCase().email("A valid email is required.").max(254),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Password must be at most 128 characters."),
+  name: z.string().trim().max(60).optional(),
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: z.string().min(1).max(128),
+});
+
+const profileSchema = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  channel_name: z.string().trim().max(100).optional(),
+  handle: z.string().trim().max(60).optional(),
+  bio: z.string().trim().max(500).optional(),
+  avatar_url: z.string().trim().max(500).optional(),
+  avatar_color: z.string().trim().max(30).optional(),
+  niche: z.string().trim().max(200).optional(),
+  target_audience: z.string().trim().max(200).optional(),
+  tone: z.string().trim().max(100).optional(),
+  youtube_channel_id: z.string().trim().max(100).optional(),
+  upload_goal: z.string().trim().max(100).optional(),
+  creator_brief: z.string().trim().max(500).optional(),
+  social_links: z
+    .union([z.string().max(2048), z.record(z.string(), z.string().max(300))])
+    .optional(),
+});
+
+const passwordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required.").max(128),
+  newPassword: z
+    .string()
+    .min(8, "New password must be at least 8 characters.")
+    .max(128, "New password must be at most 128 characters."),
+});
+
+function publicUser(row: UserRow) {
   let parsedSocial: Record<string, string> = {};
   if (row.social_links) {
     try {
-      parsedSocial = typeof row.social_links === "string" ? JSON.parse(row.social_links) : row.social_links;
+      const parsed =
+        typeof row.social_links === "string"
+          ? JSON.parse(row.social_links)
+          : row.social_links;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        parsedSocial = parsed as Record<string, string>;
+      }
     } catch {
       parsedSocial = {};
     }
@@ -36,170 +98,154 @@ function publicUser(user: UserRow | { id: string; email: string; name: string })
     handle: row.handle || "",
     bio: row.bio || "",
     avatar_url: row.avatar_url || "",
-    avatar_color: row.avatar_color || "#6366f1",
+    avatar_color: row.avatar_color || "#FF6B4A",
     niche: row.niche || "",
     target_audience: row.target_audience || "",
     tone: row.tone || "",
     youtube_channel_id: row.youtube_channel_id || "",
     upload_goal: row.upload_goal || "",
+    creator_brief: row.creator_brief || "",
     social_links: parsedSocial,
-    created_at: row.created_at || new Date().toISOString(),
+    created_at: row.created_at,
   };
 }
 
 const router = Router();
 
-router.post("/register", authLimiter, async (req, res) => {
-  try {
-    const { email, password, name } = (req.body || {}) as {
-      email?: unknown;
-      password?: unknown;
-      name?: unknown;
-    };
+router.post(
+  "/register",
+  authLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input." });
+    }
+    const { email, password, name } = parsed.data;
 
-    const cleanEmail = String(email ?? "").trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
-      return res.status(400).json({ error: "A valid email is required." });
-    }
-    if (typeof password !== "string" || password.length < 8) {
-      return res.status(400).json({ error: "Password must be at least 8 characters." });
-    }
-    const existing = await findUserByEmail(cleanEmail);
+    const existing = await findUserByEmail(email);
     if (existing) {
       return res.status(409).json({ error: "An account with that email already exists." });
     }
 
-    const cleanName = String(name ?? "").trim().slice(0, 60) || "creator";
-    const user = {
-      id: randomUUID(),
-      email: cleanEmail,
-      name: cleanName,
-      avatar_color: "#6366f1",
-    };
-    await createUser({ ...user, password_hash: hashPassword(password) });
-    setTokenCookie(res, signToken(user));
-    const created = await findUserById(user.id);
-    return res.status(201).json({ user: publicUser(created || user) });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Registration failed";
-    console.error("Register error:", err);
-    return res.status(500).json({ error: message });
-  }
-});
+    const userId = randomUUID();
+    const cleanName = name || "Creator";
+    const passwordHash = await hashPassword(password);
 
-router.post("/login", authLimiter, async (req, res) => {
-  try {
-    const { email, password } = (req.body || {}) as {
-      email?: unknown;
-      password?: unknown;
-    };
-    const cleanEmail = String(email ?? "").trim().toLowerCase();
-    const user = await findUserByEmail(cleanEmail);
-    if (!user || !verifyPassword(String(password ?? ""), user.password_hash)) {
+    try {
+      await createUser({
+        id: userId,
+        email,
+        name: cleanName,
+        password_hash: passwordHash,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.name === "DuplicateEmailError") {
+        return res.status(409).json({ error: "An account with that email already exists." });
+      }
+      throw err;
+    }
+
+    const created = await findUserById(userId);
+    if (!created) {
+      throw new Error("Failed to load newly created user.");
+    }
+    setTokenCookie(res, signToken(created));
+    return res.status(201).json({ user: publicUser(created) });
+  })
+);
+
+router.post(
+  "/login",
+  authLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
       return res.status(401).json({ error: "Invalid email or password." });
     }
-    const safe = { id: user.id, email: user.email, name: user.name };
-    setTokenCookie(res, signToken(safe));
+    const { email, password } = parsed.data;
+    const user = await findUserByEmail(email);
+
+    if (!user) {
+      await verifyDummyPassword(password);
+      return res.status(401).json({ error: "Invalid email or password." });
+    }
+    const valid = await verifyPassword(password, user.password_hash);
+    if (!valid) {
+      return res.status(401).json({ error: "Invalid email or password." });
+    }
+    setTokenCookie(res, signToken(user));
     return res.json({ user: publicUser(user) });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Login failed";
-    console.error("Login error:", err);
-    return res.status(500).json({ error: message });
-  }
-});
+  })
+);
 
 router.post("/logout", (_req, res) => {
-  res.clearCookie(COOKIE, { path: "/" });
+  res.clearCookie(COOKIE, cookieOptions);
   return res.json({ ok: true });
 });
 
-router.get("/me", async (req, res) => {
-  const token = req.cookies?.[COOKIE] as string | undefined;
-  const payload = token ? verifyToken(token) : null;
-  if (!payload) {
-    return res.status(401).json({ error: "Not logged in." });
-  }
-  const user = await findUserById(payload.sub);
-  if (!user) {
-    return res.status(401).json({ error: "User no longer exists." });
-  }
-  return res.json({ user: publicUser(user) });
-});
+router.get(
+  "/me",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = await findUserById(req.user!.id);
+    if (!user) {
+      return res.status(401).json({ error: "User no longer exists." });
+    }
+    return res.json({ user: publicUser(user) });
+  })
+);
 
-router.put("/profile", async (req, res) => {
-  const token = req.cookies?.[COOKIE] as string | undefined;
-  const payload = token ? verifyToken(token) : null;
-  if (!payload) {
-    return res.status(401).json({ error: "Not logged in." });
-  }
+router.put(
+  "/profile",
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = profileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid profile data." });
+    }
+    const data = parsed.data;
+    const updated = await updateUserProfile(req.user!.id, {
+      ...data,
+      social_links:
+        data.social_links !== undefined
+          ? typeof data.social_links === "string"
+            ? data.social_links
+            : JSON.stringify(data.social_links)
+          : undefined,
+    });
+    if (!updated) {
+      return res.status(404).json({ error: "User not found." });
+    }
+    return res.json({ user: publicUser(updated) });
+  })
+);
 
-  const {
-    name,
-    channel_name,
-    handle,
-    bio,
-    avatar_url,
-    avatar_color,
-    niche,
-    target_audience,
-    tone,
-    youtube_channel_id,
-    upload_goal,
-    social_links,
-  } = (req.body || {}) as Record<string, unknown>;
+router.put(
+  "/password",
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = passwordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid password input." });
+    }
+    const { currentPassword, newPassword } = parsed.data;
 
-  const updated = await updateUserProfile(payload.sub, {
-    name: name !== undefined ? String(name) : undefined,
-    channel_name: channel_name !== undefined ? String(channel_name) : undefined,
-    handle: handle !== undefined ? String(handle) : undefined,
-    bio: bio !== undefined ? String(bio) : undefined,
-    avatar_url: avatar_url !== undefined ? String(avatar_url) : undefined,
-    avatar_color: avatar_color !== undefined ? String(avatar_color) : undefined,
-    niche: niche !== undefined ? String(niche) : undefined,
-    target_audience: target_audience !== undefined ? String(target_audience) : undefined,
-    tone: tone !== undefined ? String(tone) : undefined,
-    youtube_channel_id: youtube_channel_id !== undefined ? String(youtube_channel_id) : undefined,
-    upload_goal: upload_goal !== undefined ? String(upload_goal) : undefined,
-    social_links: social_links !== undefined ? (typeof social_links === "string" ? social_links : JSON.stringify(social_links)) : undefined,
-  });
+    const user = await findUserById(req.user!.id);
+    if (!user) {
+      return res.status(404).json({ error: "User not found." });
+    }
+    const ok = await verifyPassword(currentPassword, user.password_hash);
+    if (!ok) {
+      return res.status(400).json({ error: "Incorrect current password." });
+    }
 
-  if (!updated) {
-    return res.status(404).json({ error: "User not found." });
-  }
-
-  return res.json({ user: publicUser(updated) });
-});
-
-router.put("/password", async (req, res) => {
-  const token = req.cookies?.[COOKIE] as string | undefined;
-  const payload = token ? verifyToken(token) : null;
-  if (!payload) {
-    return res.status(401).json({ error: "Not logged in." });
-  }
-
-  const { currentPassword, newPassword } = (req.body || {}) as {
-    currentPassword?: unknown;
-    newPassword?: unknown;
-  };
-
-  if (!currentPassword || typeof currentPassword !== "string") {
-    return res.status(400).json({ error: "Current password is required." });
-  }
-  if (!newPassword || typeof newPassword !== "string" || newPassword.length < 8) {
-    return res.status(400).json({ error: "New password must be at least 8 characters." });
-  }
-
-  const user = await findUserById(payload.sub);
-  if (!user) {
-    return res.status(404).json({ error: "User not found." });
-  }
-
-  if (!verifyPassword(currentPassword, user.password_hash)) {
-    return res.status(400).json({ error: "Incorrect current password." });
-  }
-
-  await updateUserPassword(user.id, hashPassword(newPassword));
-  return res.json({ ok: true, message: "Password updated successfully." });
-});
+    const nextTv = await updateUserPassword(user.id, await hashPassword(newPassword));
+    // Re-issue cookie for the current device so other sessions are revoked immediately
+    setTokenCookie(res, signToken({ ...user, token_version: nextTv }));
+    return res.json({ ok: true, message: "Password updated successfully." });
+  })
+);
 
 export default router;
