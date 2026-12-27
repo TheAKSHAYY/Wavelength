@@ -59,7 +59,7 @@ export const config = {
   youtubeChannelId: process.env.YOUTUBE_CHANNEL_ID || "",
   supabaseUrl: process.env.SUPABASE_URL || "",
   // Service role key only — backend must never fall back to anon key with hardened RLS.
-  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+  supabaseServiceRoleKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "",
   cookieSecure: process.env.COOKIE_SECURE
     ? process.env.COOKIE_SECURE === "true"
     : isProduction,

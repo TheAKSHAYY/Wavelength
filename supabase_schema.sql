@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS public.users (
   tone TEXT,
   youtube_channel_id TEXT,
   upload_goal TEXT,
+  creator_brief TEXT,
   social_links TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
@@ -46,3 +47,4 @@ DROP POLICY IF EXISTS "Allow all access to kv for backend" ON public.kv;
 
 REVOKE ALL ON TABLE public.users FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.kv FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.users, public.kv TO service_role;

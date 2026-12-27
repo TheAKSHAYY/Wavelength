@@ -19,6 +19,7 @@ import {
 import { api } from "../lib/client";
 import { useStore } from "../lib/store";
 import { defaultLanguage, LANGUAGE_OPTIONS } from "../lib/language";
+import StudioPlan from "../components/StudioPlan";
 
 interface HealthResponse {
   ok: boolean;
@@ -27,7 +28,8 @@ interface HealthResponse {
   freellmapiBaseUrl?: string;
   activeModel: string | null;
   imageModel?: string | null;
-  persistence: "supabase" | "sqlite";
+  persistence: "supabase" | "sqlite" | "unavailable";
+  support?: { id: string; payee: string } | null;
   providers: {
     gemini: boolean;
     freellmapi: boolean;
@@ -150,6 +152,8 @@ export default function SettingsPage() {
           Manage <ArrowRight size={14} aria-hidden="true" />
         </span>
       </Link>
+
+      <StudioPlan recipient={health?.support} />
 
       {/* Live backend & provider status */}
       <div className="card" style={{ padding: "clamp(16px, 3vw, 24px)", display: "flex", flexDirection: "column", gap: 16 }}>

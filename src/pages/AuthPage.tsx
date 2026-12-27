@@ -253,7 +253,7 @@ export default function AuthPage() {
             style={{ minHeight: 44, justifyContent: "center" }}
           >
             {submitting ? <Loader2 size={16} className="spin" aria-hidden="true" /> : null}
-            {mode === "login" ? "Log in" : "Create account"}
+            {mode === "login" ? "Log in" : "Create free account"}
           </button>
 
           {import.meta.env.DEV && mode === "login" && (

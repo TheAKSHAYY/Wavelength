@@ -1,0 +1,24 @@
+.studio-plan { padding: clamp(16px, 3vw, 24px); }
+.studio-plan .plan-info, .upi-panel, .upi-actions, .studio-plan summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.studio-plan .plan-info { justify-content: space-between; }
+.studio-plan h2, .studio-plan h3 { font-size: 16px; margin: 0; }
+.studio-plan strong { font-size: 24px; }
+.studio-plan p, .upi-panel [role="status"] {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin: 4px 0 0;
+}
+.studio-plan details { border-top: 1px solid var(--border); margin-top: 16px; }
+.studio-plan summary { padding-top: 16px; color: var(--select-ink); cursor: pointer; font-size: 14px; font-weight: 600; }
+.studio-plan summary::after { content: "+"; margin-left: auto; font-size: 19px; }
+.studio-plan details[open] summary::after { content: "−"; }
+.upi-panel { flex-wrap: wrap; gap: 20px; margin-top: 16px; }
+.upi-panel > div { flex: 1 1 320px; min-width: 0; overflow-wrap: anywhere; }
+.upi-panel code { user-select: all; display: block; margin: 5px 0 10px; }
+.upi-panel > svg { border-radius: 8px; max-width: 100%; height: auto; }
+.upi-actions { flex-wrap: wrap; margin: 14px 0 6px; }

@@ -10,6 +10,7 @@ import geminiRouter from "./routes/gemini.js";
 import youtubeRouter from "./routes/youtube.js";
 import chatRouter from "./routes/chat.js";
 import exportRouter from "./routes/export.js";
+import { supportRecipient } from "./services/support.js";
 
 assertProductionConfig();
 
@@ -26,6 +27,9 @@ app.use("/api/export/thumbnail", express.json({ limit: "8mb" }));
 app.use(express.json({ limit: "4mb" }));
 app.use(cookieParser());
 app.use("/api", csrfOriginCheck);
+
+const persistence = config.supabaseUrl && config.supabaseServiceRoleKey
+  ? "supabase" : process.env.VERCEL ? "unavailable" : "sqlite";
 
 app.get("/api/health", (_req, res) => {
   const freellmapiActive =
@@ -54,17 +58,24 @@ app.get("/api/health", (_req, res) => {
                 : null;
 
   res.json({
-    ok: true,
+    ok: persistence !== "unavailable",
     providers,
     preferredProvider: config.preferredProvider || null,
     freellmapiBaseUrl: config.freellmapiBaseUrl,
     aiConfigured: Boolean(activeModel),
     activeModel,
     imageModel: providers.gemini ? config.geminiImageModel : null,
-    persistence: config.supabaseUrl && config.supabaseServiceRoleKey ? "supabase" : "sqlite",
+    persistence,
+    support: supportRecipient(process.env.UPI_ID, process.env.UPI_PAYEE_NAME),
   });
 });
 
+app.use("/api", (req, res, next) => {
+  if (persistence === "unavailable" && req.path !== "/auth/logout") {
+    return res.status(503).json({ error: "Cloud storage is unavailable. Sign-in and saving are temporarily paused." });
+  }
+  next();
+});
 app.use("/api/auth", authRouter);
 app.use("/api/state", stateRouter);
 app.use("/api/generate", generateRouter);

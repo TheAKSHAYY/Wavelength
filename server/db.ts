@@ -89,7 +89,8 @@ let sqliteDb: SqliteDb | null = null;
 
 function getSqliteDb(): SqliteDb {
   if (!sqliteDb) {
-    const dbPath = process.env.VERCEL ? "/tmp/wavelength.db" : config.dbPath;
+    if (process.env.VERCEL) throw new Error("Persistent storage is unavailable.");
+    const dbPath = config.dbPath;
     try {
       mkdirSync(dirname(dbPath), { recursive: true });
     } catch {
