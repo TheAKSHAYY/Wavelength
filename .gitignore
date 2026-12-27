@@ -1,7 +1,9 @@
 node_modules
 dist
 server/dist
-data
+data/
+!/src/data/
+/work/
 .env
 .DS_Store
 *.local
