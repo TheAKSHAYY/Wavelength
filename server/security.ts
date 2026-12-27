@@ -126,8 +126,10 @@ export async function fetchSafeRemoteImage(
     throw new Error("Private image hosts are not allowed.");
   }
 
-  if (isIP(url.hostname)) {
-    if (isPrivateOrReservedAddress(url.hostname)) {
+  // URL retains IPv6 brackets, whereas Node's IP checks expect a bare address.
+  const host = url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname;
+  if (isIP(host)) {
+    if (host.startsWith("::ffff:") || isPrivateOrReservedAddress(host)) {
       throw new Error("Private or reserved IP addresses are not allowed.");
     }
   } else {
