@@ -3,6 +3,8 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AlertTriangle, Loader2, RotateCcw, AudioLines } from "lucide-react";
 import { StoreProvider, useStore } from "./lib/store";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import ChannelSetup from "./components/ChannelSetup";
+import { missingQuestions } from "./lib/channelSetup";
 import Sidebar from "./components/Sidebar";
 import TopNav from "./components/TopNav";
 import BottomNav from "./components/BottomNav";
@@ -136,7 +138,7 @@ function SaveErrorBanner() {
 }
 
 function AppLayout() {
-  const { user, booting } = useStore();
+  const { user, booting, ready, state } = useStore();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -177,6 +179,12 @@ function AppLayout() {
         </Routes>
       </Suspense>
     );
+  }
+
+  if (!ready) return <Splash />;
+  if (!state.channelSetupDone && !["/privacy", "/terms", "/profile", "/settings"].includes(location.pathname)
+      && missingQuestions(user).length > 0) {
+    return <ChannelSetup key={user.id} user={user} />;
   }
 
   return (

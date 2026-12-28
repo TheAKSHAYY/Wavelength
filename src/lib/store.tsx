@@ -200,10 +200,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const loadUserState = useCallback(async () => {
     const me = await api.get<{ user: User }>("/api/auth/me");
-    setUser(me.user);
     const res = await api.get<{ state: Partial<AppState>; version?: number }>("/api/state");
     versionRef.current = typeof res.version === "number" ? res.version : 0;
     dirtyRef.current = false;
+    setUser(me.user);
     setStateState(mergeState(res.state, me.user));
     setSaveStatus("idle");
     setSaveError(null);

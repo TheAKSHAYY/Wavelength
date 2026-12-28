@@ -260,6 +260,7 @@ export interface Project {
 
 export interface AppState {
   creatorLearning?: boolean;
+  channelSetupDone?: boolean;
   niche: string;
   currentProjectId?: string | null;
   projects: Project[];

@@ -27,7 +27,8 @@ import {
   Youtube,
 } from "lucide-react";
 import { useStore } from "../lib/store";
-import { TONE_OPTIONS, toneLabel } from "../lib/creator";
+import { toneLabel } from "../lib/creator";
+import { voices } from "../lib/channelSetup";
 import type { User, SocialLinks } from "../types";
 import CreatorAvatar from "../components/CreatorAvatar";
 import Sunset from "../components/Sunset";
@@ -278,21 +279,14 @@ function ProfileEditor({
           {section === "channel" && (
             <>
               <small>
-                AI uses your niche, audience and voice for new ideas, titles, thumbnails and scripts.
-                Your upload goal guides content plans. Project choices take priority.
+                Choose what fits your channel. AI uses these answers for new suggestions. You can change them for each video.
               </small>
               <label>
-                AI creator brief
-                <textarea className="input" name="creator_brief" defaultValue={user.creator_brief} maxLength={500}
-                  placeholder="Use examples from small Indian cities. Explain settings in everyday Hindi. Avoid clickbait." />
-                <small>Shared with the AI when you generate content. Keep personal details out.</small>
-              </label>
-              <label>
-                Channel niche
+                What do you make videos about?
                 <input
                   name="niche"
                   className="input"
-                  placeholder="Choose or type a niche"
+                  placeholder="e.g. Street photography on a phone"
                   list="channel-niches"
                   maxLength={200}
                   defaultValue={user.niche}
@@ -304,7 +298,7 @@ function ProfileEditor({
                 ))}
               </datalist>
               <label>
-                Target audience
+                Who do you make videos for?
                 <input
                   name="target_audience"
                   className="input"
@@ -314,20 +308,20 @@ function ProfileEditor({
                 />
               </label>
               <label>
-                Voice and tone
+                How do you like to sound?
                 <select className="input" value={tone} onChange={(e) => setTone(e.target.value)}>
                   <option value="">Choose a tone</option>
-                  {tone && !TONE_OPTIONS.some((t) => t.id === tone) && <option value={tone}>{tone}</option>}
-                  {TONE_OPTIONS.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
+                  {tone && !voices.some(([id]) => id === tone) && <option value={tone}>{tone}</option>}
+                  {voices.map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
                     </option>
                   ))}
                 </select>
-                <small>{TONE_OPTIONS.find((t) => t.id === tone)?.desc}</small>
+                <small>{voices.find(([id]) => id === tone)?.[2]}</small>
               </label>
               <label>
-                Upload goal
+                How often do you want to post? (optional)
                 <select className="input" name="upload_goal" defaultValue={user.upload_goal || ""}>
                   <option value="">Choose a schedule</option>
                   {user.upload_goal && !GOALS.includes(user.upload_goal) && <option>{user.upload_goal}</option>}
@@ -337,7 +331,13 @@ function ProfileEditor({
                 </select>
               </label>
               <label>
-                YouTube channel ID
+                Anything AI should include or avoid? (optional)
+                <textarea className="input" name="creator_brief" defaultValue={user.creator_brief} maxLength={500}
+                  placeholder="Use examples from small Indian cities. Explain settings in everyday Hindi. Avoid clickbait." />
+                <small>Shared with the AI when you generate content. Keep personal details out.</small>
+              </label>
+              <label>
+                YouTube channel ID (optional)
                 <input
                   name="youtube_channel_id"
                   className="input"
@@ -488,7 +488,7 @@ export default function ProfilePage() {
     : httpLink(user.social_links?.youtube) || (handle ? "https://www.youtube.com/@" + encodeURIComponent(handle) : "");
   const joined = user.created_at && new Date(user.created_at);
   const links = LINKS.filter(([key]) => user.social_links?.[key]);
-  const tone = toneLabel(user.tone);
+  const tone = voices.find(([id]) => id === user.tone)?.[1] || toneLabel(user.tone);
   const hasPreferences = Boolean(profile.niche || profile.target_audience || tone || user.upload_goal || user.creator_brief);
   const stats = [
     ["Projects", state.projects.length],
@@ -564,7 +564,7 @@ export default function ProfilePage() {
           <section className="card voice-summary">
             <div>
               <h2>How your studio writes</h2>
-              <p>{profile.niche ? "Topics around "+profile.niche : "Topics from your video idea"}{user.target_audience ? " for "+user.target_audience : ""}{tone ? ", in a "+tone.toLowerCase()+" tone" : ""}.</p>
+              <p>{profile.niche ? "Topics around "+profile.niche : "Topics from your video idea"}{user.target_audience ? " for "+user.target_audience : ""}{tone ? " · "+tone : ""}.</p>
               <small>{user.creator_brief ? "Your creator brief also guides AI suggestions." : "Add a sample phrase or words to avoid in your creator brief."}</small>
             </div>
             <button className="btn btn-secondary" onClick={()=>edit("channel")}>Personalize results</button>
@@ -598,7 +598,7 @@ export default function ProfilePage() {
               />
               {!hasPreferences ? (
                 <>
-                  <p>Set your niche, audience, tone and upload schedule to personalize your studio.</p>
+                  <p>Tell us what you make and who watches it to get more relevant suggestions.</p>
                   <button className="profile-link" onClick={() => edit("channel")}>
                     <Plus size={16} />
                     Set preferences
@@ -607,10 +607,10 @@ export default function ProfilePage() {
               ) : (
                 <dl className="profile-preferences">
                   {[
-                    ["Niche", profile.niche],
-                    ["Target audience", user.target_audience],
+                    ["Video topics", profile.niche],
+                    ["Viewers", user.target_audience],
                     ["Voice and tone", tone],
-                    ["Upload goal", user.upload_goal],
+                    ["Posting schedule", user.upload_goal],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <dt>{label}</dt>
@@ -619,7 +619,7 @@ export default function ProfilePage() {
                   ))}
                 </dl>
               )}
-              {user.creator_brief && <div className="profile-brief"><strong>AI creator brief</strong><p>{user.creator_brief}</p></div>}
+              {user.creator_brief && <div className="profile-brief"><strong>Notes for AI</strong><p>{user.creator_brief}</p></div>}
               {hasPreferences && (
                 <Link className="profile-link" to="/research">
                   Find ideas for your channel <ArrowUpRight size={15} />
