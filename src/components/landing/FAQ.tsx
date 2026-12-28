@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
 import { Plus, Minus } from "lucide-react";
 import { faqItems } from "../../data/landingData";
 
@@ -12,8 +11,6 @@ function AccordionItem({
   isOpen: boolean;
   onToggle: () => void;
 }) {
-  const shouldReduce = useReducedMotion();
-
   return (
     <div className="wl-accordion-item">
       <button
@@ -35,23 +32,14 @@ function AccordionItem({
         </span>
       </button>
 
-      <AnimatePresence initial={false}>
-        {isOpen && (
-          <motion.div
-            id={`faq-answer-${item.id}`}
-            role="region"
-            aria-labelledby={`faq-trigger-${item.id}`}
-            key="content"
-            initial={shouldReduce ? false : { height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={shouldReduce ? {} : { height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: "easeInOut" }}
-            style={{ overflow: "hidden" }}
-          >
-            <p className="wl-accordion-content">{item.answer}</p>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div
+        id={`faq-answer-${item.id}`}
+        role="region"
+        aria-labelledby={`faq-trigger-${item.id}`}
+        hidden={!isOpen}
+      >
+        <p className="wl-accordion-content">{item.answer}</p>
+      </div>
     </div>
   );
 }

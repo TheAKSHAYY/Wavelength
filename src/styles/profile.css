@@ -620,3 +620,7 @@ a.profile-link:hover,
     padding-block: 12px;
   }
 }
+.voice-summary {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.voice-summary h2 {font-size:18px;letter-spacing:-.03em;margin:0}
+.voice-summary small {display:block;color:var(--text-secondary);font-size:13px;line-height:1.6}
+.voice-summary > div {flex:1 1 min(400px,100%);overflow-wrap:anywhere}

@@ -10,8 +10,7 @@
 .film-landscape {
   position: absolute;
   top: min(0px, calc(50cqh - 23.25cqw));
-  left: 74%;
-  transform: translateX(-74%);
+  left: min(0px, calc(74cqw - 159.174cqh));
   width: max(100%, 215.1cqh);
   aspect-ratio: 1839 / 855;
 }
@@ -38,26 +37,8 @@
   aspect-ratio: 1;
   background: radial-gradient(closest-side, #ffedb4aa, #ff773e44 28%, transparent);
   transform: translate(-50%, -50%);
-  mix-blend-mode: screen;
+
   animation: film-glow 7s ease-in-out infinite alternate;
-}
-.film-tally {
-  position: absolute;
-  left: 71%;
-  top: 44.8%;
-  width: max(3px, 0.32%);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #ff4131;
-  box-shadow: 0 0 5px #ff3300;
-  animation: film-tally 2.2s steps(1) infinite;
-}
-.film-flock {
-  fill: #211a1b;
-  animation: film-flight 19s linear -6s infinite;
-}
-.film-wings {
-  animation: film-wings ease-in-out infinite;
 }
 .film-light {
   fill: #ffcd86;
@@ -66,42 +47,13 @@
 .film-view[data-paused="true"] * {
   animation-play-state: paused;
 }
-@keyframes film-flight {
-  0% {
-    transform: translate(710px, 368px);
-    opacity: 0;
-  }
-  14% {
-    opacity: 0.74;
-  }
-  55% {
-    transform: translate(1010px, 264px);
-  }
-  81% {
-    opacity: 0.8;
-  }
-  100% {
-    transform: translate(1290px, 190px);
-    opacity: 0;
-  }
-}
-@keyframes film-wings {
-  0%,
-  48%,
-  100% {
-    transform: scaleY(1);
-  }
-  68% {
-    transform: scaleY(-0.72);
-  }
-}
 @keyframes film-light {
   0%,
   100% {
     opacity: 0;
   }
   45% {
-    opacity: 0.85;
+    opacity: 0.56;
   }
 }
 @keyframes film-glow {
@@ -109,17 +61,11 @@
     opacity: 0.14;
   }
   to {
-    opacity: 0.85;
-  }
-}
-@keyframes film-tally {
-  50% {
-    opacity: 0.16;
+    opacity: 0.48;
   }
 }
 .entry-scene .film-landscape {
-  left: 83%;
-  transform: translateX(-83%);
+  left: min(0px, calc(83cqw - 178.533cqh));
 }
 .entry-scene .film-view::after {
   background: linear-gradient(90deg, #07080bba, transparent 80%);
@@ -129,8 +75,7 @@
     height: clamp(335px, 77vw, 485px);
   }
   .wave-hero .film-landscape {
-    left: 91%;
-    transform: translateX(-91%);
+    left: min(0px, calc(91cqw - 195.741cqh + 81.9px));
     top: 42px;
     width: max(100%, calc(215.1cqh - 90px));
   }

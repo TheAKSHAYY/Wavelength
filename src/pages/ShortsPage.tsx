@@ -139,6 +139,8 @@ export default function ShortsPage() {
     return null;
   });
 
+  const [editingPlan, setEditingPlan] = useState(Boolean(state.topic || state.title));
+  const planning = !blueprint || editingPlan;
   const [activeTab, setActiveTab] = useState<"timeline" | "script" | "editing" | "checklist">("timeline");
   const [selectedHookId, setSelectedHookId] = useState<string>("");
   const [activeSceneIndex, setActiveSceneIndex] = useState<number>(0);
@@ -155,26 +157,25 @@ export default function ShortsPage() {
   const prompterBodyRef = useRef<HTMLDivElement>(null);
   const prompterRafRef = useRef<number | null>(null);
   const prompterTimerInterval = useRef<number | null>(null);
-  const autoGenTopicRef = useRef<string | null>(null);
+
 
   // Filming checklist check marks
   const [checklistChecks, setChecklistChecks] = useState<Record<number, boolean>>({});
 
   const { loading, error, errorDetail, run, clearError } = useTask();
 
-  const handleGenerate = useCallback(async (targetTopic?: string, template?: QuickTemplate) => {
-    const q = (targetTopic ?? topic).trim();
-    if (!q) return;
+  const handleGenerate = useCallback(async () => {
+    const q = topic.trim();
+    if (isPlaceholderTopic(q) || loading) return;
 
-    // A preset starts generation before its state updates have rendered.
-    const selectedMode = template?.creatorMode ?? creatorMode;
-    const selectedLanguage = template?.language ?? language;
+    const selectedMode = creatorMode;
+    const selectedLanguage = language;
     clearError();
     await run(async () => {
       const data = await api.post<ShortsBlueprintOutput>("/api/generate/shorts-blueprint", {
         topic: q,
         creatorMode: selectedMode,
-        duration: template?.duration ?? duration,
+        duration,
         language: selectedLanguage,
         researchMode,
         targetAudience: audience,
@@ -186,6 +187,8 @@ export default function ShortsPage() {
         throw new Error("The Shorts blueprint was incomplete. Please generate it again.");
       }
       setBlueprint(data);
+      setEditingPlan(false);
+      setActiveTab("timeline");
       setSelectedHookId(data.hooks.selectedHookId || data.hooks.options[0]?.id || "hook_1");
       setActiveSceneIndex(0);
 
@@ -200,14 +203,14 @@ export default function ShortsPage() {
         });
       }
     });
-  }, [activeProject, audience, clearError, creatorMode, duration, language, researchMode, run, tone, topic, updateProject]);
+  }, [activeProject, audience, clearError, creatorMode, duration, language, researchMode, run, tone, topic, updateProject, loading]);
 
   const handleSelectTemplate = (tpl: QuickTemplate) => {
     setTopic(tpl.topic);
     setCreatorMode(tpl.creatorMode);
     setDuration(tpl.duration);
     setLanguage(tpl.language);
-    void handleGenerate(tpl.topic, tpl);
+    document.getElementById("short-topic")?.focus();
   };
 
   const handleSaveToProject = () => {
@@ -298,18 +301,7 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
     URL.revokeObjectURL(url);
   };
 
-  useEffect(() => {
-    const incoming = (state.topic || state.title || "").trim();
-    if (
-      incoming &&
-      !isPlaceholderTopic(incoming) &&
-      !blueprint &&
-      autoGenTopicRef.current !== incoming
-    ) {
-      autoGenTopicRef.current = incoming;
-      void handleGenerate(incoming);
-    }
-  }, [blueprint, handleGenerate, state.title, state.topic]);
+
 
   const copyToClipboard = async (text: string, sectionKey: string) => {
     try {
@@ -473,7 +465,7 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
             </h1>
           </div>
           <p style={{ fontSize: 13.5, color: "var(--text-secondary)", margin: 0 }}>
-            Engineer 0–3s verbal pattern-interrupts, safe-zone layouts, and word-budgeted voiceovers for YouTube Shorts
+            {planning ? "Choose a topic and length. Get an opening line, timed shots and a voiceover." : "Pick an opening, review your shots and rehearse with the teleprompter."}
           </p>
         </div>
 
@@ -526,8 +518,14 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
 
       {error && <ErrorBanner detail={errorDetail} error={error} onRetry={() => handleGenerate()} onDismiss={clearError} />}
 
+      <nav aria-label="Shorts steps" className="short-phases">
+        <button type="button" disabled={loading} aria-current={planning ? "step" : undefined} onClick={()=>setEditingPlan(true)}>1 · Topic</button>
+        <button type="button" disabled={!blueprint || loading} aria-current={!planning ? "step" : undefined} onClick={()=>setEditingPlan(false)}>2 · Shot list</button>
+        <button type="button" disabled={!blueprint || loading} onClick={()=>{setPrompterPlaying(false); setShowTeleprompter(true);}}>3 · Rehearse</button>
+      </nav>
+
       {/* ── 3. Configuration & Generation Card ─────────────────────── */}
-      <div
+      {planning && <div
         style={{
           borderRadius: "var(--radius-lg)",
           padding: "20px 22px",
@@ -541,14 +539,16 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
         <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
           <div style={{ flex: 1, minWidth: "min(100%, 280px)" }}>
             <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--text-muted)", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-              Short Video Topic or Premise
+              What is your Short about?
             </label>
             <input
               type="text"
+              id="short-topic"
+              aria-label="Short topic"
               value={topic}
               onChange={(e: ChangeEvent<HTMLInputElement>) => setTopic(e.target.value)}
               onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => e.key === "Enter" && handleGenerate()}
-              placeholder='e.g. "Why Senior Devs Write Less Code" or "React 19 in 45 Seconds"'
+              placeholder='e.g. Street food under ₹100'
               style={{
                 width: "100%",
                 height: 44,
@@ -565,12 +565,12 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
 
           <button
             onClick={() => handleGenerate()}
-            disabled={loading || !topic.trim()}
+            disabled={loading || isPlaceholderTopic(topic)}
             className="btn btn-primary"
             style={{ height: 44, padding: "0 22px", fontSize: 13.5, gap: 7 }}
           >
             {loading ? <RefreshCw size={15} className="spin" /> : <Sparkles size={15} />}
-            {loading ? "Directing Short..." : "Generate Blueprint"}
+            {loading ? "Planning shots…" : "Create shot list"}
           </button>
         </div>
 
@@ -669,9 +669,9 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
         {!blueprint && (
           <div style={{ paddingTop: 8 }}>
             <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-muted)", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
-              <Zap size={13} color="var(--accent)" /> Quick Viral Templates:
+              <Zap size={13} color="var(--accent)" /> Try a topic, then make it yours
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 10 }}>
               {QUICK_TEMPLATES.map((tpl) => (
                 <button
                   key={tpl.title}
@@ -706,10 +706,10 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
             </div>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* ── 4. Main Blueprint Studio: 2-Column Responsive Workspace ─── */}
-      {blueprint && (
+      {blueprint && !planning && (
         <div className="shorts-studio-grid">
           {/* LEFT COLUMN: Blueprint Controls, Hook Variations, and Tabs */}
           <div style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>

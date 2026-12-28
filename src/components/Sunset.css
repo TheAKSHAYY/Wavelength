@@ -25,19 +25,6 @@
 .sunset[data-playing="true"] {
   --motion: running;
 }
-.sunset-camera {
-  transform-origin: var(--sunset-anchor) center;
-  animation: sunset-travel 9s ease-in-out -3s infinite alternate;
-  animation-play-state: var(--motion);
-}
-@keyframes sunset-travel {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.11) translate(-1%, 1%);
-  }
-}
 /* The video, poster and fallback animation share one 3:1 coordinate space. */
 .sunset-frame {
   position: absolute;

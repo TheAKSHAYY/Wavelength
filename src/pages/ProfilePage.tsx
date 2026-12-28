@@ -561,6 +561,14 @@ export default function ProfilePage() {
       </header>
       {tab === "Overview" && (
         <div className="profile-columns">
+          <section className="card voice-summary">
+            <div>
+              <h2>How your studio writes</h2>
+              <p>{profile.niche ? "Topics around "+profile.niche : "Topics from your video idea"}{user.target_audience ? " for "+user.target_audience : ""}{tone ? ", in a "+tone.toLowerCase()+" tone" : ""}.</p>
+              <small>{user.creator_brief ? "Your creator brief also guides AI suggestions." : "Add a sample phrase or words to avoid in your creator brief."}</small>
+            </div>
+            <button className="btn btn-secondary" onClick={()=>edit("channel")}>Personalize results</button>
+          </section>
           <div className="profile-stack">
             <section className="card">
               <CardHeading

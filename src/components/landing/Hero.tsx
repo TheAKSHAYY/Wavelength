@@ -9,7 +9,7 @@ export default function Hero() {
       <FilmmakerScene />
       <div className="wave-width">
         <div className="wave-copy">
-          <div className="wave-label">AI studio for YouTube creators</div>
+          <div className="wave-label">YouTube scripts, titles & thumbnails</div>
           <h1 id="wave-title">
             Your video idea,
             <br />
@@ -20,10 +20,10 @@ export default function Hero() {
               </svg>
             </em>
           </h1>
-          <p>Plan your shots, write a script and design a thumbnail in English, हिंदी or Hinglish.</p>
+          <p>Write your script, design the thumbnail and plan each shot in English, हिंदी or Hinglish.</p>
           <div className="wave-actions">
             <Link className="wave-primary" to="/auth?mode=register" onPointerEnter={prepareAuth} onFocus={prepareAuth}>
-              Plan my video <ArrowRight size={19} />
+              Start for free <ArrowRight size={19} />
             </Link>
             <a className="wave-secondary" href="#examples">
               <ArrowDown size={18} />

@@ -48,25 +48,7 @@ export default function FilmmakerScene() {
             <img fetchPriority="high" src="/covers/blue-hour.webp" width="1839" height="855" alt="" />
           </picture>
           <span className="film-glow" />
-          <span className="film-tally" />
           <svg viewBox="0 0 1839 855" className="film-sky">
-            <g className="film-flock">
-              {[
-                [0, 0, 1],
-                [36, 8, 0.75],
-                [65, 18, 0.6],
-                [26, -16, 0.78],
-                [51, -26, 0.5],
-              ].map(([x, y, scale], i) => (
-                <g key={i} transform={`translate(${x} ${y}) scale(${scale})`}>
-                  <path
-                    className="film-wings"
-                    style={{ animationDelay: -i * 0.37 + "s", animationDuration: 1.2 + i * 0.14 + "s" }}
-                    d="M-13 -5Q-5 -6 0 0Q5 -6 13 -5Q5 -4 1 2H-1Q-5 -4 -13 -5Z"
-                  />
-                </g>
-              ))}
-            </g>
             {[
               [1023, 633],
               [1090, 671],

@@ -131,3 +131,191 @@
     flex-basis: 80% !important;
   }
 }
+.pack-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 5px;
+  gap: 4px;
+  border-radius: 16px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+}
+.pack-steps button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  gap: 9px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.pack-steps button:hover {
+  background: var(--surface-2);
+}
+.pack-steps button[aria-current] {
+  background: var(--select-dim);
+  border-color: var(--select-border);
+  color: var(--select-ink);
+}
+.pack-steps span {
+  background: var(--surface-2);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 600 12px/1 var(--font-mono);
+  width: 24px;
+  height: 24px;
+}
+.pack-steps [aria-current] span {
+  background: #ff985e;
+  color: #23140f;
+}
+.pack-guide,
+.pack-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.pack-guide h2 {
+  scroll-margin-top: 94px;
+  font-size: clamp(19px, 2cqi, 23px);
+  letter-spacing: -0.03em;
+  margin: 0;
+  outline: none;
+}
+.pack-guide p {
+  margin: 5px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.package-page .pack-choice {
+  padding: clamp(14px, 1.8cqi, 22px);
+  align-items: flex-end;
+}
+.pack-choice label {
+  flex: 1 1 min(100%, 300px);
+}
+.pack-choice .btn,
+.pack-guide .btn {
+  min-height: 44px;
+}
+.package-page .film-columns.pack-export {
+  display: block !important;
+  width: min(100%, 850px);
+  margin-inline: auto;
+}
+.pack-presets summary {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--text-secondary);
+}
+.scene-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.scene-options button {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+  background: #181615;
+  color: white;
+}
+.scene-options button[aria-pressed="true"] {
+  outline: 2px solid var(--select-ink);
+  outline-offset: 1px;
+}
+.scene-options img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.scene-options span {
+  display: block;
+  font-size: 12px;
+  padding: 5px;
+}
+@container packaging (min-width:760px) {
+  .package-titles > div {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@container packaging (max-width:520px) {
+  .pack-steps button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 0 3px;
+  }
+  .pack-steps span {
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+  }
+  .pack-guide .btn,
+  .pack-choice .btn {
+    width: 100%;
+  }
+  .scene-options {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pack-guide,
+  .package-page .film-columns,
+  .pack-choice {
+    animation: pack-in 0.18s ease-out;
+  }
+  @keyframes pack-in {
+    from {
+      opacity: 0.6;
+    }
+  }
+}
+
+.package-page,
+#pack-tools {
+  scroll-margin-top: 80px;
+}
+.pack-jumps {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.package-page .pack-jump {
+  display: none;
+}
+@media (max-width: 1119px) {
+  .package-page .pack-jump {
+    display: inline-flex;
+  }
+  .pack-jumps {
+    width: 100%;
+  }
+  .pack-guide .pack-jumps .btn {
+    width: auto;
+    flex: 1 1 135px;
+    padding-inline: 9px;
+    font-size: 13px;
+    white-space: normal;
+  }
+  .pack-presets {
+    order: 2;
+  }
+}

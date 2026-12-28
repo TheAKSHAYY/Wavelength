@@ -131,3 +131,9 @@
 }
 .entry-field:focus-within > svg {color:var(--select-ink)}
 .entry-form .entry-field .input { padding-left:43px }
+
+.entry-box {width:min(100%, 410px)}
+.entry-tabs button {touch-action:manipulation}
+.entry-form .entry-field input {font-size:16px}
+.entry-form .entry-field:focus-within {border-radius:12px}
+@media (max-height:760px) {.entry-scene {padding-block:16px 60px}.entry-box{padding:20px 24px}.entry-form{gap:10px}}

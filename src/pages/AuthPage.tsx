@@ -1,8 +1,7 @@
-import { Creator, Envelope, Lock } from "../lib/studioIcons";
+import { Creator, Envelope } from "../lib/studioIcons";
 import FilmmakerScene from "../components/FilmmakerScene";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Eye, EyeOff, Loader2, AudioLines } from "lucide-react";
 import { useStore } from "../lib/store";
 import { ApiError } from "../lib/client";
@@ -30,7 +29,6 @@ import "../styles/auth.css";
 export default function AuthPage() {
   const { login, register } = useStore();
   const navigate = useNavigate();
-  const shouldReduce = useReducedMotion();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialMode: Mode = searchParams.get("mode") === "register" ? "register" : "login";
@@ -56,6 +54,8 @@ export default function AuthPage() {
   }, [searchParams]);
 
   const switchMode = (nextMode: Mode) => {
+    if (submitting || nextMode === mode) return;
+    setShowPassword(false);
     setMode(nextMode);
     setError("");
     const next = new URLSearchParams(searchParams);
@@ -65,6 +65,7 @@ export default function AuthPage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError("");
     setSubmitting(true);
     try {
@@ -129,15 +130,15 @@ export default function AuthPage() {
           </div>
         )}
 
-        <div className="entry-tabs" role="tablist" aria-label="Authentication mode">
+        <div className="entry-tabs" role="group" aria-label="Authentication mode">
           {(["login", "register"] as Mode[]).map((m) => {
             const selected = mode === m;
             return (
               <button
                 key={m}
                 type="button"
-                role="tab"
-                aria-selected={selected}
+                disabled={submitting}
+                aria-pressed={selected}
                 onClick={() => switchMode(m)}
                 className="rounded-full px-4 py-2 text-sm font-semibold transition"
                 style={{
@@ -155,33 +156,24 @@ export default function AuthPage() {
         </div>
 
         <form onSubmit={submit} className="entry-form" noValidate={false}>
-          <AnimatePresence initial={false} mode="wait">
-            {mode === "register" && (
-              <motion.div
-                key="name-field"
-                initial={shouldReduce ? false : { opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={shouldReduce ? undefined : { opacity: 0, height: 0 }}
-                transition={{ duration: 0.18, ease: "easeOut" }}
-                style={{ overflow: "hidden" }}
-              >
-                <label className="field-label" htmlFor="name">
-                  Name
-                </label>
-                <div className="entry-field">
-                  <Creator size={18} aria-hidden="true" />
-                  <input
-                    id="name"
-                    className="input"
-                    placeholder="Your name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    autoComplete="name"
-                  />
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {mode === "register" && (
+            <div>
+              <label className="field-label" htmlFor="name">
+                Name
+              </label>
+              <div className="entry-field">
+                <Creator size={18} aria-hidden="true" />
+                <input
+                  id="name"
+                  className="input"
+                  placeholder="Your name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="name"
+                />
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="field-label" htmlFor="email">
@@ -207,18 +199,17 @@ export default function AuthPage() {
               Password
             </label>
             <div className="entry-field">
-              <Lock size={18} aria-hidden="true" />
               <input
                 id="password"
                 className="input"
                 type={showPassword ? "text" : "password"}
-                placeholder="8+ characters"
+                placeholder={mode === "login" ? "Your password" : "At least 8 characters"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={8}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
-                style={{ paddingRight: 44 }}
+                style={{ paddingRight: 44, paddingLeft: 14 }}
               />
               <button
                 type="button"
@@ -271,7 +262,7 @@ export default function AuthPage() {
             style={{ minHeight: 44, justifyContent: "center" }}
           >
             {submitting ? <Loader2 size={16} className="spin" aria-hidden="true" /> : null}
-            {mode === "login" ? "Log in" : "Create free account"}
+            {submitting ? "Opening your studio…" : mode === "login" ? "Log in" : "Create free account"}
           </button>
 
           {import.meta.env.DEV && mode === "login" && (
