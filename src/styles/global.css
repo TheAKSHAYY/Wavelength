@@ -484,3 +484,58 @@ body .app-main .page-enter:not(.film-home)>div:first-child h1 {letter-spacing:-.
 @media(prefers-reduced-motion:reduce) {
   body .app-layout .sidebar .nav-item:hover .nav-item-icon {transform:none}
 }
+/* Keep the selected destination distinct from a pointer hover. */
+body .app-layout .sidebar .nav-item {
+  --tile: #fac187;
+  min-height: 44px;
+  padding: 5px 8px;
+  gap: 11px;
+  border-radius: 12px;
+  color: var(--text-secondary);
+}
+body .app-layout .sidebar .nav-item:not(.active):hover {
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+body .app-layout .sidebar .nav-item.active {
+  color: #fff6e5 !important;
+  background: linear-gradient(105deg, #41281f, #251b19);
+  box-shadow: inset 0 1px #ffffff15, 0 3px 9px #25130a18;
+}
+body .app-layout .sidebar .nav-item.active::before { display:none }
+body .app-layout .sidebar .nav-item.active .nav-item-label {color:inherit}
+body .app-layout .sidebar .nav-item-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: #2b211e;
+  background: linear-gradient(145deg, color-mix(in srgb, white 36%, var(--tile)), var(--tile) 70%);
+  box-shadow: inset 0 1px 1px #ffffff73, inset 0 -1px 2px #13070127, 0 2px 4px #14080514;
+}
+.sidebar .nav-item-icon svg {width:18px; height:18px}
+body .app-layout .sidebar .nav-item[href="/projects"] {--tile:#efb55b}
+body .app-layout .sidebar .nav-item[href="/calendar"] {--tile:#ff9488}
+body .app-layout .sidebar .nav-item[href="/analytics"] {--tile:#8ccfb9}
+body .app-layout .sidebar .nav-item[href="/chat"] {--tile:#bbadfa}
+body .app-layout .sidebar .nav-item[href="/profile"] {--tile:#8fc5e8}
+body .app-layout .sidebar .nav-item[href="/settings"] {--tile:#cdc5bc}
+body .app-layout .sidebar .nav-item:is([href="/research"],[href="/packaging"],[href="/shorts"],[href="/script"]) .nav-item-icon {
+  background-image: url("/covers/studio-objects.webp");
+  background-size: 328% 201%;
+  background-position: var(--crop);
+  box-shadow: inset 0 0 0 1px #ffffff29, 0 2px 4px #14080521;
+}
+.sidebar a[href="/research"] {--crop:86% top}
+.sidebar a[href="/script"] {--crop:14% top}
+.sidebar a[href="/packaging"] {--crop:14% bottom}
+.sidebar a[href="/shorts"] {--crop:86% bottom}
+@media (forced-colors: none) {
+  .sidebar .nav-item:is([href="/research"],[href="/packaging"],[href="/shorts"],[href="/script"]) .nav-item-icon svg {opacity:0}
+}
+body .app-layout .sidebar:not(.collapsed) .nav-group-label {
+  padding: 11px 8px 6px;
+  letter-spacing: .07em;
+  font: 650 11px/1.3 var(--font-body, sans-serif);
+  text-transform: none;
+}

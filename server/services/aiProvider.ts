@@ -79,7 +79,8 @@ export class AIUnavailableError extends Error {
   }
 }
 
-const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
+// A "latest" alias can point at the same overloaded model as the first request.
+const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 
 const PER_PROVIDER_TIMEOUT_MS = 20_000;
 const TOTAL_BUDGET_MS = 32_000;

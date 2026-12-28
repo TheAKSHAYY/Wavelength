@@ -89,6 +89,17 @@ describe("Gemini thumbnail generation", () => {
     expect(await sharp(image).metadata()).toMatchObject({ width: 1280, height: 720, format: "jpeg" });
   });
 
+  it("does not send paid image requests with text-only credentials", async () => {
+    const original = config.geminiImageModel;
+    try {
+      config.geminiImageModel = "";
+      expect(await post()).toMatchObject({ status: 503, body: { code: "NO_PROVIDER_CONFIGURED" } });
+      expect(google).not.toHaveBeenCalled();
+    } finally {
+      config.geminiImageModel = original;
+    }
+  });
+
   it("rejects missing login, invalid requests and missing credentials without contacting a provider", async () => {
     expect((await post(brief, "")).status).toBe(401);
     expect((await post({ ...brief, prompt: "" })).status).toBe(400);

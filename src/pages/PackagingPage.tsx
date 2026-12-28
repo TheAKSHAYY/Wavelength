@@ -618,6 +618,14 @@ export default function PackagingPage() {
   } = useTask();
 
   const image = useTask();
+  const [imageEnabled, setImageEnabled] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api.get<{ imageModel?: string | null }>("/api/settings/status")
+      .then(({ imageModel }) => { if (active) setImageEnabled(Boolean(imageModel)); })
+      .catch(() => { /* Keep the free editor available if status is unavailable. */ });
+    return () => { active = false; };
+  }, []);
   const jpeg = useTask();
   const headlines = useTask();
   const busy = titlesLoading || thumbLoading || image.loading || jpeg.loading || headlines.loading;
@@ -777,13 +785,14 @@ export default function PackagingPage() {
       negativePrompt = blueprint.negativePrompt;
     });
     // Gemini can draw the topic even if the separate text service is unavailable.
-    if (!keepPhoto) await generateImage(prompt, negativePrompt);
+    if (imageEnabled && !keepPhoto) await generateImage(prompt, negativePrompt);
   };
 
   const generatePackage = async () => {
     if (busy || isPlaceholderTopic(currentIdea)) return;
     const title = await fetchTitleIntelligence(false);
-    await generateThumbnail(title || currentIdea.trim(), Boolean(uploadedPhotoUrl));
+    if (!title) return;
+    await generateThumbnail(title, Boolean(uploadedPhotoUrl));
   };
 
   const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -1003,7 +1012,7 @@ export default function PackagingPage() {
         <div className="package-actions">
           <button type="submit" className="btn btn-primary" disabled={busy || isPlaceholderTopic(currentIdea)}>
             <Sparkles size={16} />
-            {uploadedPhotoUrl ? "Titles & photo headline" : "Generate titles & thumbnail"}
+            {uploadedPhotoUrl ? "Titles & photo headline" : imageEnabled ? "Generate titles & thumbnail" : "Generate titles & headline"}
           </button>
           <button
             type="button"
@@ -1013,14 +1022,14 @@ export default function PackagingPage() {
           >
             Titles only
           </button>
-          <button
+          {imageEnabled && <button
             type="button"
             className="btn btn-secondary"
             onClick={() => generateThumbnail(selectedTitle.trim() || currentIdea.trim())}
             disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
           >
             <ImageIcon size={15} /> {uploadedPhotoUrl ? "Replace with Gemini" : "Gemini thumbnail"}
-          </button>
+          </button>}
         </div>
         <div role="status" className="package-status">
           {busy ? (
@@ -1037,7 +1046,7 @@ export default function PackagingPage() {
                       : "Preparing JPEG…"}
             </>
           ) : (
-            <CreatorNote />
+            imageEnabled ? <CreatorNote /> : <span>Use your photo or a Studio Backdrop for the thumbnail. You can edit the headline before export.</span>
           )}
         </div>
       </form>
@@ -1530,7 +1539,7 @@ export default function PackagingPage() {
                   >
                     <Upload size={13} /> Upload Photo
                   </button>
-                  <button
+                  {imageEnabled && <button
                     type="button"
                     onClick={handleGenerateAIBackground}
                     disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
@@ -1539,7 +1548,7 @@ export default function PackagingPage() {
                   >
                     {image.loading ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
                     Gemini background
-                  </button>
+                  </button>}
                 </div>
 
                 {uploadedPhotoUrl && (
@@ -1723,7 +1732,7 @@ export default function PackagingPage() {
                   </div>
                 )}
 
-                <button
+                {imageEnabled && <button
                   type="button"
                   onClick={handleGenerateVariations}
                   disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
@@ -1731,7 +1740,7 @@ export default function PackagingPage() {
                   style={{ alignSelf: "flex-start", gap: 5 }}
                 >
                   <RefreshCw size={12} /> Generate 2 Gemini images
-                </button>
+                </button>}
               </div>
             )}
 

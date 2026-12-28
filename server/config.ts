@@ -29,18 +29,34 @@ function parsePreferredProvider(value: string | undefined): AIProviderName | "" 
   return "";
 }
 
+export function freeLLMEndpoint(value: string | undefined, onVercel: boolean) {
+  const base = value?.trim() || (onVercel ? "" : "http://localhost:3001/v1");
+  if (!onVercel) return base;
+  try {
+    const url = new URL(base);
+    const host = url.hostname.replace(/\.$/, "");
+    if (url.protocol !== "https:" || /(^|\.)localhost$|^127\.|^0\.0\.0\.0$|^\[::1?\]$/i.test(host)) return "";
+    return base;
+  } catch {
+    return "";
+  }
+}
+
+const freeBase = freeLLMEndpoint(process.env.FREELLMAPI_BASE_URL, Boolean(process.env.VERCEL));
+const preferred = parsePreferredProvider(process.env.AI_PROVIDER);
 export const config = {
   port: Number(process.env.PORT || 4180),
-  preferredProvider: parsePreferredProvider(process.env.AI_PROVIDER),
-  freellmapiApiKey: process.env.FREELLMAPI_API_KEY || "",
-  freellmapiBaseUrl: process.env.FREELLMAPI_BASE_URL || "http://localhost:3001/v1",
+  preferredProvider: !freeBase && preferred === "freellmapi" ? "" : preferred,
+  freellmapiApiKey: freeBase ? process.env.FREELLMAPI_API_KEY?.trim() || "" : "",
+  freellmapiBaseUrl: freeBase,
   freellmapiModel: process.env.FREELLMAPI_MODEL || "auto",
   openaiApiKey: process.env.OPENAI_API_KEY || "",
   openaiModel: process.env.OPENAI_MODEL || "gpt-4o-mini",
   openaiBaseUrl: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1",
-  geminiApiKey: process.env.GEMINI_API_KEY || "",
-  geminiImageModel: process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3.1-flash-lite-image",
-  geminiModel: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+  geminiApiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GEMINI_TEXT_API_KEY?.trim() || "",
+  geminiImageModel: process.env.GEMINI_TEXT_API_KEY?.trim() && !process.env.GEMINI_API_KEY?.trim()
+    ? "" : process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3.1-flash-lite-image",
+  geminiModel: process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite",
   groqApiKey: process.env.GROQ_API_KEY || "",
   groqModel: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
   openrouterApiKey: process.env.OPENROUTER_API_KEY || "",

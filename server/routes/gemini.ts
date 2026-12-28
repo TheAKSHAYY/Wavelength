@@ -92,7 +92,7 @@ router.post(
       return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid image request." });
     }
     const apiKey = config.geminiApiKey.trim();
-    if (!apiKey) {
+    if (!apiKey || !config.geminiImageModel) {
       return fail(
         res,
         503,
