@@ -16,8 +16,8 @@ const stages = [
   {
     icon: Frames,
     label: "Title & thumbnail",
-    title: "Which thumbnail would you click?",
-    description: "Switch between two titles and photos for the same video.",
+    title: "Which would you click?",
+    description: "Pick A or B to preview the title and thumbnail together.",
     intent: "packaging",
   },
   {
@@ -75,7 +75,10 @@ export default function ProductTour() {
     navigate("/auth?" + new URLSearchParams({ mode: "register", intent, topic }));
   return (
     <section className="wave-width wave-section" id="examples">
-      <h2>One idea. <em>Try the tools.</em></h2>
+      <div className="tour-heading">
+        <h2>From idea to <em>first take.</em></h2>
+        <p>Sample project · Filming Bareilly on a phone</p>
+      </div>
       <div className="wave-tabs" role="group" aria-label="Sample project steps">
         {stages.map(({ label, icon: Icon }, i) => (
           <button key={label} aria-pressed={i === stage} aria-controls="tour-output" onClick={() => setStage(i)}>
@@ -123,7 +126,7 @@ export default function ProductTour() {
             </>
           )}
           {stage === 1 && (
-            <figure>
+            <figure className="sample-cover">
               <img
                 src={choice === 0 ? "/covers/bareilly-phone.webp" : "/covers/bareilly-dusk.webp"}
                 loading="lazy"
@@ -136,7 +139,10 @@ export default function ProductTour() {
                 height={720}
                 decoding="async"
               />
-              <figcaption>{titles[choice]}</figcaption>
+              <figcaption>
+                <span className="sample-version">{choice === 0 ? "A" : "B"}</span>
+                {titles[choice]}
+              </figcaption>
             </figure>
           )}
           {stage === 2 && (

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import "../styles/landing.css";
 import Navbar from "../components/landing/Navbar";
 import Hero from "../components/landing/Hero";
@@ -36,9 +36,9 @@ export default function LandingPage() {
         </details>
         <section id="pricing" className="wave-width early-pass">
           <h2>Free during early access.</h2>
-          <a className="wave-primary" href="/auth?mode=register">
+          <Link className="wave-primary" to="/auth?mode=register">
             Start creating
-          </a>
+          </Link>
         </section>
         <details className="wave-width wave-more" id="faq">
           <summary>Frequently asked questions</summary>

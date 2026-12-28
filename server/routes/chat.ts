@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { aiLimiter, asyncHandler, requireAuthOrToken } from "../middleware.js";
 import { AIUnavailableError, generateAICompletion } from "../services/aiProvider.js";
+import { AIBudgetExceededError, getAIUserKey, withInFlightDedup } from "../services/aiGuard.js";
 import { forProject, languageDirection, tailorPrompt } from "../services/creatorPreferences.js";
 
 const router = Router();
@@ -56,19 +57,40 @@ router.post(
 
     const prompt = `${historyBlock}<user_message>\n${message}\n</user_message>`;
 
+    const controller = new AbortController();
+    const onClose = () => {
+      if (!res.writableEnded) controller.abort();
+    };
+    res.on("close", onClose);
     try {
-      const result = await generateAICompletion({
-        system: SYSTEM_PROMPT + "\nUnless the creator asks for a different output language, follow this preference. " + languageDirection(parsed.data.language),
-        prompt: tailorPrompt(prompt, forProject(req.creatorPreferences, parsed.data), "planning"),
-        temperature: 0.7,
-        maxTokens: 2500,
-      });
+      const prefs = forProject(req.creatorPreferences, parsed.data);
+      const { result, deduped } = await withInFlightDedup(
+        getAIUserKey(req.user?.id, req.ip),
+        "chat",
+        { message, history: recentHistory, prefs },
+        (signal) => generateAICompletion({
+          system: SYSTEM_PROMPT + "\nUnless the creator asks for a different output language, follow this preference. " + languageDirection(parsed.data.language),
+          prompt: tailorPrompt(prompt, prefs, "planning"),
+          temperature: 0.7,
+          maxTokens: 2500,
+          signal,
+          task: "chat",
+        }),
+        "text",
+        controller.signal
+      );
+      if (deduped) res.setHeader("X-Wavelength-Deduped", "1");
       return res.json({ reply: result.text.trim(), provider: result.provider });
     } catch (err) {
+      if (err instanceof AIBudgetExceededError) {
+        return res.status(429).json(err.toJSON());
+      }
       if (err instanceof AIUnavailableError) {
-        return res.status(503).json(err.toJSON());
+        return res.status(err.code === "ABORTED" ? 499 : err.code === "TIMEOUT" ? 504 : 503).json(err.toJSON());
       }
       throw err;
+    } finally {
+      res.off("close", onClose);
     }
   })
 );

@@ -1,4 +1,5 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
 import { Compass, Layers, FileText, Clapperboard, CheckCircle2, ArrowRight, FolderGit2 } from "lucide-react";
 import { useStore } from "../lib/store";
 import { calculateProjectProgress, CANONICAL_LABELS } from "../lib/project";
@@ -20,12 +21,15 @@ export default function ProjectWorkflowBar({
   nextPhaseLabel,
 }: ProjectWorkflowBarProps) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [expanded, setExpanded] = useState(false);
   const { activeProject: storeProject } = useStore();
   const project = projectOverride || storeProject;
 
   if (!project) return null;
 
-  const isShort = project.contentType === "Short";
+  const shortProject = project.contentType === "Short";
+  const isShort = currentPhase === "script" ? pathname === "/shorts" : shortProject;
   const progress = calculateProjectProgress(project);
 
   const phases = [
@@ -52,7 +56,7 @@ export default function ProjectWorkflowBar({
       label: isShort ? `3. ${CANONICAL_LABELS.shorts}` : `3. ${CANONICAL_LABELS.script}`,
       compact: isShort ? "Short" : "Script",
       icon: isShort ? Clapperboard : FileText,
-      done: Boolean((project.shorts?.length || 0) > 0 || project.longFormScript),
+      done: isShort ? Boolean(project.shorts?.length) : Boolean(project.longFormScript),
       path: isShort ? "/shorts" : "/script",
     },
     {
@@ -92,18 +96,22 @@ export default function ProjectWorkflowBar({
           </button>
           <div className="workflow-summary">
             <div className="workflow-meta">
-              <span>{isShort ? "9:16 Short" : project.contentType === "Thumbnail" ? "16:9 Cover" : "16:9 Video"}</span>
+              <span>{shortProject ? "9:16 Short" : project.contentType === "Thumbnail" ? "16:9 Cover" : "16:9 Video"}</span>
               <span title={progress.summary}>
                 {progress.completed}/{progress.total} steps · {progress.percent}%
               </span>
             </div>
-            <div className="workflow-title" dir="auto">
+            <div className="workflow-title" dir="auto" title={project.title}>
               {project.title}
             </div>
           </div>
         </div>
 
-        <nav className="workflow-stepper" aria-label="Project steps">
+        <button type="button" className="workflow-toggle" aria-expanded={expanded}
+          onClick={() => setExpanded(value => !value)}>
+          Project steps <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+        </button>
+        {expanded && <nav className="workflow-stepper" aria-label="Project steps">
           {phases.map((phase) => {
             const active = phase.id === currentPhase;
             const Icon = phase.done && !active ? CheckCircle2 : phase.icon;
@@ -123,9 +131,9 @@ export default function ProjectWorkflowBar({
               </button>
             );
           })}
-        </nav>
-        {onNextPhase && (
-          <button type="button" onClick={onNextPhase} className="btn btn-primary workflow-next">
+        </nav>}
+        {expanded && onNextPhase && (
+          <button type="button" onClick={onNextPhase} className="btn btn-secondary workflow-next">
             <span>{nextLabel}</span>
             <ArrowRight size={16} aria-hidden="true" />
           </button>

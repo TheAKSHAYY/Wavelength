@@ -6,8 +6,8 @@
   padding: clamp(16px, 3vh, 42px) 8vw;
   position: relative;
   isolation: isolate;
-  --shade: linear-gradient(90deg, #0c0908ef, #180b0477 38%, transparent 75%);
-  background: #170d08;
+  --shade: linear-gradient(90deg, rgba(13, 13, 12, 0.94), rgba(17, 17, 16, 0.56) 42%, transparent 78%);
+  background: var(--bg-rail);
 }
 .entry-scene .reel {
   --sunset-anchor: 59%;

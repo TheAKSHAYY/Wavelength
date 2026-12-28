@@ -60,8 +60,30 @@ it("persists authenticated workspaces, rejects stale writes and isolates users o
     expect((await request("/state")).state).toEqual({});
     await request("/auth/logout", {});
     await request("/auth/login", account);
-    expect((await request("/auth/me")).user.creator_brief).toBe("अपनी आवाज़");
+    const meData = await request("/auth/me");
+    expect(meData.user.creator_brief).toBe("अपनी आवाज़");
     expect(await request("/state")).toEqual({ state, version: 2 });
+
+    // Exercise persistent atomic per-user daily AI quota on Neon Postgres schema
+    const { incrementAIUsageRequest, addAIUsageTokens, getAIUsageRow } = await import("../db.js");
+    const day = new Date().toISOString().slice(0, 10);
+    const uid = meData.user.id as string;
+    const lim = { textLimit: 2, imageLimit: 1, tokenLimit: 500 };
+    expect((await incrementAIUsageRequest(uid, day, "text", lim))?.allowed).toBe(true);
+    expect((await incrementAIUsageRequest(uid, day, "text", lim))?.allowed).toBe(true);
+    const blockedText = await incrementAIUsageRequest(uid, day, "text", lim);
+    expect(blockedText?.allowed).toBe(false);
+    expect(blockedText?.exceeded).toBe("text");
+    expect((await incrementAIUsageRequest(uid, day, "image", lim))?.allowed).toBe(true);
+    const blockedImg = await incrementAIUsageRequest(uid, day, "image", lim);
+    expect(blockedImg?.allowed).toBe(false);
+    expect(blockedImg?.exceeded).toBe("image");
+    await addAIUsageTokens(uid, day, 500);
+    const blockedTok = await incrementAIUsageRequest(uid, day, "text", { textLimit: 10, imageLimit: 5, tokenLimit: 500 });
+    expect(blockedTok?.allowed).toBe(false);
+    expect(blockedTok?.exceeded).toBe("token");
+    expect(await getAIUsageRow(uid, day)).toMatchObject({ day, textRequests: 2, imageRequests: 1, tokensUsed: 500 });
+
     const previousSession = cookie;
     await request("/auth/password", { currentPassword: account.password, newPassword: crypto.randomUUID() }, "PUT");
     await request("/auth/me");

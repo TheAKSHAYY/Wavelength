@@ -141,24 +141,15 @@ export function ErrorBanner({
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <span style={{ fontWeight: 700, fontSize: 13.5 }}>{text}</span>
-            {provider && (
-              <span
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 10.5,
-                  padding: "2px 6px",
-                  borderRadius: 4,
-                  background: "rgba(248, 113, 113, 0.16)",
-                  border: "1px solid rgba(248, 113, 113, 0.35)",
-                }}
-              >
-                {provider}{code ? ` · ${code}` : ""}
+            {provider && code && (
+              <span className="error-banner-chip">
+                {code.replace(/_/g, " ")}
               </span>
             )}
           </div>
           {recovery && (
-            <div style={{ fontSize: 12.5, color: "var(--text-primary)", opacity: 0.9, lineHeight: 1.45 }}>
-              <strong>How to fix:</strong> {recovery}
+            <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.45 }}>
+              {recovery}
             </div>
           )}
           {details.length > 1 && (
@@ -177,14 +168,14 @@ export function ErrorBanner({
                 marginTop: 2,
               }}
             >
-              {showDetails ? "Hide provider attempts" : `Show all ${details.length} provider attempts`}
+              {showDetails ? "Hide details" : "More details"}
             </button>
           )}
           {showDetails && details.length > 0 && (
             <ul style={{ margin: "4px 0 0 16px", padding: 0, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
               {details.map((d, i) => (
-                <li key={`${d.provider}-${i}`}>
-                  <strong>{d.provider}</strong> ({d.code}{d.httpStatus ? ` HTTP ${d.httpStatus}` : ""}): {d.reason}
+                <li key={`${d.code}-${i}`}>
+                  {d.reason}
                 </li>
               ))}
             </ul>
@@ -255,20 +246,28 @@ export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone
 }
 
 export function CopyButton({ text, label }: { text: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
+  const handleCopy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+      setStatus("copied");
+      setTimeout(() => setStatus("idle"), 1500);
+    } catch {
+      setStatus("error");
+      setTimeout(() => setStatus("idle"), 2000);
+    }
+  };
   return (
     <button
+      type="button"
       className="btn btn-ghost btn-sm"
-      onClick={() => {
-        navigator.clipboard?.writeText(text).catch(() => {});
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      }}
+      onClick={() => void handleCopy()}
       aria-label={label || "Copy"}
       style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
     >
-      {copied ? <Check size={12} color="var(--accent-mint)" /> : <Copy size={12} />}
-      {label && <span>{copied ? "Copied!" : label}</span>}
+      {status === "copied" ? <Check size={12} color="var(--accent-mint)" /> : <Copy size={12} />}
+      {label && <span>{status === "copied" ? "Copied!" : status === "error" ? "Copy failed" : label}</span>}
     </button>
   );
 }

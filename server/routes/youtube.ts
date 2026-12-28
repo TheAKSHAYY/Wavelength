@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { config } from "../config.js";
 import { findUserById } from "../db.js";
-import { asyncHandler, requireAuth, requireAuthOrToken, suggestLimiter } from "../middleware.js";
+import { analyticsLimiter, asyncHandler, requireAuth, requireAuthOrToken, suggestLimiter } from "../middleware.js";
 import { getYouTubeSuggestions } from "../services/youtubeResearch.js";
 
 const router = Router();
@@ -33,6 +33,7 @@ router.get(
 // (falling back to the server's YOUTUBE_CHANNEL_ID if the user hasn't set one).
 router.get(
   "/analytics",
+  analyticsLimiter,
   requireAuth,
   asyncHandler(async (req, res) => {
     if (!config.youtubeApiKey) {
@@ -45,11 +46,12 @@ router.get(
       return res.json({ configured: false, data: null, channelId: null });
     }
 
+    const ytHeaders = { "X-Goog-Api-Key": config.youtubeApiKey };
     const channelRes = await fetch(
       `https://www.googleapis.com/youtube/v3/channels?part=contentDetails&id=${encodeURIComponent(
         candidateChannel
-      )}&key=${encodeURIComponent(config.youtubeApiKey)}`,
-      { signal: AbortSignal.timeout(8000) }
+      )}`,
+      { headers: ytHeaders, signal: AbortSignal.timeout(8000) }
     );
     if (!channelRes.ok) {
       console.warn("YouTube channels API error:", channelRes.status);
@@ -66,8 +68,8 @@ router.get(
     const playRes = await fetch(
       `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=10&playlistId=${encodeURIComponent(
         playlistId
-      )}&key=${encodeURIComponent(config.youtubeApiKey)}`,
-      { signal: AbortSignal.timeout(8000) }
+      )}`,
+      { headers: ytHeaders, signal: AbortSignal.timeout(8000) }
     );
     if (!playRes.ok) {
       return res.status(502).json({ error: "Unable to load recent uploads from YouTube." });
@@ -85,8 +87,8 @@ router.get(
     const statsRes = await fetch(
       `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${encodeURIComponent(
         videoIds.join(",")
-      )}&key=${encodeURIComponent(config.youtubeApiKey)}`,
-      { signal: AbortSignal.timeout(8000) }
+      )}`,
+      { headers: ytHeaders, signal: AbortSignal.timeout(8000) }
     );
     if (!statsRes.ok) {
       return res.status(502).json({ error: "Unable to load video statistics from YouTube." });

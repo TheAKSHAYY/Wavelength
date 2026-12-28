@@ -85,3 +85,60 @@
       linear-gradient(180deg, #09111a 0 42px, transparent 35%);
   }
 }
+.scene-flock, .scene-track { display: none }
+.wave-hero .scene-flock {
+  display: block;
+  position: absolute;
+  top: 25%;
+  left: 23%;
+  width: 20%;
+  color: #402b32;
+}
+.wave-hero .scene-track {
+  display: flex;
+  position: absolute;
+  z-index: 1;
+  bottom: 16px;
+  left: 68px;
+  right: 16px;
+  height: 44px;
+  padding: 0 14px;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 30px;
+  background: #23192696;
+  border: 1px solid #ffecd63d;
+  backdrop-filter: blur(8px);
+}
+.scene-track i {
+  width: clamp(1px, .65cqw, 4px);
+  border-radius: 4px;
+  background: #fff0d999;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wave-hero .scene-flock { animation: cross-sky 17s linear infinite }
+  .scene-flock path { transform-origin: center; transform-box: fill-box; animation: wingbeat 1.15s ease-in-out infinite alternate }
+  .scene-flock path:nth-child(2) { animation-delay: -.63s }
+  .scene-flock path:nth-child(3) { animation-delay: -.35s }
+  .scene-track i { animation: sound-level 1.2s ease-in-out infinite alternate }
+  .scene-track i:nth-child(3n) { animation-delay: -.8s }
+  .scene-track i:nth-child(3n + 1) { animation-delay: -.4s }
+  .scene-track::before {
+    content: "";
+    position: absolute;
+    inset: 6px 14px;
+    border-left: 2px solid #ffb56d;
+    animation: playhead 12s linear infinite;
+  }
+  .film-view[data-paused="true"] .scene-track::before { animation-play-state: paused }
+  .film-view[data-paused="true"] :is(.scene-track,.scene-flock,.scene-flock path,.scene-track i) { animation-play-state: paused }
+}
+@keyframes playhead { to { transform: translateX(100%) } }
+@keyframes sound-level { from { transform: scaleY(.56); opacity: .66 } to { transform: scaleY(1.14) } }
+@keyframes wingbeat { to { transform: scaleY(.25) } }
+@keyframes cross-sky {
+  0% { transform: translate(0,0) }
+  66% { transform: translate(410%,-85%) }
+  66.01% { transform: translate(-230%,70%) }
+  100% { transform: translate(0,0) }
+}

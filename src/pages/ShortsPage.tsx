@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import type { ChangeEvent, KeyboardEvent } from "react";
+import { useState, useEffect, useRef } from "react";
+
 import { useLocation, useNavigate } from "react-router-dom";
 import { isPlaceholderTopic } from "../lib/project";
 import {
@@ -47,6 +47,8 @@ import CreatorNote from "../components/CreatorNote";
 import { defaultLanguage, LANGUAGE_OPTIONS } from "../lib/language";
 import { ErrorBanner } from "../components/SharedUI";
 import ProjectWorkflowBar from "../components/ProjectWorkflowBar";
+import VersionHistoryDrawer from "../components/VersionHistoryDrawer";
+import { appendSnapshot, createProjectSnapshot } from "../lib/project";
 import type {
   ShortsBlueprintOutput,
   ShortsCreatorMode,
@@ -84,36 +86,36 @@ interface QuickTemplate {
 
 const QUICK_TEMPLATES: QuickTemplate[] = [
   {
-    title: "3 Money Traps Keeping Young Indians Broke",
-    topic: "3 silent financial traps ruining 20-somethings in India (credit cards, lifestyle creep, zero index investing)",
+    title: "Pehli salary se teen basic galtiyan jo maine avoid ki",
+    topic: "Three beginner budgeting habits for students starting their first job in India",
     creatorMode: "Educator",
     duration: "45s",
     language: "Hinglish",
-    tag: "Finance",
+    tag: "Money basics",
   },
   {
-    title: "Why Senior Devs Write 10x Less Code",
-    topic: "The counter-intuitive secret of 10x senior software engineers: why the best code is no code",
+    title: "Python vs Java: semester 1 mein kaunsa choose karein?",
+    topic: "Comparing Python and Java for first-year college beginners choosing their first language",
     creatorMode: "Explainer",
     duration: "45s",
-    language: "English",
-    tag: "Tech & Coding",
-  },
-  {
-    title: "The Genius Behind UPI's $0 Transaction Fee",
-    topic: "How India built UPI with zero transaction fees while Visa and Mastercard charge 2-3%",
-    creatorMode: "Storyteller",
-    duration: "60s",
     language: "Hinglish",
-    tag: "Case Study",
+    tag: "Coding",
   },
   {
-    title: "Stop Editing Your Shorts Like This in 2026",
-    topic: "The 3 editing mistakes that murder YouTube Shorts retention and the simple CapCut fix",
+    title: "Raat mein bina tripod phone se smooth footage kaise lein",
+    topic: "Practical handheld shooting and exposure tips for filming night streets on a budget phone",
     creatorMode: "Tutorial",
     duration: "30s",
-    language: "English",
-    tag: "Creator Skills",
+    language: "Hinglish",
+    tag: "Filmmaking",
+  },
+  {
+    title: "तवे पर पहला डोसा चिपकता क्यों है?",
+    topic: "Simple pan temperature and water-drop test that prevents crispy dosa from sticking at home",
+    creatorMode: "Tutorial",
+    duration: "30s",
+    language: "Hindi",
+    tag: "Cooking",
   },
 ];
 
@@ -144,6 +146,12 @@ export default function ShortsPage() {
   const [activeTab, setActiveTab] = useState<"timeline" | "script" | "editing" | "checklist">("timeline");
   const [selectedHookId, setSelectedHookId] = useState<string>("");
   const [activeSceneIndex, setActiveSceneIndex] = useState<number>(0);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  function jumpToPanel(panel: HTMLDivElement | null) {
+    panel?.focus({preventScroll: true});
+    panel?.scrollIntoView({block: "start"});
+  }
   const [safeZoneVisible, setSafeZoneVisible] = useState<boolean>(true);
   const [copiedSection, setCopiedSection] = useState<string | null>(null);
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -161,27 +169,155 @@ export default function ShortsPage() {
 
   // Filming checklist check marks
   const [checklistChecks, setChecklistChecks] = useState<Record<number, boolean>>({});
+  const [retryingSceneIdx, setRetryingSceneIdx] = useState<number | null>(null);
+  const [sceneError, setSceneError] = useState<{ idx: number; message: string } | null>(null);
+  const activeProjectIdRef = useRef<string | null>(activeProject?.id ?? null);
+  const sceneRetrySeqRef = useRef(0);
+  const sceneRetryAbortRef = useRef<AbortController | null>(null);
+  const genAbortRef = useRef<AbortController | null>(null);
 
   const { loading, error, errorDetail, run, clearError } = useTask();
 
-  const handleGenerate = useCallback(async () => {
+  useEffect(() => {
+    activeProjectIdRef.current = activeProject?.id ?? null;
+  }, [activeProject?.id]);
+
+  useEffect(() => () => {
+    genAbortRef.current?.abort();
+    sceneRetryAbortRef.current?.abort();
+    sceneRetrySeqRef.current += 1;
+  }, []);
+
+  // Cancel in-flight retries and load the switched project's Shorts blueprint cleanly.
+  useEffect(() => {
+    genAbortRef.current?.abort();
+    sceneRetryAbortRef.current?.abort();
+    sceneRetrySeqRef.current += 1;
+    setRetryingSceneIdx(null);
+    setSceneError(null);
+    setBlueprint(activeProject?.shorts?.[0] ?? null);
+    setSelectedHookId(activeProject?.shorts?.[0]?.hooks.selectedHookId ?? "");
+    setTopic(state.topic || state.title || activeProject?.topic || activeProject?.title || "");
+    if (activeProject?.language) setLanguage(activeProject.language);
+    if (activeProject?.creatorMode) setCreatorMode(activeProject.creatorMode);
+    setActiveSceneIndex(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProject?.id]);
+
+  const updateScene = (idx: number, patch: Partial<ShortsScene>, expectedSceneNumber?: number, hookId = "") => {
+    setBlueprint((prev) => {
+      if (!prev) return prev;
+      const targetIdx =
+        expectedSceneNumber !== undefined
+          ? prev.timeline.findIndex((s, i) => s.sceneNumber === expectedSceneNumber && i === idx)
+          : idx;
+      if (targetIdx < 0 || targetIdx >= prev.timeline.length) return prev;
+      const nextTimeline = prev.timeline.map((s, i) => (i === targetIdx ? { ...s, ...patch } : s));
+      const combined = nextTimeline.map((s) => s.voiceover).filter(Boolean).join(" ");
+      const words = combined.trim() ? combined.trim().split(/\s+/).length : 0;
+      return {
+        ...prev,
+        hooks:
+          targetIdx === 0 && patch.voiceover !== undefined
+            ? { ...prev.hooks, selectedHookId: hookId, selectedHookText: patch.voiceover }
+            : prev.hooks,
+        timeline: nextTimeline,
+        script: {
+          ...prev.script,
+          fullVoiceover: combined,
+          wordCount: words,
+          estimatedSeconds: Math.max(1, Math.round(words / 2.7)),
+        },
+      };
+    });
+    if (idx === 0 && patch.voiceover !== undefined) {
+      setSelectedHookId(hookId);
+    }
+  };
+
+  const retrySingleScene = async (idx: number, scene: ShortsScene) => {
+    if (!blueprint || retryingSceneIdx !== null) return;
+    const startedProjectId = activeProject?.id ?? null;
+    const seq = ++sceneRetrySeqRef.current;
+    sceneRetryAbortRef.current?.abort();
+    const controller = new AbortController();
+    sceneRetryAbortRef.current = controller;
+    setRetryingSceneIdx(idx);
+    setSceneError(null);
+    try {
+      const res = await api.post<{ voiceover: string; visual: string; onScreenText?: string; editingNote?: string }>(
+        "/api/generate/shorts-scene",
+        {
+          topic: blueprint.topic || topic,
+          language,
+          audience,
+          tone,
+          sceneNumber: scene.sceneNumber,
+          timeRange: scene.timeRange,
+          currentVoiceover: scene.voiceover,
+          currentVisual: scene.visual,
+        },
+        controller.signal
+      );
+      // Ignore stale, cancelled, or cross-project replies; merge only into the matching scene.
+      if (controller.signal.aborted || seq !== sceneRetrySeqRef.current || activeProjectIdRef.current !== startedProjectId) return;
+      updateScene(
+        idx,
+        {
+          voiceover: res.voiceover,
+          visual: res.visual || scene.visual,
+          editingNote: res.editingNote || scene.editingNote,
+          onScreenText: res.onScreenText
+            ? {
+                text: res.onScreenText,
+                style: scene.onScreenText?.style || "Keyword Badge",
+                emphasisWords: scene.onScreenText?.emphasisWords || [],
+              }
+            : scene.onScreenText,
+        },
+        scene.sceneNumber
+      );
+    } catch (err) {
+      if (controller.signal.aborted || seq !== sceneRetrySeqRef.current || activeProjectIdRef.current !== startedProjectId) return;
+      setSceneError({
+        idx,
+        message: err instanceof Error ? err.message : "Couldn’t rewrite this scene. Other scenes are untouched.",
+      });
+    } finally {
+      if (seq === sceneRetrySeqRef.current) setRetryingSceneIdx(null);
+    }
+  };
+
+  const handleGenerate = async () => {
     const q = topic.trim();
     if (isPlaceholderTopic(q) || loading) return;
 
+    const startedProjectId = activeProject?.id ?? null;
+    genAbortRef.current?.abort();
+    const controller = new AbortController();
+    genAbortRef.current = controller;
     const selectedMode = creatorMode;
     const selectedLanguage = language;
     clearError();
     await run(async () => {
-      const data = await api.post<ShortsBlueprintOutput>("/api/generate/shorts-blueprint", {
-        topic: q,
-        creatorMode: selectedMode,
-        duration,
-        language: selectedLanguage,
-        researchMode,
-        targetAudience: audience,
-        tone,
-        platform: "YouTube Shorts",
+      const data = await api.post<ShortsBlueprintOutput>(
+        "/api/generate/shorts-blueprint",
+        {
+          topic: q,
+          creatorMode: selectedMode,
+          duration,
+          language: selectedLanguage,
+          researchMode,
+          targetAudience: audience,
+          tone,
+          platform: "YouTube Shorts",
+        },
+        controller.signal
+      ).catch((err) => {
+        if (controller.signal.aborted) return null;
+        throw err;
       });
+      if (!data || controller.signal.aborted || activeProjectIdRef.current !== startedProjectId) return;
       if (!Array.isArray(data?.hooks?.options) || !data.script || !data.timeline ||
           !data.strategy || !data.production || !data.editing) {
         throw new Error("The Shorts blueprint was incomplete. Please generate it again.");
@@ -193,17 +329,21 @@ export default function ShortsPage() {
       setActiveSceneIndex(0);
 
       if (activeProject) {
+        const snapshots = activeProject.shorts?.length
+          ? appendSnapshot(activeProject, createProjectSnapshot(activeProject, "before-regenerate", "Before new Short"))
+          : activeProject.snapshots;
         updateProject(activeProject.id, {
           topic: q,
           language: selectedLanguage,
           creatorMode: selectedMode,
           shorts: [data, ...(activeProject.shorts?.filter((s) => s.topic !== q) || [])],
+          snapshots,
           progressPercent: Math.max(activeProject.progressPercent || 0, 75),
           status: "Ready to Record",
         });
       }
     });
-  }, [activeProject, audience, clearError, creatorMode, duration, language, researchMode, run, tone, topic, updateProject, loading]);
+  };
 
   const handleSelectTemplate = (tpl: QuickTemplate) => {
     setTopic(tpl.topic);
@@ -297,7 +437,9 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
     const a = document.createElement("a");
     a.href = url;
     a.download = `${(blueprint.topic || "shorts_blueprint").replace(/[^\p{L}\p{M}\p{N}]+/gu, "_").toLowerCase()}_9x16.md`;
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
 
@@ -351,7 +493,9 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
   useEffect(() => {
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if (!showTeleprompter) return;
-      if (e.code === "Space") {
+      const target = e.target as HTMLElement | null;
+      const interactive = target && /^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(target.tagName);
+      if (e.code === "Space" && !interactive) {
         e.preventDefault();
         setPrompterPlaying((p) => !p);
       } else if (e.code === "Escape") {
@@ -363,10 +507,11 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showTeleprompter]);
 
-  // Compute active hook text
+  // Compute active hook text (manual/retried Scene 1 edit clears selectedHookId and updates selectedHookText).
   const activeHookText =
-    blueprint?.hooks.options.find((h) => h.id === selectedHookId)?.hookText ||
+    (selectedHookId && blueprint?.hooks.options.find((h) => h.id === selectedHookId)?.hookText) ||
     blueprint?.hooks.selectedHookText ||
+    blueprint?.timeline[0]?.voiceover ||
     blueprint?.hooks.options[0]?.hookText ||
     "";
 
@@ -415,7 +560,7 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
 
   return (
     <div
-      className="page-enter"
+      className="page-enter work-page short-work"
       style={{
         display: "flex",
         flexDirection: "column",
@@ -442,47 +587,29 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
       />
 
       {/* ── 2. Studio Title & Actions ──────────────────────────────── */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-            <div
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                background: "rgba(255, 107, 74, 0.12)",
-                border: "1px solid rgba(255, 107, 74, 0.25)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "var(--accent)",
-              }}
-            >
-              <Clapperboard size={18} />
-            </div>
-            <h1 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 700, margin: 0 }}>
-              Shorts Studio <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.85em", color: "var(--text-muted)" }}>(9:16)</span>
-            </h1>
+      <header className="work-heading">
+        <div className="work-intro">
+          <span className="work-art" aria-hidden="true"><Clapperboard /></span>
+          <div>
+            <h1>Shorts Studio</h1>
+            <p>{planning ? "Plan a vertical video with timed shots and a voiceover." : "Review each scene, then rehearse your Short."}</p>
           </div>
-          <p style={{ fontSize: 13.5, color: "var(--text-secondary)", margin: 0 }}>
-            {planning ? "Choose a topic and length. Get an opening line, timed shots and a voiceover." : "Pick an opening, review your shots and rehearse with the teleprompter."}
-          </p>
         </div>
-
-        {blueprint && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <button
-              onClick={() => {
-                setShowTeleprompter(true);
-                setPrompterPlaying(false);
-                setPrompterElapsed(0);
+        {blueprint && !planning && (
+          <div className="work-actions">
+            <VersionHistoryDrawer
+              project={activeProject}
+              onSaveSnapshot={(snapshots) => activeProject && updateProject(activeProject.id, { snapshots })}
+              onRestore={(snapshot, patch) => {
+                if (!activeProject) return;
+                updateProject(activeProject.id, patch);
+                if (snapshot.shorts?.[0]) {
+                  setBlueprint(snapshot.shorts[0]);
+                  setSelectedHookId(snapshot.shorts[0].hooks.selectedHookId || "");
+                  setActiveSceneIndex(0);
+                }
               }}
-              className="btn btn-secondary"
-              style={{ fontSize: 13, gap: 6 }}
-              title="Launch rehearsal teleprompter"
-            >
-              <Smartphone size={14} /> Rehearse / Teleprompter
-            </button>
+            />
 
             <button
               onClick={handleExportMarkdown}
@@ -490,18 +617,7 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
               style={{ fontSize: 13, gap: 6 }}
               title="Download production markdown"
             >
-              <Download size={14} /> Export Markdown
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSaveToProject}
-              className="btn btn-secondary"
-              style={{ fontSize: 13, gap: 6 }}
-              title="Attaches this generated blueprint into your active project (workspace auto-save only stores draft state)."
-            >
-              {savedSuccess ? <Check size={14} color="var(--accent-mint)" aria-hidden="true" /> : <Save size={14} aria-hidden="true" />}
-              {savedSuccess ? "Saved in Project ✓" : "Save Blueprint to Project"}
+              <Download size={14} /> Export .md
             </button>
 
             <button
@@ -510,262 +626,135 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
               className="btn btn-secondary"
               style={{ fontSize: 13, gap: 6 }}
             >
-              <Layers size={14} aria-hidden="true" /> Title & Thumbnail →
+              <Layers size={14} aria-hidden="true" /> Title & cover
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveToProject}
+              className="btn btn-primary"
+              style={{ fontSize: 13, gap: 6 }}
+              title="Attaches this generated blueprint into your active project (workspace auto-save only stores draft state)."
+            >
+              {savedSuccess ? <Check size={14} color="var(--accent-mint)" aria-hidden="true" /> : <Save size={14} aria-hidden="true" />}
+              {savedSuccess ? "Saved" : "Save to project"}
             </button>
           </div>
         )}
-      </div>
+      </header>
 
       {error && <ErrorBanner detail={errorDetail} error={error} onRetry={() => handleGenerate()} onDismiss={clearError} />}
 
       <nav aria-label="Shorts steps" className="short-phases">
-        <button type="button" disabled={loading} aria-current={planning ? "step" : undefined} onClick={()=>setEditingPlan(true)}>1 · Topic</button>
-        <button type="button" disabled={!blueprint || loading} aria-current={!planning ? "step" : undefined} onClick={()=>setEditingPlan(false)}>2 · Shot list</button>
-        <button type="button" disabled={!blueprint || loading} onClick={()=>{setPrompterPlaying(false); setShowTeleprompter(true);}}>3 · Rehearse</button>
+        <button type="button" disabled={loading} aria-current={planning ? "step" : undefined} onClick={()=>setEditingPlan(true)}><span>1</span>Topic</button>
+        <button type="button" disabled={!blueprint || loading} aria-current={!planning ? "step" : undefined} onClick={()=>setEditingPlan(false)}><span>2</span>Shots</button>
+        <button type="button" disabled={!blueprint || loading} onClick={()=>{setPrompterElapsed(0); setPrompterPlaying(false); setShowTeleprompter(true);}}><span>3</span>Rehearse</button>
       </nav>
 
       {/* ── 3. Configuration & Generation Card ─────────────────────── */}
-      {planning && <div
-        style={{
-          borderRadius: "var(--radius-lg)",
-          padding: "20px 22px",
-          background: "var(--surface)",
-          border: "1px solid var(--border)",
-          display: "flex",
-          flexDirection: "column",
-          gap: 16,
-        }}
-      >
-        <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: "min(100%, 280px)" }}>
-            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--text-muted)", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-              What is your Short about?
-            </label>
-            <input
-              type="text"
-              id="short-topic"
-              aria-label="Short topic"
-              value={topic}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setTopic(e.target.value)}
-              onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => e.key === "Enter" && handleGenerate()}
-              placeholder='e.g. Street food under ₹100'
-              style={{
-                width: "100%",
-                height: 44,
-                padding: "0 14px",
-                borderRadius: "var(--radius-md)",
-                background: "var(--surface-2)",
-                border: "1px solid var(--border)",
-                color: "var(--text)",
-                fontSize: 14,
-                outline: "none",
-              }}
-            />
-          </div>
-
-          <button
-            onClick={() => handleGenerate()}
-            disabled={loading || isPlaceholderTopic(topic)}
-            className="btn btn-primary"
-            style={{ height: 44, padding: "0 22px", fontSize: 13.5, gap: 7 }}
-          >
-            {loading ? <RefreshCw size={15} className="spin" /> : <Sparkles size={15} />}
-            {loading ? "Planning shots…" : "Create shot list"}
-          </button>
-        </div>
-
-        {/* Format Selectors */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
-          <div>
-            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--text-muted)", marginBottom: 4 }}>
-              Creator Style
-            </label>
-            <select
-              value={creatorMode}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) => setCreatorMode(e.target.value as ShortsCreatorMode)}
-              style={{
-                width: "100%",
-                height: 38,
-                padding: "0 10px",
-                borderRadius: "var(--radius-md)",
-                background: "var(--surface-2)",
-                border: "1px solid var(--border)",
-                color: "var(--text)",
-                fontSize: 13,
-              }}
-            >
-              {CREATOR_MODES.map((m) => (
-                <option key={m.mode} value={m.mode}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--text-muted)", marginBottom: 4 }}>
-              Target Duration
-            </label>
-            <select
-              value={duration}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) => setDuration(e.target.value as ShortsDuration)}
-              style={{
-                width: "100%",
-                height: 38,
-                padding: "0 10px",
-                borderRadius: "var(--radius-md)",
-                background: "var(--surface-2)",
-                border: "1px solid var(--border)",
-                color: "var(--text)",
-                fontSize: 13,
-              }}
-            >
-              {DURATIONS.map((d) => (
-                <option key={d.duration} value={d.duration}>
-                  {d.label} ({d.words})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--text-muted)", marginBottom: 4 }}>
-              Language / Cadence
-            </label>
-            <select
-              value={language}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) => setLanguage(e.target.value as "English" | "Hindi" | "Hinglish")}
-              style={{
-                width: "100%",
-                height: 38,
-                padding: "0 10px",
-                borderRadius: "var(--radius-md)",
-                background: "var(--surface-2)",
-                border: "1px solid var(--border)",
-                color: "var(--text)",
-                fontSize: 13,
-              }}
-            >
-              {LANGUAGE_OPTIONS.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 18 }}>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, cursor: "pointer", color: "var(--text-secondary)" }}>
-              <input
-                type="checkbox"
-                checked={researchMode}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => setResearchMode(e.target.checked)}
-                style={{ accentColor: "var(--accent)" }}
-              />
-              Fact verification (Search Mode)
-            </label>
-          </div>
-        </div>
-
-        <CreatorNote />
-
-        {/* Quick Indian Creator Starter Presets (Shows when no blueprint generated yet) */}
-        {!blueprint && (
-          <div style={{ paddingTop: 8 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-muted)", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
-              <Zap size={13} color="var(--accent)" /> Try a topic, then make it yours
+      {planning && (
+        <div className="brief-layout">
+          <form className="work-brief" onSubmit={event => {
+            event.preventDefault();
+            if (!loading && !isPlaceholderTopic(topic)) void handleGenerate();
+          }}>
+            <label className="brief-question" htmlFor="short-topic">What’s your Short about?</label>
+            <input id="short-topic" aria-label="Short topic" className="input" value={topic}
+              onChange={e => setTopic(e.target.value)} placeholder="e.g. Street food under ₹100" />
+            <fieldset className="short-duration">
+              <legend>Length</legend>
+              <div>{DURATIONS.map(d => (
+                <button type="button" key={d.duration} aria-pressed={duration === d.duration}
+                  onClick={() => setDuration(d.duration)}>{d.duration}</button>
+              ))}</div>
+              <small>{DURATIONS.find(d => d.duration === duration)?.words} of voiceover</small>
+            </fieldset>
+            <div className="brief-options">
+              <label>Style
+                <select id="shorts-mode" value={creatorMode} onChange={e=>setCreatorMode(e.target.value as ShortsCreatorMode)}>
+                  {CREATOR_MODES.map(m=><option key={m.mode} value={m.mode}>{m.label}</option>)}
+                </select>
+              </label>
+              <label>Language
+                <select id="shorts-language" value={language} onChange={e=>setLanguage(e.target.value as typeof language)}>
+                  {LANGUAGE_OPTIONS.map(({value,label})=><option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 10 }}>
-              {QUICK_TEMPLATES.map((tpl) => (
-                <button
-                  key={tpl.title}
-                  onClick={() => handleSelectTemplate(tpl)}
-                  style={{
-                    padding: "12px 14px",
-                    borderRadius: "var(--radius-md)",
-                    background: "var(--surface-2)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text)",
-                    textAlign: "left",
-                    cursor: "pointer",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 4,
-                    transition: "border-color 0.18s ease",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: 10, fontWeight: 700, color: "var(--accent)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                      {tpl.tag}
-                    </span>
-                    <span style={{ fontSize: 10, color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
-                      {tpl.duration} · {tpl.language}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)" }}>
-                    {tpl.title}
-                  </div>
+            <label className="brief-check"><input type="checkbox" checked={researchMode} onChange={e=>setResearchMode(e.target.checked)} />Search for supporting facts</label>
+            <div className="brief-submit">
+              <button type="submit" className="btn btn-primary" disabled={loading || isPlaceholderTopic(topic)}>
+                {loading ? <RefreshCw size={16} className="spin"/> : <Sparkles size={16}/>}
+                {loading ? "Planning shots…" : blueprint ? "Create new shot list" : "Create shot list"}
+              </button>
+              {blueprint && <button type="button" className="btn btn-secondary" disabled={loading} onClick={()=>setEditingPlan(false)}>Back to shots</button>}
+            </div>
+          </form>
+          <aside className="brief-side">
+            {!blueprint ? <section>
+              <h2><Zap size={17} />Try a starting idea</h2>
+              <p>Choose an example to fill in the topic and settings.</p>
+              {QUICK_TEMPLATES.map(tpl=>(
+                <button type="button" className="topic-preset" key={tpl.title} disabled={loading} onClick={()=>handleSelectTemplate(tpl)}>
+                  <small>{tpl.tag} · {tpl.duration} · {tpl.language}</small>
+                  {tpl.title}
                 </button>
               ))}
-            </div>
-          </div>
-        )}
-      </div>}
+            </section> : <section>
+              <h2>Current shot list</h2>
+              <p>{blueprint.topic}</p>
+              <strong>{blueprint.script.wordCount} words · {blueprint.script.estimatedSeconds}s</strong>
+              <button type="button" className="btn btn-secondary" onClick={handleExportMarkdown}><Download size={15}/> Export current draft</button>
+            </section>}
+            <CreatorNote />
+          </aside>
+        </div>
+      )}
 
       {/* ── 4. Main Blueprint Studio: 2-Column Responsive Workspace ─── */}
       {blueprint && !planning && (
         <div className="shorts-studio-grid">
           {/* LEFT COLUMN: Blueprint Controls, Hook Variations, and Tabs */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>
-            {/* Hook Variations (0-3s) */}
-            <div
-              style={{
-                borderRadius: "var(--radius-lg)",
-                padding: "20px 22px",
-                background: "var(--surface)",
-                border: "1px solid var(--border)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 14,
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Flame size={16} color="var(--accent)" />
-                  <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: "var(--text)" }}>
-                    0–3 Second Verbal Hook Variations
-                  </h3>
-                </div>
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  Selects opening line for Scene 1
-                </span>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
+          <div ref={editorRef} tabIndex={-1} aria-label="Shot editor" role="region" style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>
+            <details className="hook-picker">
+              <summary><Flame size={18} aria-hidden/><span><strong>Opening line · 0–3s</strong>{activeHookText}</span><span>Options</span></summary>
+              <div className="hook-options">
                 {blueprint.hooks.options.map((h) => {
-                  const isSelected = h.id === selectedHookId;
+                  const isSelected = selectedHookId ? h.id === selectedHookId : h.hookText === activeHookText;
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={h.id}
-                      onClick={() => {
-                        setSelectedHookId(h.id);
+                      aria-pressed={isSelected}
+                      onClick={(event) => {
+                        const picker = event.currentTarget.closest("details");
+                        if (picker) {
+                          picker.open = false;
+                          picker.querySelector("summary")?.focus();
+                        }
+                        updateScene(0, { voiceover: h.hookText }, undefined, h.id);
                         setActiveSceneIndex(0);
                       }}
                       style={{
                         padding: "14px 16px",
                         borderRadius: "var(--radius-md)",
                         border: isSelected ? "1.5px solid var(--accent)" : "1px solid var(--border)",
-                        background: isSelected ? "rgba(255, 107, 74, 0.12)" : "var(--surface-2)",
+                        background: isSelected ? "var(--select-dim)" : "var(--surface-2)",
                         cursor: "pointer",
                         display: "flex",
                         flexDirection: "column",
                         gap: 6,
+                        textAlign: "left",
+                        color: "inherit",
                         transition: "all 0.18s ease",
                       }}
                     >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
                         <span style={{ fontSize: 10, fontWeight: 700, color: isSelected ? "var(--accent)" : "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                           {h.type}
                         </span>
                         {isSelected && (
                           <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 11, fontWeight: 700, color: "var(--accent)" }}>
-                            <Check size={12} /> Active Hook
+                            <Check size={12} aria-hidden="true" /> Active Hook
                           </span>
                         )}
                       </div>
@@ -780,14 +769,13 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                       <div style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.4 }}>
                         {h.whyItWorks}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
-            </div>
+            </details>
 
-            {/* Specs & Duration Bar */}
-            <div
+            <div className="shot-controls"
               style={{
                 padding: "12px 18px",
                 borderRadius: "var(--radius-md)",
@@ -814,28 +802,34 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                 </span>
               </div>
 
+              <button type="button" className="btn btn-secondary jump-preview" onClick={()=>jumpToPanel(previewRef.current)}>
+                <Smartphone size={15} /> Open preview · Scene {activeSceneIndex + 1}
+              </button>
               {/* Tab Pills */}
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <div role="tablist" aria-label="Shorts blueprint sections" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {[
-                  { id: "timeline", label: "Scene Timeline", icon: Video },
-                  { id: "script", label: "Full Voiceover", icon: FileText },
-                  { id: "editing", label: "Audio & Cuts", icon: Scissors },
-                  { id: "checklist", label: "Filming Checklist", icon: ListChecks },
+                  { id: "timeline", label: "Scenes", icon: Video },
+                  { id: "script", label: "Voiceover", icon: FileText },
+                  { id: "editing", label: "Editing", icon: Scissors },
+                  { id: "checklist", label: "Checklist", icon: ListChecks },
                 ].map((t) => {
                   const Icon = t.icon;
                   const isActive = activeTab === t.id;
                   return (
                     <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
                       key={t.id}
-                      onClick={() => setActiveTab(t.id as any)}
+                      onClick={() => setActiveTab(t.id as "timeline" | "script" | "editing" | "checklist")}
                       style={{
                         padding: "6px 12px",
                         borderRadius: "var(--radius-full)",
                         border: "none",
                         background: isActive ? "var(--accent)" : "transparent",
-                        color: isActive ? "#ffffff" : "var(--text-muted)",
+                        color: isActive ? "var(--accent-foreground, #0B0B0F)" : "var(--text-muted)",
                         fontSize: 12,
-                        fontWeight: 600,
+                        fontWeight: 700,
                         cursor: "pointer",
                         display: "inline-flex",
                         alignItems: "center",
@@ -843,7 +837,7 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                         transition: "all 0.15s ease",
                       }}
                     >
-                      <Icon size={12} /> {t.label}
+                      <Icon size={12} aria-hidden="true" /> {t.label}
                     </button>
                   );
                 })}
@@ -860,7 +854,6 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                   return (
                     <div
                       key={scene.sceneNumber}
-                      onClick={() => setActiveSceneIndex(idx)}
                       style={{
                         borderRadius: "var(--radius-md)",
                         padding: "16px 18px",
@@ -869,12 +862,28 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                         display: "flex",
                         flexDirection: "column",
                         gap: 10,
-                        cursor: "pointer",
                         transition: "border-color 0.18s ease",
                       }}
                     >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <button
+                          type="button"
+                          aria-pressed={isSceneActive}
+                          onClick={() => setActiveSceneIndex(idx)}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 10,
+                            flexWrap: "wrap",
+                            background: "transparent",
+                            border: "none",
+                            padding: 0,
+                            color: "inherit",
+                            cursor: "pointer",
+                            textAlign: "left",
+                            flex: 1,
+                          }}
+                        >
                           <span
                             style={{
                               fontSize: 11,
@@ -886,7 +895,7 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                             SCENE {scene.sceneNumber} {idx === 0 ? "· HOOK" : ""}
                           </span>
                           <span style={{ fontSize: 11.5, color: "var(--text-muted)", display: "inline-flex", alignItems: "center", gap: 4, fontFamily: "var(--font-mono)" }}>
-                            <Clock size={11} /> {scene.timeRange}
+                            <Clock size={11} aria-hidden="true" /> {scene.timeRange}
                           </span>
                           {getMethodBadge(scene.productionMethod)}
                           {scene.shotType && (
@@ -894,43 +903,76 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                               {scene.shotType}
                             </span>
                           )}
-                        </div>
+                        </button>
 
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                           <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              copyToClipboard(displayVoiceover, `scene-${scene.sceneNumber}`);
-                            }}
+                            type="button"
+                            onClick={() => void retrySingleScene(idx, scene)}
+                            disabled={retryingSceneIdx !== null}
+                            className="btn btn-ghost btn-sm"
+                            style={{ gap: 4, fontSize: 11.5 }}
+                            aria-label={`Retry scene ${scene.sceneNumber}`}
+                          >
+                            <RefreshCw size={12} className={retryingSceneIdx === idx ? "spin" : undefined} aria-hidden="true" />
+                            Retry
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void copyToClipboard(displayVoiceover, `scene-${scene.sceneNumber}`)}
                             className="icon-btn"
-                            style={{ width: 28, height: 28 }}
+                            style={{ width: 32, height: 32 }}
+                            aria-label={`Copy spoken line for scene ${scene.sceneNumber}`}
                             title="Copy spoken line"
                           >
-                            {copiedSection === `scene-${scene.sceneNumber}` ? <Check size={13} color="var(--accent-mint)" /> : <Copy size={13} />}
+                            {copiedSection === `scene-${scene.sceneNumber}` ? <Check size={14} color="var(--accent-mint)" /> : <Copy size={14} />}
                           </button>
                         </div>
                       </div>
 
-                      <div
-                        className={language === "Hindi" || language === "Hinglish" ? "text-hindi" : ""}
-                        style={{ fontSize: 14.5, fontWeight: 600, color: "var(--text)", lineHeight: 1.55 }}
-                      >
-                        "{displayVoiceover}"
-                      </div>
+                      <textarea
+                        className={`writing-textarea ${language === "Hindi" || language === "Hinglish" ? "text-hindi" : ""}`}
+                        aria-label={`Spoken line for scene ${scene.sceneNumber}`}
+                        rows={2}
+                        value={displayVoiceover}
+                        onChange={(e) => updateScene(idx, { voiceover: e.target.value })}
+                        style={{ minHeight: 62, fontSize: 14.5 }}
+                      />
 
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, fontSize: 12, color: "var(--text-muted)", paddingTop: 4 }}>
-                        {scene.visual && (
-                          <div>
-                            <strong style={{ color: "var(--text-secondary)" }}>Visual Cue:</strong> {scene.visual}
-                          </div>
-                        )}
-                        {scene.onScreenText?.text && (
-                          <div>
-                            <strong style={{ color: "var(--text-secondary)" }}>Safe-Zone Text:</strong>{" "}
-                            <span style={{ color: "var(--accent)", fontWeight: 600 }}>"{scene.onScreenText.text}"</span>
-                          </div>
-                        )}
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, fontSize: 12, color: "var(--text-muted)", paddingTop: 2 }}>
+                        <label style={{ display: "grid", gap: 4 }}>
+                          <strong style={{ color: "var(--text-secondary)", fontSize: 11.5 }}>Visual Cue</strong>
+                          <input
+                            className="input"
+                            value={scene.visual || ""}
+                            onChange={(e) => updateScene(idx, { visual: e.target.value })}
+                            style={{ minHeight: 36, fontSize: 12.5 }}
+                          />
+                        </label>
+                        <label style={{ display: "grid", gap: 4 }}>
+                          <strong style={{ color: "var(--text-secondary)", fontSize: 11.5 }}>Safe-Zone Text</strong>
+                          <input
+                            className="input"
+                            value={scene.onScreenText?.text || ""}
+                            placeholder="Optional overlay text"
+                            onChange={(e) =>
+                              updateScene(idx, {
+                                onScreenText: {
+                                  text: e.target.value,
+                                  style: scene.onScreenText?.style || "Keyword Badge",
+                                  emphasisWords: scene.onScreenText?.emphasisWords || [],
+                                },
+                              })
+                            }
+                            style={{ minHeight: 36, fontSize: 12.5 }}
+                          />
+                        </label>
                       </div>
+                      {sceneError?.idx === idx && (
+                        <p role="alert" style={{ fontSize: 12.5, color: "var(--accent-red)", margin: 0 }}>
+                          {sceneError.message}
+                        </p>
+                      )}
 
                       {(scene.sfx || scene.musicCue) && (
                         <div style={{ display: "flex", gap: 14, fontSize: 11.5, color: "var(--text-muted)", borderTop: "1px solid var(--border)", paddingTop: 8 }}>
@@ -1053,7 +1095,7 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                       {blueprint.editing.captionStrategy.style}
                     </div>
                     <div style={{ fontSize: 11.5, color: "var(--text-secondary)", marginTop: 2 }}>
-                      Highlight color: <span style={{ color: "var(--accent)", fontWeight: 700 }}>Coral (#FF6B4A)</span>
+                      Highlight color: <span style={{ color: "var(--accent)", fontWeight: 700 }}>Apricot Accent</span>
                     </div>
                   </div>
                 </div>
@@ -1151,31 +1193,35 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                   {(blueprint.production?.beforeRecording || []).map((item: string, idx: number) => {
                     const isChecked = Boolean(checklistChecks[idx]);
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={idx}
+                        aria-pressed={isChecked}
                         onClick={() => setChecklistChecks((prev) => ({ ...prev, [idx]: !prev[idx] }))}
                         style={{
+                          width: "100%",
                           display: "flex",
                           alignItems: "center",
                           gap: 12,
                           padding: "12px 14px",
                           borderRadius: "var(--radius-md)",
-                          background: isChecked ? "rgba(52, 211, 153, 0.06)" : "var(--surface-2)",
-                          border: isChecked ? "1px solid rgba(52, 211, 153, 0.3)" : "1px solid var(--border)",
+                          background: isChecked ? "var(--accent-mint-dim)" : "var(--surface-2)",
+                          border: isChecked ? "1px solid var(--accent-mint-border)" : "1px solid var(--border)",
                           fontSize: 13,
                           color: isChecked ? "var(--accent-mint)" : "var(--text)",
                           cursor: "pointer",
                           userSelect: "none",
+                          textAlign: "left",
                           transition: "all 0.15s ease",
                         }}
                       >
                         {isChecked ? (
-                          <CheckSquare size={16} color="var(--accent-mint)" />
+                          <CheckSquare size={16} color="var(--accent-mint)" aria-hidden="true" />
                         ) : (
-                          <Square size={16} color="var(--text-muted)" />
+                          <Square size={16} color="var(--text-muted)" aria-hidden="true" />
                         )}
                         <span style={{ textDecoration: isChecked ? "line-through" : "none" }}>{item}</span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -1184,7 +1230,10 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
           </div>
 
           {/* RIGHT COLUMN: 9:16 Vertical Phone Mockup with Safe-Zone Guide */}
-          <div className="shorts-phone-col">
+          <div className="shorts-phone-col" ref={previewRef} tabIndex={-1} role="region" aria-label="Short preview">
+            <button type="button" className="btn btn-secondary jump-preview" onClick={()=>jumpToPanel(editorRef.current)}>
+              <ChevronLeft size={15}/> Back to editor
+            </button>
             <div
               style={{
                 display: "flex",
@@ -1205,7 +1254,7 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                   gap: 4,
                   padding: "4px 8px",
                   borderRadius: "var(--radius-sm)",
-                  background: safeZoneVisible ? "rgba(255, 107, 74, 0.12)" : "var(--surface-2)",
+                  background: safeZoneVisible ? "var(--select-dim)" : "var(--surface-2)",
                   border: safeZoneVisible ? "1px solid var(--accent)" : "1px solid var(--border)",
                   color: safeZoneVisible ? "var(--accent)" : "var(--text-muted)",
                   fontSize: 11,
@@ -1384,10 +1433,12 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
               }}
             >
               <button
+                type="button"
                 onClick={() => setActiveSceneIndex((i) => Math.max(0, i - 1))}
                 disabled={activeSceneIndex === 0}
                 className="icon-btn"
                 style={{ width: 30, height: 30, opacity: activeSceneIndex === 0 ? 0.4 : 1 }}
+                aria-label="Previous Scene"
                 title="Previous Scene"
               >
                 <ChevronLeft size={16} />
@@ -1396,15 +1447,18 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
               <div style={{ display: "flex", gap: 5 }}>
                 {blueprint.timeline.map((_, idx) => (
                   <button
+                    type="button"
                     key={idx}
+                    aria-label={`Preview scene ${idx + 1}`}
+                    aria-pressed={idx === activeSceneIndex}
                     onClick={() => setActiveSceneIndex(idx)}
                     style={{
-                      width: 22,
-                      height: 22,
+                      width: 24,
+                      height: 24,
                       borderRadius: "var(--radius-full)",
                       border: "none",
                       background: idx === activeSceneIndex ? "var(--accent)" : "var(--surface-2)",
-                      color: idx === activeSceneIndex ? "#ffffff" : "var(--text-muted)",
+                      color: idx === activeSceneIndex ? "var(--accent-foreground, #0B0B0F)" : "var(--text-muted)",
                       fontSize: 10.5,
                       fontWeight: 700,
                       cursor: "pointer",
@@ -1417,10 +1471,12 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
               </div>
 
               <button
+                type="button"
                 onClick={() => setActiveSceneIndex((i) => Math.min(blueprint.timeline.length - 1, i + 1))}
                 disabled={activeSceneIndex === blueprint.timeline.length - 1}
                 className="icon-btn"
                 style={{ width: 30, height: 30, opacity: activeSceneIndex === blueprint.timeline.length - 1 ? 0.4 : 1 }}
+                aria-label="Next Scene"
                 title="Next Scene"
               >
                 <ChevronRight size={16} />
@@ -1432,7 +1488,12 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
 
       {/* ── 5. Fullscreen Rehearsal Teleprompter ─────────────────────── */}
       {showTeleprompter && blueprint && (
-        <div className="teleprompter-modal">
+        <div
+          className="teleprompter-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Shorts rehearsal teleprompter"
+        >
           {/* Header */}
           <div className="teleprompter-header">
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -1441,7 +1502,7 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
                   width: 32,
                   height: 32,
                   borderRadius: 8,
-                  background: "rgba(255, 107, 74, 0.12)",
+                  background: "var(--accent-dim)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -1481,9 +1542,11 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
               </div>
 
               <button
+                type="button"
                 onClick={() => setShowTeleprompter(false)}
                 className="icon-btn"
                 style={{ width: 34, height: 34 }}
+                aria-label="Exit rehearsal teleprompter"
                 title="Exit Rehearsal (Esc)"
               >
                 <X size={18} />
@@ -1539,14 +1602,16 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
               </span>
               {[0.75, 1, 1.25, 1.5, 2].map((spd) => (
                 <button
+                  type="button"
                   key={spd}
+                  aria-pressed={prompterSpeed === spd}
                   onClick={() => setPrompterSpeed(spd)}
                   style={{
                     padding: "4px 8px",
                     borderRadius: "var(--radius-sm)",
                     border: "1px solid var(--border)",
                     background: prompterSpeed === spd ? "var(--accent)" : "var(--surface-2)",
-                    color: prompterSpeed === spd ? "#ffffff" : "var(--text-muted)",
+                    color: prompterSpeed === spd ? "var(--accent-foreground, #0B0B0F)" : "var(--text-muted)",
                     fontSize: 11,
                     fontWeight: 700,
                     cursor: "pointer",
@@ -1565,14 +1630,16 @@ ${(blueprint.production?.beforeRecording || []).map((item) => `- [ ] ${item}`).j
               </span>
               {(["sm", "md", "lg"] as const).map((sz) => (
                 <button
+                  type="button"
                   key={sz}
+                  aria-pressed={prompterFontSize === sz}
                   onClick={() => setPrompterFontSize(sz)}
                   style={{
                     padding: "4px 10px",
                     borderRadius: "var(--radius-sm)",
                     border: "1px solid var(--border)",
                     background: prompterFontSize === sz ? "var(--accent)" : "var(--surface-2)",
-                    color: prompterFontSize === sz ? "#ffffff" : "var(--text-muted)",
+                    color: prompterFontSize === sz ? "var(--accent-foreground, #0B0B0F)" : "var(--text-muted)",
                     fontSize: sz === "sm" ? 11 : sz === "md" ? 13 : 15,
                     fontWeight: 700,
                     cursor: "pointer",

@@ -40,8 +40,8 @@ export class ApiError extends Error {
   }
 }
 
-const DEFAULT_TIMEOUT_MS = 38_000;
-const AUTH_PUBLIC_PATHS = new Set(["/api/auth/login", "/api/auth/register", "/api/auth/me"]);
+const DEFAULT_TIMEOUT_MS = 36_000;
+const AUTH_PUBLIC_PATHS = new Set(["/api/auth/login", "/api/auth/register", "/api/auth/me", "/api/auth/session"]);
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
@@ -49,13 +49,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...((options.headers as Record<string, string>) || {}),
   };
 
+  let timedOut = false;
   const controller = new AbortController();
-  const cancel = () => controller.abort();
-  if (options.signal?.aborted) cancel();
-  else options.signal?.addEventListener("abort", cancel, { once: true });
-  const limit = path === "/api/generate/shorts-blueprint" ? 100_000
+  const cancelFromCaller = () => controller.abort();
+  if (options.signal?.aborted) cancelFromCaller();
+  else options.signal?.addEventListener("abort", cancelFromCaller, { once: true });
+  // Keep every client timeout comfortably inside Vercel's 60s function limit.
+  const limit = path === "/api/generate/shorts-blueprint" ? 56_000
     : path === "/api/gemini/generate-image" ? 45_000 : DEFAULT_TIMEOUT_MS;
-  const timeout = window.setTimeout(() => controller.abort(), limit);
+  const timeout = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, limit);
 
   try {
     const res = await fetch(path, {
@@ -92,19 +97,26 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   } catch (err) {
     if (err instanceof ApiError) throw err;
     if (err instanceof DOMException && err.name === "AbortError") {
-      throw new ApiError("Request timed out before the server responded.", 408, {
+      if (!timedOut && options.signal?.aborted) {
+        throw new ApiError("Request stopped. Your draft is still here.", 499, {
+          code: "ABORTED",
+          recovery: "Edit your text directly or try again when ready.",
+          retryable: true,
+        });
+      }
+      throw new ApiError("This took too long to finish.", 408, {
         code: "TIMEOUT",
-        recovery: "Retry once. If AI generation is slow, try switching to a faster model (e.g. FREELLMAPI_MODEL=auto:fast).",
+        recovery: "Try again once, or keep editing your draft manually.",
         retryable: true,
       });
     }
-    throw new ApiError("Network error while reaching the Wavelength backend.", 0, {
+    throw new ApiError("Couldn’t connect right now.", 0, {
       code: "CONNECTION_REFUSED",
-      recovery: "Confirm the backend server is running and check your internet connection, then retry.",
+      recovery: "Check your internet connection and try again. Your edits stay in this tab.",
       retryable: true,
     });
   } finally {
-    options.signal?.removeEventListener("abort", cancel);
+    options.signal?.removeEventListener("abort", cancelFromCaller);
     window.clearTimeout(timeout);
   }
 }

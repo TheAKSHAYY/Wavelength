@@ -1,8 +1,9 @@
-import { credibleTitle, titleFit } from "./creatorBrain.js";
+import { credibleTitle, isNearDuplicateTitle, titleFit } from "./creatorBrain.js";
 import { config } from "../config.js";
 import { generateAICompletion } from "./aiProvider.js";
+import { classifyParseFailure, logAIStage } from "./aiDiagnostics.js";
 import { languageDirection, tailorPrompt, type CreatorPreferences } from "./creatorPreferences.js";
-import { parseLLMJson } from "./jsonUtils.js";
+import { parseLLMJson, stripMarkdownCodeFence } from "./jsonUtils.js";
 import { searchYouTubeVideos, type YouTubeVideoInfo } from "./youtubeResearch.js";
 
 export interface SemanticTopic {
@@ -86,12 +87,15 @@ export function understandTopicSemantically(input: string): SemanticTopic {
   };
 }
 
-export async function performTopicResearch(semantic: SemanticTopic): Promise<{
+export async function performTopicResearch(
+  semantic: SemanticTopic,
+  opts?: { signal?: AbortSignal }
+): Promise<{
   researchStatus: "Research-backed" | "AI-generated from topic knowledge" | "Limited research available";
   patterns: CompetitorPattern;
   rawVideos: YouTubeVideoInfo[];
 }> {
-  if (!config.youtubeApiKey) {
+  if (!config.youtubeApiKey || opts?.signal?.aborted) {
     return {
       researchStatus: "AI-generated from topic knowledge",
       patterns: {
@@ -105,20 +109,36 @@ export async function performTopicResearch(semantic: SemanticTopic): Promise<{
   }
 
   // Leave room for the provider budget and network overhead inside the client deadline.
+  const researchStart = Date.now();
   const topVideos: YouTubeVideoInfo[] = [];
   const recentVideos: YouTubeVideoInfo[] = [];
+  const researchAbort = new AbortController();
+  const onParent = () => researchAbort.abort();
+  opts?.signal?.addEventListener("abort", onParent, { once: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
       Promise.allSettled([
-        searchYouTubeVideos(semantic.cleanSubject, { order: "viewCount", maxResults: 6 }).then(items => topVideos.push(...items)),
-        searchYouTubeVideos(semantic.cleanSubject, { order: "relevance", maxResults: 6 }).then(items => recentVideos.push(...items)),
+        searchYouTubeVideos(semantic.cleanSubject, { order: "viewCount", maxResults: 6, signal: researchAbort.signal }).then(items => topVideos.push(...items)),
+        searchYouTubeVideos(semantic.cleanSubject, { order: "relevance", maxResults: 6, signal: researchAbort.signal }).then(items => recentVideos.push(...items)),
       ]),
-      new Promise<void>(resolve => { timer = setTimeout(resolve, 2000); }),
+      new Promise<void>(resolve => {
+        timer = setTimeout(() => {
+          researchAbort.abort();
+          resolve();
+        }, 2000);
+      }),
     ]);
   } finally {
-    clearTimeout(timer);
+    if (timer) clearTimeout(timer);
+    opts?.signal?.removeEventListener("abort", onParent);
   }
+  logAIStage({
+    task: "title-intelligence",
+    stage: "research",
+    durationMs: Date.now() - researchStart,
+    category: topVideos.length + recentVideos.length > 0 ? "OK" : "EMPTY",
+  });
 
   const seen = new Set<string>();
   const uniqueVideos: YouTubeVideoInfo[] = [];
@@ -143,13 +163,14 @@ export async function performTopicResearch(semantic: SemanticTopic): Promise<{
 
 // If a model stops mid-response, use only fully closed objects from the title list.
 export function parseTitleResponse(text: string): Record<string, unknown> {
+  const cleaned = stripMarkdownCodeFence(text);
   try {
-    return parseLLMJson<Record<string, unknown>>(text, "Title Intelligence");
+    return parseLLMJson<Record<string, unknown>>(cleaned, "Title Intelligence");
   } catch (error) {
-    const list = /(?:"(?:titles|candidates)"\s*:\s*|^\s*)\[/.exec(text);
+    const list = /(?:"(?:titles|candidates)"\s*:\s*|^\s*)\[/.exec(cleaned);
     if (!list) throw error;
     const items: unknown[] = [];
-    let tail = text.slice(list.index + list[0].length, list.index + 24000).trimStart();
+    let tail = cleaned.slice(list.index + list[0].length, list.index + 24000).trimStart();
     while (tail.startsWith("{") && items.length < 10) {
       let quoted = false;
       let depth = 0;
@@ -172,9 +193,15 @@ export function parseTitleResponse(text: string): Record<string, unknown> {
   }
 }
 
-export async function runTitleIntelligencePipeline(input: string, prefs: CreatorPreferences = {}): Promise<TitleIntelligenceResult> {
+export async function runTitleIntelligencePipeline(
+  input: string,
+  prefs: CreatorPreferences = {},
+  opts?: { signal?: AbortSignal; deadline?: number }
+): Promise<TitleIntelligenceResult> {
+  const pipelineStart = Date.now();
+  const deadline = opts?.deadline ?? pipelineStart + 30_000;
   const semantic = understandTopicSemantically(input);
-  const research = await performTopicResearch(semantic);
+  const research = await performTopicResearch(semantic, { signal: opts?.signal });
 
   const competitorContext = research.patterns.recentTopTitles.length
     ? `\nExisting top YouTube video titles for context:\n${research.patterns.recentTopTitles
@@ -212,9 +239,24 @@ RULES:
     temperature: 0.7,
     maxTokens: 2600,
     jsonMode: true,
+    signal: opts?.signal,
+    deadline,
+    task: "title-intelligence",
   });
 
-  const parsed = parseTitleResponse(aiResult.text);
+  const parseStart = Date.now();
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseTitleResponse(aiResult.text);
+  } catch (err) {
+    logAIStage({
+      task: "title-intelligence",
+      stage: "parse",
+      durationMs: Date.now() - parseStart,
+      category: classifyParseFailure(err),
+    });
+    throw err;
+  }
   const rawList = Array.isArray(parsed)
     ? parsed
     : Array.isArray(parsed?.titles)
@@ -224,10 +266,17 @@ RULES:
         : [];
 
   if (rawList.length === 0) {
+    logAIStage({
+      task: "title-intelligence",
+      stage: "parse",
+      durationMs: Date.now() - parseStart,
+      category: "INCOMPLETE_RESPONSE",
+    });
     throw new Error("AI did not return any title candidates. Please try again.");
   }
 
   const seen = new Set<string>();
+  const keptTitles: string[] = [];
   const titles: TitleCandidate[] = rawList
     .slice(0, 10)
     .map((item: unknown, idx: number) => {
@@ -256,7 +305,9 @@ RULES:
       const devanagari = /[\u0900-\u097f]/.test(title);
       if ((prefs.language === "Hindi" && !devanagari) || (prefs.language === "Hinglish" && devanagari)) return false;
       if (!credibleTitle(title, input) || research.patterns.recentTopTitles.some(t => t.toLowerCase().trim() === title.toLowerCase())) return false;
+      if (keptTitles.some((existing) => isNearDuplicateTitle(existing, title))) return false;
       seen.add(key);
+      keptTitles.push(title);
       return true;
     })
     .sort((a, b) => b.score - a.score)
@@ -265,6 +316,13 @@ RULES:
   if (titles.length === 0) {
     throw new Error("No usable titles passed review. Add a concrete detail about what your video shows.");
   }
+
+  logAIStage({
+    task: "title-intelligence",
+    stage: "complete",
+    durationMs: Date.now() - pipelineStart,
+    category: "OK",
+  });
 
   return {
     topic: semantic.cleanSubject,

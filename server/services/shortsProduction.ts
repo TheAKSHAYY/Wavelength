@@ -15,7 +15,8 @@ import type { Stage1StrategyOutput } from "./shortsStrategy.js";
 
 export async function generateShortsProduction(
   input: ShortsInput,
-  strategy: Stage1StrategyOutput
+  strategy: Stage1StrategyOutput,
+  opts?: { signal?: AbortSignal; deadline?: number }
 ): Promise<Omit<ShortsBlueprintOutput, "qualityAssessment">> {
   const duration: ShortsDuration = input.duration || "45s";
   const creatorMode: ShortsCreatorMode = input.creatorMode || "Educator";
@@ -98,6 +99,9 @@ Construct the Stage 2 production blueprint JSON.`;
     temperature: 0.6,
     maxTokens: 3500,
     jsonMode: true,
+    signal: opts?.signal,
+    deadline: opts?.deadline,
+    task: "shorts-production",
   });
 
   const parsed = parseLLMJson<Record<string, any>>(aiResult.text, "Shorts Stage 2 Production");

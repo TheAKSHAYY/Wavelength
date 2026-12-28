@@ -23,6 +23,8 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
             fontSize: 14,
             color: "var(--text-secondary)",
             width: "fit-content",
+            minHeight: 32,
+            padding: "4px 2px",
           }}
         >
           <ArrowLeft size={16} aria-hidden="true" />
@@ -44,45 +46,65 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
               <p>
                 Wavelength stores your account email, display name, hashed password (scrypt), optional
                 channel profile metadata, and the workspace data you create (projects, scripts, saved
-                ideas, and calendar entries) in the database configured for this deployment (SQLite or
-                Supabase Postgres).
+                ideas, and calendar entries) in the database configured for this deployment (Neon Postgres,
+                Supabase Postgres, or local SQLite).
               </p>
             </section>
             <section>
               <h2 style={{ fontSize: 18, marginBottom: 8 }}>Cookies & sessions</h2>
               <p>
-                Authentication uses a single httpOnly session cookie (<code>wl_token</code>). We do not
-                store session tokens in localStorage or run third-party advertising trackers.
+                Authentication uses a single strictly necessary httpOnly session cookie (<code>wl_token</code>).
+                Theme, sidebar state, and default language preferences are stored locally in your browser.
+                We do not store session tokens in localStorage or run third-party advertising trackers.
               </p>
             </section>
             <section>
               <h2 style={{ fontSize: 18, marginBottom: 8 }}>Third-party AI & image providers</h2>
               <p>
                 When you invoke a studio generation endpoint, your prompt is sent server-side to the AI
-                or image provider configured in this deployment (such as Google Gemini, Groq, OpenRouter,
-                or OpenAI). For personalized suggestions, the text model also receives
-                relevant settings such as your niche, target audience, tone and optional creator brief. Planning requests can include your
-                upload goal. You can change or clear these defaults in Creator Profile. Keep sensitive information
-                out of prompts and channel preferences.
+                or image provider configured in this deployment (such as Google Gemini, FreeLLMAPI, Groq,
+                OpenRouter, or OpenAI). For personalized suggestions, the text model also receives
+                relevant settings such as your niche, target audience, tone and optional creator brief.
+                Planning requests can include your upload goal. You can change or clear these defaults
+                in Creator Profile. Keep sensitive information out of prompts and channel preferences.
+              </p>
+            </section>
+            <section>
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Retention, export & deletion</h2>
+              <p>
+                You can export your profile and workspace JSON or permanently delete your account and
+                associated workspace records at any time from Creator Profile → Security (password
+                confirmation required). You can also reset workspace projects without deleting your
+                account from Settings → Reset Workspace. Browser-cached thumbnail photos stay on your
+                own device and clear on sign-out.
+              </p>
+            </section>
+            <section>
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Operator contact</h2>
+              <p>
+                Publish your real legal entity name, postal/jurisdiction notice, and privacy contact
+                email on this page before opening public registration.
               </p>
             </section>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 18, fontSize: 15, lineHeight: 1.7 }}>
             <section>
-              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Acceptable use</h2>
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Acceptable use & eligibility</h2>
               <p>
-                Wavelength is a creative planning workspace. You are responsible for reviewing and
-                fact-checking AI-generated scripts, titles, claims, and visuals before publishing them
-                to YouTube or any other platform.
+                Wavelength is a creative planning workspace. You must use the service lawfully and avoid
+                submitting sensitive personal data, copyrighted material you lack rights to use, or
+                harmful prompts. You are responsible for reviewing and fact-checking AI-generated scripts,
+                titles, claims, and visuals before publishing them to YouTube or any other platform.
               </p>
             </section>
             <section>
-              <h2 style={{ fontSize: 18, marginBottom: 8 }}>External API availability</h2>
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>External API availability & usage limits</h2>
               <p>
                 Generation features depend on configured third-party AI and YouTube API keys and their
-                respective quotas. When a provider is unavailable or rate-limited, Wavelength reports
-                an explicit error instead of substituting fabricated results.
+                respective quotas. Wavelength enforces per-account daily safety limits and reports
+                explicit errors when a provider is unavailable or rate-limited instead of substituting
+                fabricated results.
               </p>
             </section>
             <section>
@@ -90,6 +112,13 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
               <p>
                 This software is provided as-is without guarantees of view counts, click-through rate
                 improvements, or monetization outcomes.
+              </p>
+            </section>
+            <section>
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Operator terms review</h2>
+              <p>
+                Prior to public commercial launch, add operator identity, governing law, age eligibility
+                notice, and support contact details reviewed by qualified counsel.
               </p>
             </section>
           </div>

@@ -121,6 +121,17 @@ function getSqliteDb(): SqliteDb {
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (user_id, key)
       );
+
+      CREATE TABLE IF NOT EXISTS ai_usage (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        text_requests INTEGER NOT NULL DEFAULT 0,
+        image_requests INTEGER NOT NULL DEFAULT 0,
+        tokens_used INTEGER NOT NULL DEFAULT 0,
+        deduped_requests INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (user_id, day)
+      );
     `);
 
     const migrations = [
@@ -502,4 +513,175 @@ export async function setState(
        updated_at = datetime('now')`
   ).run(userId, APP_KEY, value, nextVersion);
   return nextVersion;
+}
+
+/** Deletes a user and cascades to their workspace records across Neon, Supabase, and SQLite. */
+export async function deleteUser(id: string): Promise<boolean> {
+  if (pg) {
+    const rows = await pg("DELETE FROM wavelength.users WHERE id=$1 RETURNING id", [id]);
+    return Array.isArray(rows) && rows.length > 0;
+  }
+  if (supabase) {
+    const { data, error } = await supabase.from("users").delete().eq("id", id).select("id");
+    if (error) throw new Error(`Database error deleting user: ${error.message}`);
+    return Boolean(data && data.length > 0);
+  }
+  const db = getSqliteDb();
+  const res = db.prepare("DELETE FROM users WHERE id = ?").run(id) as { changes?: number };
+  return (res?.changes ?? 0) > 0;
+}
+
+export interface AIUsageRow {
+  day: string;
+  textRequests: number;
+  imageRequests: number;
+  tokensUsed: number;
+  dedupedRequests: number;
+}
+
+function emptyUsageRow(day: string): AIUsageRow {
+  return { day, textRequests: 0, imageRequests: 0, tokensUsed: 0, dedupedRequests: 0 };
+}
+
+function mapUsageRow(row: Record<string, unknown> | undefined, day: string): AIUsageRow {
+  if (!row) return emptyUsageRow(day);
+  return {
+    day: String(row.day ?? day),
+    textRequests: Number(row.text_requests ?? 0),
+    imageRequests: Number(row.image_requests ?? 0),
+    tokensUsed: Number(row.tokens_used ?? 0),
+    dedupedRequests: Number(row.deduped_requests ?? 0),
+  };
+}
+
+export async function getAIUsageRow(userId: string, day: string): Promise<AIUsageRow | null> {
+  if (pg) {
+    const [row] = await pg(
+      "SELECT day, text_requests, image_requests, tokens_used, deduped_requests FROM wavelength.ai_usage WHERE user_id=$1 AND day=$2",
+      [userId, day]
+    );
+    return mapUsageRow(row as Record<string, unknown> | undefined, day);
+  }
+  if (supabase) return null; // Supabase deployments fall back to in-memory unless ai_usage table is migrated.
+  const db = getSqliteDb();
+  const row = db
+    .prepare(
+      "SELECT day, text_requests, image_requests, tokens_used, deduped_requests FROM ai_usage WHERE user_id = ? AND day = ?"
+    )
+    .get(userId, day) as Record<string, unknown> | undefined;
+  return mapUsageRow(row, day);
+}
+
+/**
+ * Atomically checks and increments a user's daily AI request quota in Neon Postgres or SQLite.
+ * Returns null when running on Supabase (caller falls back to in-memory counters).
+ */
+export async function incrementAIUsageRequest(
+  userId: string,
+  day: string,
+  kind: "text" | "image",
+  limits: { textLimit: number; imageLimit: number; tokenLimit: number }
+): Promise<{ allowed: boolean; row: AIUsageRow; exceeded?: "text" | "image" | "token" } | null> {
+  if (pg) {
+    await pg(
+      "INSERT INTO wavelength.ai_usage (user_id, day) VALUES ($1, $2) ON CONFLICT (user_id, day) DO NOTHING",
+      [userId, day]
+    );
+    const col = kind === "image" ? "image_requests" : "text_requests";
+    const limit = kind === "image" ? limits.imageLimit : limits.textLimit;
+    const [updated] = await pg(
+      `UPDATE wavelength.ai_usage
+       SET ${col} = ${col} + 1, updated_at = now()
+       WHERE user_id = $1 AND day = $2
+         AND ($3 = 0 OR ${col} < $3)
+         AND ($4 = 0 OR tokens_used < $4)
+       RETURNING day, text_requests, image_requests, tokens_used, deduped_requests`,
+      [userId, day, limit, limits.tokenLimit]
+    );
+    if (updated) {
+      return { allowed: true, row: mapUsageRow(updated as Record<string, unknown>, day) };
+    }
+    const current = (await getAIUsageRow(userId, day)) || emptyUsageRow(day);
+    const exceeded =
+      limits.tokenLimit > 0 && current.tokensUsed >= limits.tokenLimit
+        ? "token"
+        : kind;
+    return { allowed: false, row: current, exceeded };
+  }
+
+  if (supabase) return null;
+
+  const db = getSqliteDb();
+  db.prepare("INSERT INTO ai_usage (user_id, day) VALUES (?, ?) ON CONFLICT(user_id, day) DO NOTHING").run(
+    userId,
+    day
+  );
+  const col = kind === "image" ? "image_requests" : "text_requests";
+  const limit = kind === "image" ? limits.imageLimit : limits.textLimit;
+  const res = db
+    .prepare(
+      `UPDATE ai_usage
+       SET ${col} = ${col} + 1, updated_at = datetime('now')
+       WHERE user_id = ? AND day = ?
+         AND (? = 0 OR ${col} < ?)
+         AND (? = 0 OR tokens_used < ?)`
+    )
+    .run(userId, day, limit, limit, limits.tokenLimit, limits.tokenLimit) as { changes?: number };
+  const current = (await getAIUsageRow(userId, day)) || emptyUsageRow(day);
+  if ((res?.changes ?? 0) > 0) {
+    return { allowed: true, row: current };
+  }
+  const exceeded =
+    limits.tokenLimit > 0 && current.tokensUsed >= limits.tokenLimit
+      ? "token"
+      : kind;
+  return { allowed: false, row: current, exceeded };
+}
+
+export async function addAIUsageTokens(userId: string, day: string, tokens: number): Promise<void> {
+  if (!Number.isFinite(tokens) || tokens <= 0) return;
+  const amount = Math.floor(tokens);
+  if (pg) {
+    await pg(
+      `INSERT INTO wavelength.ai_usage (user_id, day, tokens_used)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, day) DO UPDATE
+       SET tokens_used = wavelength.ai_usage.tokens_used + EXCLUDED.tokens_used,
+           updated_at = now()`,
+      [userId, day, amount]
+    );
+    return;
+  }
+  if (supabase) return;
+  const db = getSqliteDb();
+  db.prepare(
+    `INSERT INTO ai_usage (user_id, day, tokens_used)
+     VALUES (?, ?, ?)
+     ON CONFLICT(user_id, day) DO UPDATE
+     SET tokens_used = ai_usage.tokens_used + excluded.tokens_used,
+         updated_at = datetime('now')`
+  ).run(userId, day, amount);
+}
+
+export async function addAIUsageDeduped(userId: string, day: string): Promise<void> {
+  if (pg) {
+    await pg(
+      `INSERT INTO wavelength.ai_usage (user_id, day, deduped_requests)
+       VALUES ($1, $2, 1)
+       ON CONFLICT (user_id, day) DO UPDATE
+       SET deduped_requests = wavelength.ai_usage.deduped_requests + 1,
+           updated_at = now()`,
+      [userId, day]
+    );
+    return;
+  }
+  if (supabase) return;
+  const db = getSqliteDb();
+  db.prepare(
+    `INSERT INTO ai_usage (user_id, day, deduped_requests)
+     VALUES (?, ?, 1)
+     ON CONFLICT(user_id, day) DO UPDATE
+     SET deduped_requests = ai_usage.deduped_requests + 1,
+         updated_at = datetime('now')`
+  ).run(userId, day);
 }

@@ -15,11 +15,11 @@ afterEach(() => {
 });
 
 describe("AI Error Classification & Secret Redaction", () => {
-  it("classifies 401/403 as AUTH_INVALID with exact env key hint", () => {
+  it("classifies 401/403 as AUTH_INVALID without leaking env key names to creators", () => {
     const f = classifyHttpFailure("Gemini", 401, "Invalid API key");
     expect(f.code).toBe("AUTH_INVALID");
     expect(f.retryable).toBe(false);
-    expect(f.recovery).toContain("GEMINI_API_KEY");
+    expect(f.recovery).not.toContain("GEMINI_API_KEY");
   });
 
   it("distinguishes QUOTA_EXHAUSTED from transient RATE_LIMITED on 429", () => {
@@ -32,11 +32,11 @@ describe("AI Error Classification & Secret Redaction", () => {
     expect(rate.retryable).toBe(true);
   });
 
-  it("classifies ECONNREFUSED on FreeLLMAPI with local startup recovery", () => {
+  it("classifies ECONNREFUSED on FreeLLMAPI without leaking env names to creators", () => {
     const err = Object.assign(new Error("fetch failed"), { cause: { code: "ECONNREFUSED" } });
     const f = classifyNetworkFailure("FreeLLMAPI", err, "http://localhost:3001/v1");
     expect(f.code).toBe("CONNECTION_REFUSED");
-    expect(f.recovery).toContain("FREELLMAPI_BASE_URL");
+    expect(f.recovery).not.toContain("FREELLMAPI_BASE_URL");
     expect(f.retryable).toBe(true);
   });
 

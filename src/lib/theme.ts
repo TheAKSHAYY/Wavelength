@@ -6,6 +6,8 @@ const changed = "wavelength:theme";
 
 function apply(theme: Theme) {
   document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "light" ? "#f4efe7" : "#111110");
   window.dispatchEvent(new Event(changed));
 }
 

@@ -1,242 +1,268 @@
 /* ==========================================================================
-   Wavelength — Design Tokens
-   Exact Landing Page Theme: Dark Studio · Coral Accent · #0B0B0F
+   Wavelength — Unified Design Tokens (Single Source of Truth)
+   Studio Identity: Warm Graphite · Paper Ink · Restrained Apricot
+   Public landing page stays independently styled in src/styles/landing.css.
    ========================================================================== */
 
 :root,
 [data-theme="dark"] {
-  /* ── Core Palette (Matching Landing Page) ─────────────────────────────── */
-  --bg:               #0B0B0F;
-  --bg-alt:           #14141A;
-  --bg-dot:           rgba(255, 107, 74, 0.04);
+  color-scheme: dark;
 
-  /* ── 3-Level Text System (WCAG AA >= 4.5:1 verified) ───────────────────── */
-  --text-primary:     #F5F5F7;
-  --text-secondary:   #A8A8B8;
-  --text-tertiary:    #8E8EA0;
-  --text:             var(--text-primary);
-  --text-muted:       var(--text-secondary);
-  --text-dim:         var(--text-tertiary);
+  /* ── Tonal Surface Ramp (Warm Neutral Graphite) ───────────────────────── */
+  --bg-rail:            #0d0d0c;
+  --bg:                 #111110;
+  --bg-alt:             #151413;
+  --surface-0:          #0d0d0c;
+  --surface-1:          #181715;
+  --surface-2:          #211f1c;
+  --surface-3:          #2b2824;
+  --surface:            var(--surface-1);
+  --elevated:           var(--surface-2);
+  --bg-surface-1:       var(--surface-1);
+  --bg-surface-2:       var(--surface-2);
+  --bg-surface-3:       var(--surface-3);
+  --canvas-neutral:     #141414; /* Neutral untinted mat behind thumbnail artwork */
+  --bg-dot:             rgba(243, 239, 232, 0.035);
 
-  /* Surfaces */
-  --surface-0:        #0B0B0F;
-  --surface-1:        #14141A;
-  --surface-2:        #1C1C24;
-  --surface-3:        #252530;
-  --surface:          #14141A;
-  --elevated:         #1C1C24;
-  --bg-surface-1:     #14141A;
-  --bg-surface-2:     #1C1C24;
-  --bg-surface-3:     #252530;
+  /* ── 4-Level Warm Paper Ink (WCAG AA >= 4.5:1 verified on all surfaces) ─ */
+  --text-primary:       #f3efe8;
+  --text-secondary:     #c8c0b4;
+  --text-muted:         #b5aca0;
+  --text-tertiary:      #a49b8f;
+  --text-dim:           var(--text-tertiary);
+  --text:               var(--text-primary);
 
-  /* Borders */
-  --border:           #2A2A35;
-  --border-light:     #3A3A48;
-  --border-subtle:    #1F1F27;
-  --border-glow:      rgba(255, 107, 74, 0.35);
-  --btn-secondary-border: #66667D; /* >= 3.03:1 on all dark surfaces (WCAG 1.4.11) */
+  /* ── Subtle Structural Lines (Tonal stepping first, borders second) ───── */
+  --border-subtle:      #23211e;
+  --border:             #2e2b27;
+  --border-light:       #433e38;
+  --btn-secondary-border: #6e665c; /* >= 3.17:1 on surface-1 (WCAG 1.4.11) */
+  --border-glow:        rgba(232, 155, 109, 0.4);
 
-  /* ── Accent System — Strict Color-Theory Roles ────────────────────────── */
-  /* Coral (Hue 11°): ACT — primary forward CTAs only */
-  --accent:           #FF6B4A;
-  --accent-primary:   #FF6B4A;
-  --accent-hover:     #FF8566;
-  --accent-light:     #FF8566;
-  --accent-dark:      #E55535;
-  /* Dark ink on #FF6B4A = 6.97:1 contrast (passes WCAG AA; white was 2.82:1) */
-  --accent-foreground:#0B0B0F;
+  /* ── Primary Accent: Restrained Apricot (Primary CTAs & current step) ─── */
+  --accent:             #e89b6d;
+  --accent-primary:     var(--accent);
+  --accent-hover:       #f1ad83;
+  --accent-light:       #f1ad83;
+  --accent-dark:        #d28355;
+  --accent-foreground:  #1b120b; /* 8.21:1 contrast on #e89b6d */
+  --accent-glow:        rgba(232, 155, 109, 0.16);
+  --accent-primary-dim: rgba(232, 155, 109, 0.12);
+  --accent-dim:         rgba(232, 155, 109, 0.12);
+  --accent-border:      rgba(232, 155, 109, 0.42);
+  --focus-ring:         #f1ad83;
 
-  /* Studio Teal (Hue 172°, split-complement): SELECTED / TOGGLE / ACTIVE VIEW */
-  --select:           #2DD4BF;
-  --select-ink:       #5EEAD4;
-  --select-dim:       rgba(45, 212, 191, 0.13);
-  --select-border:    rgba(45, 212, 191, 0.58);
+  /* ── Selection Role (Harmonized warm-tinted surface + apricot edge) ───── */
+  --select:             #e89b6d;
+  --select-ink:         #f2b38c;
+  --select-dim:         rgba(232, 155, 109, 0.11);
+  --select-border:      rgba(232, 155, 109, 0.5);
 
-  /* Extended semantic palette */
-  --accent-mint:      #34D399; /* success */
-  --accent-amber:     #FBBF24; /* warning */
-  --accent-red:       #F87171; /* error */
-  --accent-blue:      #60A5FA;
-  --accent-cyan:      #22D3EE;
-  --accent-purple:    #C084FC;
-  --accent-violet:    #A78BFA;
-  --accent-pink:      #FF8566;
-  --accent-warm:      #FF6B4A;
-  --accent-orange:    #FF6B4A;
+  /* ── Semantic Status Palette (Strictly reserved for status feedback) ──── */
+  --accent-mint:        #78c29b; /* saved / complete / live */
+  --accent-amber:       #e2b45e; /* caution / template / pending */
+  --accent-red:         #ef857f; /* error / failed / destructive */
+  --accent-blue:        #8bb6db; /* informational */
+  --accent-cyan:        #8bb6db;
+  --accent-purple:      #bda6d9;
+  --accent-violet:      #bda6d9;
+  --accent-pink:        var(--accent-light);
+  --accent-warm:        var(--accent);
+  --accent-orange:      var(--accent);
 
-  /* Dim versions (bg tints) */
-  --accent-glow:          rgba(255, 107, 74, 0.2);
-  --accent-primary-dim:   rgba(255, 107, 74, 0.12);
-  --accent-mint-dim:      rgba(52, 211, 153, 0.12);
-  --accent-amber-dim:     rgba(251, 191, 36, 0.12);
-  --accent-red-dim:       rgba(248, 113, 113, 0.12);
-  --accent-blue-dim:      rgba(96, 165, 250, 0.12);
-  --accent-cyan-dim:      rgba(34, 211, 238, 0.12);
-  --accent-purple-dim:    rgba(192, 132, 252, 0.12);
-  --accent-violet-dim:    rgba(167, 139, 250, 0.12);
-  --accent-pink-dim:      rgba(255, 107, 74, 0.1);
-  --accent-warm-dim:      rgba(255, 107, 74, 0.1);
-  --accent-orange-dim:    rgba(255, 107, 74, 0.1);
+  --accent-mint-dim:    rgba(120, 194, 155, 0.12);
+  --accent-amber-dim:   rgba(226, 180, 94, 0.12);
+  --accent-red-dim:     rgba(239, 133, 127, 0.12);
+  --accent-red-border:  rgba(239, 133, 127, 0.38);
+  --accent-mint-border: rgba(120, 194, 155, 0.36);
+  --accent-amber-border: rgba(226, 180, 94, 0.36);
+  --accent-blue-dim:    rgba(139, 182, 219, 0.12);
+  --accent-cyan-dim:    rgba(139, 182, 219, 0.12);
+  --accent-purple-dim:  rgba(189, 166, 217, 0.12);
+  --accent-violet-dim:  rgba(189, 166, 217, 0.12);
+  --accent-pink-dim:    var(--accent-dim);
+  --accent-warm-dim:    var(--accent-dim);
+  --accent-orange-dim:  var(--accent-dim);
 
-  /* Gradient stops — subtle warm coral/neutral instead of neon purple */
-  --grad-a: #FF6B4A;
-  --grad-b: #FF8566;
-  --grad-c: #FFA07A;
+  --grad-a: #e89b6d;
+  --grad-b: #f1ad83;
+  --grad-c: #f6cfa9;
 
-  /* ── Legacy aliases for compatibility ────────────────────────────────── */
-  --color-background:         var(--bg);
-  --color-foreground:         var(--text);
-  --color-muted:              var(--surface-2);
-  --color-muted-foreground:   var(--text-muted);
-  --color-accent:             var(--accent);
-  --color-accent-foreground:  var(--accent-foreground);
-  --color-secondary:          var(--accent-light);
-  --color-tertiary:           var(--accent-cyan);
-  --color-quaternary:         var(--accent-mint);
-  --color-border:             var(--border);
-  --color-input:              var(--surface-2);
-  --color-card:               var(--surface-1);
-  --color-ring:               var(--accent);
+  /* ── Depth & Lighting ─────────────────────────────────────────────────── */
+  --studio-light:       rgba(232, 155, 109, 0.055);
+  --card-shadow:        0 1px 0 rgba(255, 248, 238, 0.035) inset, 0 8px 24px -12px rgba(0, 0, 0, 0.55);
+  --film-shadow:        var(--card-shadow);
+  --card-highlight:     none;
+  --glow-sm:            0 0 0 1px var(--border-light);
+  --glow-md:            0 12px 32px rgba(0, 0, 0, 0.45);
+  --glow-lg:            0 20px 56px rgba(0, 0, 0, 0.55);
 
-  /* ── Shadows ─────────────────────────────────────────────────────────── */
-  --card-shadow:     0 8px 24px -6px rgba(0, 0, 0, 0.6);
-  --card-highlight:  none;
-  --glow-sm:         0 0 12px rgba(255, 107, 74, 0.2);
-  --glow-md:         0 0 24px rgba(255, 107, 74, 0.25);
-  --glow-lg:         0 0 48px rgba(255, 107, 74, 0.15);
+  /* ── Legacy Compatibility Aliases ─────────────────────────────────────── */
+  --color-background:       var(--bg);
+  --color-foreground:       var(--text);
+  --color-muted:            var(--surface-2);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent:           var(--accent);
+  --color-accent-foreground:var(--accent-foreground);
+  --color-secondary:        var(--accent-light);
+  --color-tertiary:         var(--accent-blue);
+  --color-quaternary:       var(--accent-mint);
+  --color-border:           var(--border);
+  --color-input:            var(--surface-2);
+  --color-card:             var(--surface-1);
+  --color-ring:             var(--focus-ring);
 }
 
 [data-theme="light"] {
-  --bg:               #F5F5F7;
-  --bg-alt:           #ECECF0;
-  --bg-dot:           rgba(0, 0, 0, 0.04);
+  color-scheme: light;
 
-  --text:             #14141A;
-  --text-primary:     #0B0B0F;
-  --text-secondary:   #3A3A48;
-  --text-muted:       #525263;
-  --text-dim:         #646476;
+  /* ── Tonal Surface Ramp (Warm Paper Light Mode) ───────────────────────── */
+  --bg-rail:            #ebe4d8;
+  --bg:                 #f4efe7;
+  --bg-alt:             #ede6da;
+  --surface-0:          #fcf9f4;
+  --surface-1:          #fcf9f4;
+  --surface-2:          #f1ebe0;
+  --surface-3:          #e5ddd0;
+  --surface:            var(--surface-1);
+  --elevated:           var(--surface-2);
+  --bg-surface-1:       var(--surface-1);
+  --bg-surface-2:       var(--surface-2);
+  --bg-surface-3:       var(--surface-3);
+  --canvas-neutral:     #1a1918;
+  --bg-dot:             rgba(30, 26, 22, 0.04);
 
-  --surface-0:        #FFFFFF;
-  --surface-1:        #FFFFFF;
-  --surface-2:        #F0F0F4;
-  --surface-3:        #E4E4EB;
-  --surface:          #FFFFFF;
-  --elevated:         #F0F0F4;
-  --bg-surface-1:     #FFFFFF;
-  --bg-surface-2:     #F0F0F4;
-  --bg-surface-3:     #E4E4EB;
+  /* ── Warm Ink Levels (WCAG AA >= 4.5:1 verified) ──────────────────────── */
+  --text-primary:       #1e1a16;
+  --text-secondary:     #4a4138;
+  --text-muted:         #5c5146;
+  --text-tertiary:      #685d51;
+  --text-dim:           var(--text-tertiary);
+  --text:               var(--text-primary);
 
-  --border:           #E0E0EA;
-  --border-light:     #D0D0DC;
-  --border-subtle:    #EEEEF5;
-  --border-glow:      rgba(255, 107, 74, 0.35);
-  --btn-secondary-border: #8B8B9E;
+  /* ── Borders ──────────────────────────────────────────────────────────── */
+  --border-subtle:      #e6ded1;
+  --border:             #d8cec0;
+  --border-light:       #bfb2a1;
+  --btn-secondary-border: #887b6c; /* 3.92:1 on surface-1 */
+  --border-glow:        rgba(169, 73, 24, 0.35);
 
-  --accent:           #FF6B4A;
-  --accent-primary:   #FF6B4A;
-  --accent-light:     #FF8566;
-  --accent-dark:      #E55535;
-  --accent-hover:     #FF8566;
-  --accent-foreground:#0B0B0F;
+  /* ── Primary Accent: Deep Terracotta (5.58:1 with warm white ink) ─────── */
+  --accent:             #a94918;
+  --accent-primary:     var(--accent);
+  --accent-hover:       #8f3b11;
+  --accent-light:       #c45b25;
+  --accent-dark:        #82350e;
+  --accent-foreground:  #fffbf6;
+  --accent-glow:        rgba(169, 73, 24, 0.14);
+  --accent-primary-dim: rgba(169, 73, 24, 0.09);
+  --accent-dim:         rgba(169, 73, 24, 0.09);
+  --accent-border:      rgba(169, 73, 24, 0.4);
+  --focus-ring:         #a94918;
 
-  --select:           #0F766E;
-  --select-ink:       #0F766E;
-  --select-dim:       rgba(13, 148, 136, 0.10);
-  --select-border:    rgba(15, 118, 110, 0.55);
+  /* ── Selection Role ───────────────────────────────────────────────────── */
+  --select:             #a94918;
+  --select-ink:         #8a380f;
+  --select-dim:         rgba(169, 73, 24, 0.1);
+  --select-border:      rgba(169, 73, 24, 0.45);
 
-  --accent-mint:      #059669;
-  --accent-amber:     #D97706;
-  --accent-red:       #DC2626;
-  --accent-blue:      #2563EB;
-  --accent-cyan:      #0891B2;
-  --accent-purple:    #9333EA;
-  --accent-violet:    #7C3AED;
-  --accent-pink:      #FF8566;
-  --accent-warm:      #FF6B4A;
-  --accent-orange:    #EA580C;
+  /* ── Semantic Status Palette (Light mode AA >= 5.8:1) ─────────────────── */
+  --accent-mint:        #1d6b45;
+  --accent-amber:       #8a5600;
+  --accent-red:         #a82622;
+  --accent-blue:        #245687;
+  --accent-cyan:        #1c6473;
+  --accent-purple:      #624090;
+  --accent-violet:      #624090;
+  --accent-pink:        var(--accent-light);
+  --accent-warm:        var(--accent);
+  --accent-orange:      var(--accent);
 
-  --accent-glow:          rgba(255, 107, 74, 0.14);
-  --accent-primary-dim:   rgba(255, 107, 74, 0.1);
-  --accent-mint-dim:      rgba(5, 150, 105, 0.08);
-  --accent-amber-dim:     rgba(217, 119, 6, 0.08);
-  --accent-red-dim:       rgba(220, 38, 38, 0.08);
-  --accent-blue-dim:      rgba(37, 99, 235, 0.08);
-  --accent-cyan-dim:      rgba(8, 145, 178, 0.08);
-  --accent-purple-dim:    rgba(147, 51, 234, 0.08);
-  --accent-violet-dim:    rgba(124, 58, 237, 0.08);
-  --accent-pink-dim:      rgba(255, 107, 74, 0.08);
-  --accent-warm-dim:      rgba(255, 107, 74, 0.08);
-  --accent-orange-dim:    rgba(234, 88, 12, 0.08);
+  --accent-mint-dim:    rgba(29, 107, 69, 0.1);
+  --accent-amber-dim:   rgba(138, 86, 0, 0.1);
+  --accent-red-dim:     rgba(168, 38, 34, 0.09);
+  --accent-red-border:  rgba(168, 38, 34, 0.36);
+  --accent-mint-border: rgba(29, 107, 69, 0.32);
+  --accent-amber-border: rgba(138, 86, 0, 0.34);
+  --accent-blue-dim:    rgba(36, 86, 135, 0.09);
+  --accent-cyan-dim:    rgba(28, 100, 115, 0.09);
+  --accent-purple-dim:  rgba(98, 64, 144, 0.09);
+  --accent-violet-dim:  rgba(98, 64, 144, 0.09);
+  --accent-pink-dim:    var(--accent-dim);
+  --accent-warm-dim:    var(--accent-dim);
+  --accent-orange-dim:  var(--accent-dim);
 
-  --grad-a: #FF6B4A;
-  --grad-b: #FF8566;
-  --grad-c: #FFA07A;
+  --grad-a: #a94918;
+  --grad-b: #c45b25;
+  --grad-c: #d98254;
 
-  --color-background:         var(--bg);
-  --color-foreground:         var(--text);
-  --color-muted:              var(--surface-2);
-  --color-muted-foreground:   var(--text-muted);
-  --color-accent:             var(--accent);
-  --color-accent-foreground:  var(--accent-foreground);
-  --color-secondary:          var(--accent-light);
-  --color-tertiary:           var(--accent-cyan);
-  --color-quaternary:         var(--accent-mint);
-  --color-border:             var(--border);
-  --color-input:              var(--surface-2);
-  --color-card:               var(--surface-1);
-  --color-ring:               var(--accent);
+  --studio-light:       rgba(169, 73, 24, 0.045);
+  --card-shadow:        0 1px 3px rgba(30, 26, 22, 0.05), 0 8px 20px -12px rgba(30, 26, 22, 0.08);
+  --film-shadow:        var(--card-shadow);
+  --card-highlight:     none;
+  --glow-sm:            0 0 0 1px var(--border-light);
+  --glow-md:            0 10px 28px rgba(30, 26, 22, 0.1);
+  --glow-lg:            0 20px 48px rgba(30, 26, 22, 0.14);
 
-  --card-shadow:     0 4px 16px -4px rgba(0, 0, 0, 0.08);
-  --card-highlight:  none;
-  --glow-sm:         0 0 10px rgba(255, 107, 74, 0.15);
-  --glow-md:         0 0 20px rgba(255, 107, 74, 0.2);
-  --glow-lg:         0 0 40px rgba(255, 107, 74, 0.1);
+  --color-background:       var(--bg);
+  --color-foreground:       var(--text);
+  --color-muted:            var(--surface-2);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent:           var(--accent);
+  --color-accent-foreground:var(--accent-foreground);
+  --color-secondary:        var(--accent-light);
+  --color-tertiary:         var(--accent-blue);
+  --color-quaternary:       var(--accent-mint);
+  --color-border:           var(--border);
+  --color-input:            var(--surface-2);
+  --color-card:             var(--surface-1);
+  --color-ring:             var(--focus-ring);
 }
 
-/* ── Global (theme-independent) tokens ──────────────────────────────────── */
+/* ── Global Theme-Independent Tokens ───────────────────────────────────── */
 :root {
-  /* Typography */
-  --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
-  --font-body:    "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono:    "JetBrains Mono", "IBM Plex Mono", monospace;
+  /* Devanagari sits cleanly inline with Inter without shifting baselines or clipping matras. */
+  --font-display: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-body:    "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-hindi:   "Noto Sans Devanagari", "Inter", system-ui, sans-serif;
+  --font-mono:    "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
 
   /* Radii */
   --radius-xs:    6px;
   --radius-sm:    8px;
   --radius-md:    12px;
   --radius-lg:    16px;
-  --radius-xl:    24px;
-  --radius-2xl:   32px;
+  --radius-xl:    22px;
+  --radius-2xl:   28px;
   --radius-full:  9999px;
 
-  /* Border */
   --border-width: 1px;
 
-  /* Shadows */
-  --shadow-xs:    0 1px 3px rgba(0, 0, 0, 0.2);
-  --shadow-sm:    0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-md:    0 8px 24px rgba(0, 0, 0, 0.4);
-  --shadow-lg:    0 18px 48px rgba(0, 0, 0, 0.5);
-  --shadow-xl:    0 32px 80px rgba(0, 0, 0, 0.6);
+  /* Neutral elevation shadows */
+  --shadow-xs:    0 1px 2px rgba(0, 0, 0, 0.18);
+  --shadow-sm:    0 2px 8px rgba(0, 0, 0, 0.24);
+  --shadow-md:    0 8px 24px rgba(0, 0, 0, 0.34);
+  --shadow-lg:    0 18px 48px rgba(0, 0, 0, 0.44);
+  --shadow-xl:    0 28px 72px rgba(0, 0, 0, 0.56);
 
-  /* ── Motion & Animation Rules ────────────────────────────────────────── */
-  --ease-out:         cubic-bezier(0, 0, 0.2, 1);
+  /* Motion (calm, restrained, reduced-motion safe) */
+  --ease-out:         cubic-bezier(0.2, 0, 0, 1);
   --ease-in:          cubic-bezier(0.4, 0, 1, 1);
-  --duration-hover:   150ms;
-  --duration-ui:      220ms;
-  --duration-enter:   380ms;
-  --transition-fast:  150ms var(--ease-out);
-  --transition-base:  220ms var(--ease-out);
-  --transition-slow:  380ms var(--ease-out);
+  --ease-spring:      cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-hover:   140ms;
+  --duration-ui:      180ms;
+  --duration-enter:   220ms;
+  --transition-fast:  140ms var(--ease-out);
+  --transition-base:  180ms var(--ease-out);
+  --transition-slow:  240ms var(--ease-out);
 
   /* Layout */
-  --sidebar-width:     240px;
-  --sidebar-collapsed: 78px;
-  --topbar-height:     64px;
+  --sidebar-width:     236px;
+  --sidebar-collapsed: 72px;
+  --topbar-height:     60px;
 
-  /* ── Ratio 1.25 Type Scale: 14 / 16 / 20 / 25 / 31 / 39 / 49 / 61px ──── */
-  --text-xs:    12px; /* small uppercase labels: 12-13px, tracking 0.05em */
+  /* Type Scale */
+  --text-xs:    12px;
   --text-sm:    14px;
   --text-base:  16px;
   --text-md:    20px;
@@ -246,15 +272,14 @@
   --text-3xl:   49px;
   --text-4xl:   61px;
 
-  /* Typography metrics */
-  --leading-heading:  1.15;
+  --leading-heading:  1.18;
   --leading-body:     1.6;
-  --leading-hindi:    1.7;
-  --tracking-heading: -0.02em;
-  --tracking-label:   0.05em;
+  --leading-hindi:    1.72;
+  --tracking-heading: -0.025em;
+  --tracking-label:   0.06em;
   --max-w-prose:      65ch;
 
-  /* Spacing (strictly 8px multiples) */
+  /* Spacing */
   --space-1:   4px;
   --space-2:   8px;
   --space-3:   12px;
@@ -266,5 +291,5 @@
   --space-12:  48px;
   --space-16:  64px;
   --space-20:  80px;
-  --space-30:  120px; /* section gap on landing */
+  --space-30:  120px;
 }

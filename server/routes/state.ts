@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { StateConflictError, getState, setState } from "../db.js";
-import { asyncHandler, requireAuth } from "../middleware.js";
+import { asyncHandler, requireAuth, stateLimiter } from "../middleware.js";
 
 const MAX_STATE_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -11,7 +11,7 @@ const putStateSchema = z.object({
 });
 
 const router = Router();
-router.use(requireAuth);
+router.use(stateLimiter, requireAuth);
 
 router.get(
   "/",

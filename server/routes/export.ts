@@ -1,7 +1,7 @@
 import { Router } from "express";
 import sharp, { type OverlayOptions } from "sharp";
 import { z } from "zod";
-import { aiLimiter, asyncHandler, requireAuthOrToken } from "../middleware.js";
+import { asyncHandler, exportLimiter, requireAuthOrToken } from "../middleware.js";
 import { escapeXml, fetchSafeRemoteImage, sanitizeCssColor } from "../security.js";
 import {
   BACKDROP_SVG_MAP,
@@ -347,7 +347,7 @@ export function buildThumbnailOverlaySvg(params: OverlayParams, metrics?: { widt
  */
 router.post(
   "/thumbnail",
-  aiLimiter,
+  exportLimiter,
   requireAuthOrToken,
   asyncHandler(async (req, res) => {
     const parsed = exportThumbnailSchema.safeParse(req.body);

@@ -80,7 +80,7 @@ export default function CalendarPage() {
   };
 
   return (
-    <div className="page-enter" style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 1200, margin: "0 auto" }}>
+    <div className="page-enter work-page calendar-work" style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 1200, margin: "0 auto" }}>
       <div>
         <div style={{ fontSize: 12, fontFamily: "var(--font-mono)", color: "var(--accent)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>
           Publishing Schedule
@@ -93,37 +93,42 @@ export default function CalendarPage() {
         </p>
       </div>
 
-      <div className="card" style={{ padding: "clamp(16px, 3vw, 22px)" }}>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+      <section className="card schedule-card">
+        <h2>Schedule a video</h2>
+        <div className="schedule-fields">
+          <label>Video title
+          <input
+            className="input"
+            aria-label="Video title"
+            style={{ flex: 1, minWidth: 0, fontSize: 14 }}
+            placeholder="Video title to schedule…"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+          />
+          </label>
+          <label>Day
           <select className="input" aria-label="Publish day" value={day} onChange={(e) => setDay(e.target.value)} style={{ width: "auto", minWidth: 90 }}>
             {DAYS.map((d) => (
               <option key={d} value={d}>{d}</option>
             ))}
           </select>
-
+          </label>
+          <label>Format
           <select className="input" aria-label="Video format" value={type} onChange={(e) => setType(e.target.value)} style={{ width: "auto", minWidth: 120 }}>
             {TYPES.map((t) => (
               <option key={t} value={t}>{t}</option>
             ))}
           </select>
-
+          </label>
+          <label>Status
           <select className="input" aria-label="Initial status" value={status} onChange={(e) => setStatus(e.target.value as EntryStatus)} style={{ width: "auto", minWidth: 110 }}>
             <option value="Draft">Draft</option>
             <option value="Ready">Ready</option>
             <option value="Scheduled">Scheduled</option>
             <option value="Published">Published</option>
           </select>
-
-          <input
-            className="input"
-            aria-label="Video title"
-            style={{ flex: 1, minWidth: 240, fontSize: 14 }}
-            placeholder="Video title to schedule…"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && add()}
-          />
-
+          </label>
           <button
             type="button"
             className="btn btn-primary"
@@ -134,7 +139,7 @@ export default function CalendarPage() {
             <Plus size={15} aria-hidden="true" /> Schedule Video
           </button>
         </div>
-      </div>
+      </section>
 
       <div className="card" style={{ padding: "clamp(18px, 3vw, 24px)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
@@ -187,7 +192,7 @@ export default function CalendarPage() {
                       fontSize: 12,
                       fontWeight: 700,
                       color: "var(--accent)",
-                      background: "rgba(255, 107, 74, 0.12)",
+                      background: "var(--accent-dim)",
                       padding: "4px 10px",
                       borderRadius: "var(--radius-xs)",
                     }}

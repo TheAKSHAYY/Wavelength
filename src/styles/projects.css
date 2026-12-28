@@ -92,17 +92,17 @@
 
 .library-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19.5rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
   gap: clamp(14px, 1.5vw, 22px);
 }
 
 .library-project {
   container: library-project / inline-size;
   min-width: 0;
-  padding: clamp(16px, 1.65vw, 24px);
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 6px;
   overflow-wrap: anywhere;
 }
 
@@ -110,7 +110,7 @@
 .library-summary,
 .library-labels,
 .library-labels span,
-.library-progress li,
+.library-steps li,
 .library-actions-list button {
   display: flex;
   align-items: center;
@@ -182,7 +182,7 @@
 }
 
 .library-actions-list button,
-.library-body h3 button {
+.library-body h2 button {
   border: none;
   background: none;
   padding: 0;
@@ -212,12 +212,12 @@
 .library-body {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: 1fr auto auto;
-  gap: 20px;
+  gap: 12px 6px;
 }
 
-.library-body h3 {
+.library-body h2 {
   margin: 0;
   font-size: clamp(17px, 1rem + 0.6cqi, 22px);
   font-weight: 650;
@@ -225,14 +225,14 @@
   line-height: 1.35;
 }
 
-.library-body h3 button {
+.library-body h2 button {
   display: block;
   max-width: 100%;
   letter-spacing: inherit;
   overflow-wrap: anywhere;
 }
 
-.library-body h3 button:hover {
+.library-body h2 button:hover {
   color: var(--select-ink);
 }
 
@@ -255,7 +255,7 @@
 .library-progress-track {
   display: flex;
   gap: 5px;
-  margin: 9px 0 14px;
+  margin: 7px 0 2px;
 }
 
 .library-progress-track span {
@@ -269,7 +269,7 @@
   background: var(--accent);
 }
 
-.library-progress ul {
+.library-steps ul {
   padding: 0;
   margin: 0;
   display: grid;
@@ -278,21 +278,42 @@
   list-style: none;
 }
 
-.library-progress li {
+.library-steps li {
   color: var(--text-dim);
   font-size: 12px;
   gap: 6px;
   line-height: 1.4;
 }
 
-.library-progress li[data-done="true"] {
+.library-steps li[data-done="true"] {
   color: var(--text-primary);
 }
 
-.library-progress li[data-done="true"] svg {
+.library-steps li[data-done="true"] svg {
   color: var(--accent-mint);
 }
 
+.library-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.library-quick-links button {
+  padding: 5px 10px;
+  min-height: 32px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+.library-quick-links button:hover {
+  border-color: var(--select-border);
+  color: var(--text-primary);
+}
 .library-project .library-continue {
   min-height: 44px;
   white-space: normal;
@@ -308,20 +329,67 @@
   border-color: var(--select-ink);
 }
 
-@container library-project (min-width: 38rem) {
-  .library-body {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
-    gap: 16px 32px;
-  }
-
-  .library-body > div:first-child {
-    grid-row: 1 / 3;
+@container library-project (max-width: 17rem) {
+  .library-steps ul {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@container library-project (max-width: 17rem) {
-  .library-progress ul {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.library-grid { align-items: start; gap: 14px }
+.library-grid .library-project {
+  --project-tone: #77cdbb;
+  border-radius: 17px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--project-tone) 9%, transparent), transparent 54%), var(--surface-1);
+  border: 1px solid var(--border);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.library-project[data-format="Short"] { --project-tone: #ffab6e }
+.library-project[data-format="Thumbnail"] { --project-tone: #bfa1fa }
+.library-grid .library-project:is(:hover,:focus-within) {
+  border-color: color-mix(in srgb, var(--project-tone) 55%, var(--border));
+  box-shadow: 0 5px 16px #0001;
+}
+.library-project:has(.library-actions-list) { z-index: 3; position: relative }
+.library-labels span:first-child {
+  background: color-mix(in srgb, var(--project-tone) 14%, var(--surface-1));
+  color: color-mix(in srgb, var(--project-tone) 70%, var(--text-primary));
+}
+[data-theme="light"] .library-labels span:first-child {
+  color: color-mix(in srgb, var(--project-tone) 27%, #201527);
+}
+.library-labels [data-status] { background: transparent; padding-inline: 3px }
+.library-body > div { grid-column: 1 / -1 }
+.library-project .library-body h2 { font-size: 17px; line-height: 1.3 }
+.library-body h2 button {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.library-steps p { font-size: 13px; margin: 8px 0; overflow-wrap: anywhere }
+.library-body > div:first-child { min-height: 2.6em; font-size: 17px }
+.library-project .library-progress-track [data-done="true"] { background: var(--project-tone) }
+.library-steps { grid-area: 3 / 1 / 4 / -1 }
+.library-steps summary {
+  width: fit-content;
+  cursor: pointer;
+  padding: 0 6px;
+  line-height: 40px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 14px;
+}
+.library-steps summary:hover { color: var(--text-primary) }
+.library-steps ul { padding: 12px 0; border-top: 1px solid var(--border) }
+.library-steps li { color: var(--text-secondary) }
+.library-steps .library-quick-links { display: grid; grid-template-columns: 1fr 1fr }
+.library-steps .library-quick-links button { min-height: 38px }
+.library-project .library-continue {
+  grid-area: 3 / 2;
+  align-self: start;
+  z-index: 1;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 11px;
+  font-size: 13px;
 }

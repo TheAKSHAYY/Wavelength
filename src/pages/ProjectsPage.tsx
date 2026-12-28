@@ -283,9 +283,9 @@ ${(project.shorts[0].timeline || []).map((sc) => `Scene ${sc.sceneNumber} (${sc.
             <FolderGit2 size={26} />
           </div>
           <div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: "0 0 4px 0", color: "var(--text-primary)" }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, margin: "0 0 4px 0", color: "var(--text-primary)" }}>
               {hasFilters ? "No matching projects found" : "Your next video starts here."}
-            </h3>
+            </h2>
             <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: 0, maxWidth: 420 }}>
               {hasFilters
                 ? "Try clearing filters or search for another keyword."
@@ -317,7 +317,7 @@ ${(project.shorts[0].timeline || []).map((sc) => `Scene ${sc.sceneNumber} (${sc.
             const expanded = actionMenuOpenId === project.id;
             const open = () => handleOpenProject(project);
             return (
-              <article key={project.id} className="card library-project">
+              <article key={project.id} className="card library-project" data-format={project.contentType}>
                 <header>
                   <div className="library-labels">
                     <span>
@@ -371,12 +371,11 @@ ${(project.shorts[0].timeline || []).map((sc) => `Scene ${sc.sceneNumber} (${sc.
                 </header>
                 <div className="library-body">
                   <div>
-                    <h3>
-                      <button type="button" onClick={open}>
+                    <h2>
+                      <button type="button" title={project.title} onClick={open}>
                         {project.title}
                       </button>
-                    </h3>
-                    {project.topic && project.topic !== project.title && <p>{project.topic}</p>}
+                    </h2>
                   </div>
                   <div className="library-progress">
                     <div className="library-summary" title={progress.summary}>
@@ -390,6 +389,10 @@ ${(project.shorts[0].timeline || []).map((sc) => `Scene ${sc.sceneNumber} (${sc.
                         <span key={step.id} data-done={step.done} />
                       ))}
                     </div>
+                  </div>
+                  <details className="library-steps">
+                    <summary>Steps</summary>
+                    {project.topic && project.topic !== project.title && <p>{project.topic}</p>}
                     <ul>
                       {progress.steps.map((step) => (
                         <li key={step.id} data-done={step.done}>
@@ -399,9 +402,36 @@ ${(project.shorts[0].timeline || []).map((sc) => `Scene ${sc.sceneNumber} (${sc.
                         </li>
                       ))}
                     </ul>
+                  <div className="library-quick-links" role="group" aria-label={`Jump to step for ${project.title}`}>
+                    {(
+                      [
+                        ["research", "Ideas"],
+                        ["packaging", "Titles & cover"],
+                        ["script", "Script"],
+                        ["shorts", "Shorts"],
+                      ] as const
+                    ).map(([step, label]) => (
+                      <button
+                        key={step}
+                        type="button"
+                        onClick={() => {
+                          setCurrentProject(project.id);
+                          if (isPlaceholderTopic(project.topic)) {
+                            setTopicFixProject(project);
+                            return;
+                          }
+                          navigate(pathForStartStep(step), {
+                            state: { projectId: project.id, topic: project.topic, title: project.title },
+                          });
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
-                  <button type="button" className="btn library-continue" onClick={open}>
-                    Continue Blueprint <ArrowRight size={16} />
+                  </details>
+                  <button type="button" className="btn library-continue" aria-label="Resume project" onClick={open}>
+                    Resume <ArrowRight size={16} />
                   </button>
                 </div>
               </article>

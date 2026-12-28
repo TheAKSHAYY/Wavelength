@@ -79,6 +79,8 @@ export interface ThumbnailIntelligenceInput extends CreatorPreferences {
   stylePreset?: string;
   angle?: string;
   channelNiche?: string;
+  signal?: AbortSignal;
+  deadline?: number;
 }
 
 export interface ThumbnailIntelligenceOutput {
@@ -425,6 +427,9 @@ Style Preset: ${stylePreset}
     temperature: 0.6,
     maxTokens: 3000,
     jsonMode: true,
+    signal: input.signal,
+    deadline: input.deadline,
+    task: "thumbnail-intelligence",
   });
 
   const parsed = parseLLMJson<Record<string, any>>(aiResult.text, "Thumbnail Intelligence");
@@ -558,7 +563,12 @@ function usableHooks(values: unknown[], title: string, language: CreatorPreferen
     }))).slice(0, 4);
 }
 
-export async function generateViralThumbnailHooks(title: string, topic: string, prefs: CreatorPreferences = {}): Promise<string[]> {
+export async function generateViralThumbnailHooks(
+  title: string,
+  topic: string,
+  prefs: CreatorPreferences = {},
+  opts?: { signal?: AbortSignal; deadline?: number }
+): Promise<string[]> {
   const cleanT = cleanInput(title || topic || "Video");
   const aiResult = await generateAICompletion({
     system: `Generate exactly 4 punchy 1-4 word YouTube thumbnail hooks. ${languageDirection(prefs.language)} Never repeat the title. Output ONLY a JSON array of 4 strings.`,
@@ -566,6 +576,9 @@ export async function generateViralThumbnailHooks(title: string, topic: string, 
     temperature: 0.7,
     maxTokens: 300,
     jsonMode: true,
+    signal: opts?.signal,
+    deadline: opts?.deadline,
+    task: "thumbnail-hooks",
   });
 
   const parsed = parseLLMJson<unknown>(aiResult.text, "Thumbnail Hooks");

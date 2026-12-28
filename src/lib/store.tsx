@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { api, ApiError } from "./client";
+import { clearUserLocalPhotos } from "./localPhotoCache";
 import { migratePreferences, projectOverrides } from "./creator";
 import { defaultLanguage } from "./language";
 import type { AppState, Idea, Project, ProjectType, User } from "../types";
@@ -36,6 +37,12 @@ export const DEFAULT_STATE: AppState = {
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
+export interface SaveConflict {
+  serverVersion: number;
+  serverState: AppState | null;
+  message: string;
+}
+
 type StatePatch = Partial<AppState> | ((prev: AppState) => AppState);
 
 export interface Store {
@@ -44,11 +51,15 @@ export interface Store {
   ready: boolean;
   saveStatus: SaveStatus;
   saveError: string | null;
+  saveConflict: SaveConflict | null;
   state: AppState;
   activeProject: Project | null;
   setState: (patch: StatePatch) => void;
   resetWorkspaceState: () => Promise<void>;
   reloadState: () => Promise<void>;
+  retrySave: () => Promise<void>;
+  resolveConflictKeepLocal: () => Promise<void>;
+  resolveConflictUseServer: () => void;
   createProject: (data: Partial<Project> & { title: string; contentType?: ProjectType }) => Project;
   updateProject: (id: string, patch: Partial<Project>) => void;
   deleteProject: (id: string) => void;
@@ -122,52 +133,89 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveConflict, setSaveConflict] = useState<SaveConflict | null>(null);
 
   const stateRef = useRef(state);
   const versionRef = useRef<number>(0);
   const dirtyRef = useRef(false);
+  const conflictRef = useRef<SaveConflict | null>(null);
+  const inFlightSaveRef = useRef(false);
   const saveTimer = useRef<number | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
-  const persistState = useCallback(async (snapshot: AppState) => {
+  useEffect(() => {
+    conflictRef.current = saveConflict;
+  }, [saveConflict]);
+
+  const persistState = useCallback(async (snapshot: AppState, versionOverride?: number) => {
+    if (inFlightSaveRef.current) return;
+    inFlightSaveRef.current = true;
     const payload = stripOversizedInlineMedia(snapshot);
+    const attemptVersion = versionOverride ?? versionRef.current;
     setSaveStatus("saving");
     setSaveError(null);
     try {
       const res = await api.put<{ ok: boolean; version: number }>("/api/state", {
         state: payload,
-        version: versionRef.current,
+        version: attemptVersion,
       });
       versionRef.current = res.version;
       dirtyRef.current = false;
+      conflictRef.current = null;
+      setSaveConflict(null);
       setSaveStatus("saved");
     } catch (err) {
       setSaveStatus("error");
       if (err instanceof ApiError && err.status === 409) {
-        setSaveError(
-          "Your workspace was updated in another tab. Refresh to load the latest version."
-        );
+        // Fetch server draft without overwriting local state so BOTH drafts stay safe.
+        let serverVersion = attemptVersion + 1;
+        let serverState: AppState | null = null;
+        try {
+          const latest = await api.get<{ state: Partial<AppState>; version?: number }>("/api/state");
+          if (typeof latest.version === "number") serverVersion = latest.version;
+          serverState = mergeState(latest.state, user);
+        } catch {
+          /* Keep local draft and message even if reading the newer server copy fails. */
+        }
+        const message =
+          "Another tab saved a newer version. Both your local draft and the server draft are kept safe.";
+        const conflict: SaveConflict = { serverVersion, serverState, message };
+        conflictRef.current = conflict;
+        setSaveConflict(conflict);
+        setSaveError(message);
       } else {
         setSaveError(
-          err instanceof Error ? err.message : "Could not save your workspace changes."
+          err instanceof Error ? err.message : "Could not save your workspace changes. Your local edits stay safe in this tab."
         );
       }
+    } finally {
+      inFlightSaveRef.current = false;
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
-    if (!user || !ready || !dirtyRef.current) return;
+    if (!user || !ready || !dirtyRef.current || conflictRef.current) return;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      void persistState(stateRef.current);
+      if (!conflictRef.current) void persistState(stateRef.current);
     }, 500);
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
     };
   }, [state, user, ready, persistState]);
+
+  // Retry safe unsaved edits automatically when the browser reconnects (never overwrites an unresolved conflict).
+  useEffect(() => {
+    const onOnline = () => {
+      if (!user || !ready || !dirtyRef.current || conflictRef.current || inFlightSaveRef.current) return;
+      void persistState(stateRef.current);
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [user, ready, persistState]);
 
   // Best-effort keepalive flush if user closes tab with unsaved changes.
   useEffect(() => {
@@ -199,12 +247,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadUserState = useCallback(async () => {
-    const me = await api.get<{ user: User }>("/api/auth/me");
+    const session = await api.get<{ authenticated: boolean; user: User | null }>("/api/auth/session");
+    if (!session.authenticated || !session.user) {
+      dirtyRef.current = false;
+      setUser(null);
+      setReady(false);
+      return;
+    }
     const res = await api.get<{ state: Partial<AppState>; version?: number }>("/api/state");
     versionRef.current = typeof res.version === "number" ? res.version : 0;
     dirtyRef.current = false;
-    setUser(me.user);
-    setStateState(mergeState(res.state, me.user));
+    setUser(session.user);
+    setStateState(mergeState(res.state, session.user));
     setSaveStatus("idle");
     setSaveError(null);
     setReady(true);
@@ -214,10 +268,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const res = await api.get<{ state: Partial<AppState>; version?: number }>("/api/state");
     versionRef.current = typeof res.version === "number" ? res.version : 0;
     dirtyRef.current = false;
+    conflictRef.current = null;
+    setSaveConflict(null);
     setStateState(mergeState(res.state, user));
     setSaveStatus("saved");
     setSaveError(null);
   }, [user]);
+
+  const retrySave = useCallback(async () => {
+    if (!user || !ready) return;
+    dirtyRef.current = true;
+    await persistState(stateRef.current);
+  }, [persistState, ready, user]);
+
+  const resolveConflictKeepLocal = useCallback(async () => {
+    const conflict = conflictRef.current;
+    if (!conflict || !user || !ready) return;
+    versionRef.current = conflict.serverVersion;
+    dirtyRef.current = true;
+    await persistState(stateRef.current, conflict.serverVersion);
+  }, [persistState, ready, user]);
+
+  const resolveConflictUseServer = useCallback(() => {
+    const conflict = conflictRef.current;
+    if (!conflict?.serverState) {
+      void reloadState();
+      return;
+    }
+    versionRef.current = conflict.serverVersion;
+    dirtyRef.current = false;
+    conflictRef.current = null;
+    setSaveConflict(null);
+    setStateState(conflict.serverState);
+    setSaveStatus("saved");
+    setSaveError(null);
+  }, [reloadState]);
 
   const resetWorkspaceState = useCallback(async () => {
     if (saveTimer.current) {
@@ -255,6 +340,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setStateState(DEFAULT_STATE);
       setSaveStatus("idle");
       setSaveError(null);
+      conflictRef.current = null;
+      setSaveConflict(null);
     };
     window.addEventListener("auth:expired", onExpired);
     return () => window.removeEventListener("auth:expired", onExpired);
@@ -313,7 +400,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // best-effort flush before logout
       }
     }
-    // Only the server can clear the HttpOnly session cookie.
+    // Only the server can clear the HttpOnly session cookie; also clear account-scoped local photo cache.
+    await clearUserLocalPhotos(user?.id);
     await api.post("/api/auth/logout");
     dirtyRef.current = false;
     versionRef.current = 0;
@@ -322,7 +410,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSaveStatus("idle");
     setSaveError(null);
     setStateState(DEFAULT_STATE);
-  }, []);
+  }, [user?.id]);
 
   const createProject = useCallback(
     (data: Partial<Project> & { title: string; contentType?: ProjectType }): Project => {
@@ -442,11 +530,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ready,
       saveStatus,
       saveError,
+      saveConflict,
       state,
       activeProject,
       setState,
       resetWorkspaceState,
       reloadState,
+      retrySave,
+      resolveConflictKeepLocal,
+      resolveConflictUseServer,
       createProject,
       updateProject,
       deleteProject,
@@ -466,11 +558,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ready,
       saveStatus,
       saveError,
+      saveConflict,
       state,
       activeProject,
       setState,
       resetWorkspaceState,
       reloadState,
+      retrySave,
+      resolveConflictKeepLocal,
+      resolveConflictUseServer,
       createProject,
       updateProject,
       deleteProject,
@@ -497,11 +593,15 @@ export function useStore(): Store {
 
 export function useAppState<K extends keyof AppState>(
   key: K
-): [AppState[K], (value: AppState[K]) => void] {
+): [AppState[K], (value: AppState[K] | ((prev: AppState[K]) => AppState[K])) => void] {
   const { state, setState } = useStore();
   const value = state[key];
   const set = useCallback(
-    (next: AppState[K]) => setState({ [key]: next } as Partial<AppState>),
+    (next: AppState[K] | ((prev: AppState[K]) => AppState[K])) =>
+      setState((prev) => ({
+        ...prev,
+        [key]: typeof next === "function" ? (next as (p: AppState[K]) => AppState[K])(prev[key]) : next,
+      })),
     [key, setState]
   );
   return [value, set];

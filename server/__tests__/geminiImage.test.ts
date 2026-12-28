@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { config } from "../config.js";
 import geminiRouter from "../routes/gemini.js";
+import { _resetAIGuardForTests } from "../services/aiGuard.js";
 
 vi.mock("../config.js", () => ({
   config: {
@@ -31,6 +32,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  _resetAIGuardForTests();
   config.geminiApiKey = "mock-provider-key";
   google.mockReset();
 });
@@ -106,7 +108,7 @@ describe("Gemini thumbnail generation", () => {
     config.geminiApiKey = "";
     const result = await post();
     expect(result).toMatchObject({ status: 503, body: { code: "NO_PROVIDER_CONFIGURED", retryable: false } });
-    expect(result.body.recovery).toContain("GEMINI_API_KEY");
+    expect(result.body.recovery).not.toContain("GEMINI_API_KEY");
     expect(google).not.toHaveBeenCalled();
   });
 

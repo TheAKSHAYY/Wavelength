@@ -1,5 +1,6 @@
 import { useToast } from "../components/ui";
 import { useState, type FormEvent } from "react";
+import { clearUserLocalPhotos } from "../lib/localPhotoCache";
 import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -191,7 +192,8 @@ function ProfileEditor({
             <X size={18} />
           </button>
         </header>
-        <fieldset disabled={saving}>
+        <div className="profile-editor-body">
+          <fieldset disabled={saving}>
           {section === "identity" && (
             <>
               <div className="profile-palette">
@@ -279,7 +281,7 @@ function ProfileEditor({
           {section === "channel" && (
             <>
               <small>
-                Choose what fits your channel. AI uses these answers for new suggestions. You can change them for each video.
+                Saving updates defaults for new ideas, titles, thumbnails, and scripts. Existing project overrides stay intact.
               </small>
               <label>
                 What do you make videos about?
@@ -298,7 +300,7 @@ function ProfileEditor({
                 ))}
               </datalist>
               <label>
-                Who do you make videos for?
+                Who are your videos for?
                 <input
                   name="target_audience"
                   className="input"
@@ -308,7 +310,7 @@ function ProfileEditor({
                 />
               </label>
               <label>
-                How do you like to sound?
+                How should the video sound?
                 <select className="input" value={tone} onChange={(e) => setTone(e.target.value)}>
                   <option value="">Choose a tone</option>
                   {tone && !voices.some(([id]) => id === tone) && <option value={tone}>{tone}</option>}
@@ -365,7 +367,8 @@ function ProfileEditor({
                 />
               </label>
             ))}
-        </fieldset>
+          </fieldset>
+        </div>
         <footer>
           {error && <p role="alert">{error}</p>}
           <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>
@@ -392,6 +395,59 @@ function Security({ user }: { user: User }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [dataError, setDataError] = useState("");
+  const [exportDone, setExportDone] = useState(false);
+
+  async function handleExport() {
+    setExporting(true);
+    setDataError("");
+    setExportDone(false);
+    try {
+      const resp = await fetch("/api/auth/export", { credentials: "include" });
+      if (!resp.ok) throw new Error("Could not export your account data.");
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "wavelength-account-export.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setExportDone(true);
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : "Could not export your account data.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleDeleteAccount(e: FormEvent) {
+    e.preventDefault();
+    if (!deletePassword) return;
+    if (!window.confirm("Permanently delete your Wavelength account and all saved projects? This cannot be undone.")) return;
+    setDeleting(true);
+    setDataError("");
+    try {
+      const resp = await fetch("/api/auth/account", {
+        method: "DELETE",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: deletePassword }),
+      });
+      const body = (await resp.json().catch(() => ({}))) as { error?: string };
+      if (!resp.ok) throw new Error(body.error || "Could not delete account.");
+      await clearUserLocalPhotos(user.id);
+      window.dispatchEvent(new Event("auth:expired"));
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : "Could not delete account.");
+    } finally {
+      setDeleting(false);
+    }
+  }
   async function change(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -464,6 +520,41 @@ function Security({ user }: { user: User }) {
             <dd>Signed in</dd>
           </div>
         </dl>
+      </section>
+      <section className="card profile-form">
+        <CardHeading title="Your data & account deletion" icon={ShieldCheck} />
+        <p style={{ fontSize: 13.5, color: "var(--text-secondary)", margin: 0 }}>
+          Download a JSON copy of your profile and workspace projects anytime, or permanently delete your account and cascaded workspace records.
+        </p>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleExport()} disabled={exporting}>
+            {exporting ? "Exporting…" : "Export my data (.json)"}
+          </button>
+          {exportDone && <small role="status" style={{ color: "var(--accent-mint)" }}>Export downloaded.</small>}
+        </div>
+        <form onSubmit={(e) => void handleDeleteAccount(e)} style={{ display: "grid", gap: 8, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+          <label style={{ display: "grid", gap: 4, fontSize: 13, fontWeight: 600 }}>
+            Confirm current password to permanently delete account
+            <input
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder="Current password"
+              maxLength={128}
+            />
+          </label>
+          <button
+            type="submit"
+            className="btn btn-secondary btn-sm"
+            disabled={!deletePassword || deleting}
+            style={{ justifySelf: "start", color: "var(--accent-red)", borderColor: "var(--accent-red-border)" }}
+          >
+            {deleting ? "Deleting…" : "Delete my account"}
+          </button>
+        </form>
+        {dataError && <p role="alert" style={{ color: "var(--accent-red)", fontSize: 13, margin: 0 }}>{dataError}</p>}
       </section>
     </div>
   );
@@ -572,25 +663,6 @@ export default function ProfilePage() {
           <div className="profile-stack">
             <section className="card">
               <CardHeading
-                title="About"
-                icon={AudioLines}
-                editLabel="Edit bio"
-                onEdit={user.bio ? () => edit("identity") : undefined}
-              />
-              {user.bio ? (
-                <p className="profile-bio">{user.bio}</p>
-              ) : (
-                <>
-                  <p>Tell viewers what you create and what they’ll find on your channel.</p>
-                  <button className="profile-link" onClick={() => edit("identity")}>
-                    <Plus size={16} />
-                    Add a bio
-                  </button>
-                </>
-              )}
-            </section>
-            <section className="card">
-              <CardHeading
                 title="Channel preferences"
                 icon={SlidersHorizontal}
                 editLabel="Edit channel preferences"
@@ -607,14 +679,14 @@ export default function ProfilePage() {
               ) : (
                 <dl className="profile-preferences">
                   {[
-                    ["Video topics", profile.niche],
-                    ["Viewers", user.target_audience],
-                    ["Voice and tone", tone],
-                    ["Posting schedule", user.upload_goal],
+                    ["What do you make videos about?", profile.niche],
+                    ["Who are your videos for?", user.target_audience],
+                    ["How should the video sound?", tone],
+                    ["Posting schedule (optional)", user.upload_goal],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <dt>{label}</dt>
-                      <dd>{value || <button onClick={() => edit("channel")}>Add {label?.toLowerCase()}</button>}</dd>
+                      <dd>{value || <button onClick={() => edit("channel")}>Add answer</button>}</dd>
                     </div>
                   ))}
                 </dl>
@@ -624,6 +696,25 @@ export default function ProfilePage() {
                 <Link className="profile-link" to="/research">
                   Find ideas for your channel <ArrowUpRight size={15} />
                 </Link>
+              )}
+            </section>
+            <section className="card">
+              <CardHeading
+                title="About"
+                icon={AudioLines}
+                editLabel="Edit bio"
+                onEdit={user.bio ? () => edit("identity") : undefined}
+              />
+              {user.bio ? (
+                <p className="profile-bio">{user.bio}</p>
+              ) : (
+                <>
+                  <p>Tell viewers what you create and what they’ll find on your channel.</p>
+                  <button className="profile-link" onClick={() => edit("identity")}>
+                    <Plus size={16} />
+                    Add a bio
+                  </button>
+                </>
               )}
             </section>
           </div>

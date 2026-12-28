@@ -10,14 +10,14 @@ export const channelQuestions = [
   },
   {
     field: "target_audience",
-    title: "Who do you make videos for?",
+    title: "Who are your videos for?",
     hint: "We’ll match the examples and level of detail to your viewers.",
     examples: ["Complete beginners", "College students", "Working professionals", "Other creators", "Everyone"],
     placeholder: "Or describe your viewers in a few words",
   },
   {
     field: "tone",
-    title: "How do you like to sound?",
+    title: "How should the video sound?",
     hint: "This shapes the words we suggest for titles and scripts.",
     examples: [],
     placeholder: "",

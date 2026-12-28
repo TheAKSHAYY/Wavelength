@@ -19,13 +19,23 @@ export const setup = [
     value jsonb NOT NULL, version integer NOT NULL DEFAULT 1,
     updated_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `CREATE TABLE IF NOT EXISTS wavelength.ai_usage (
+    user_id text NOT NULL REFERENCES wavelength.users(id) ON DELETE CASCADE,
+    day text NOT NULL,
+    text_requests integer NOT NULL DEFAULT 0,
+    image_requests integer NOT NULL DEFAULT 0,
+    tokens_used integer NOT NULL DEFAULT 0,
+    deduped_requests integer NOT NULL DEFAULT 0,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, day)
+  )`,
 ];
 
 export function connectNeon(url: string) {
   const sql = neon(url);
   let ready: Promise<unknown> | undefined;
   async function initialize() {
-    const [row] = await sql.query("SELECT to_regclass('wavelength.workspaces') AS existing");
+    const [row] = await sql.query("SELECT to_regclass('wavelength.ai_usage') AS existing");
     if (!row.existing) await sql.transaction(setup.map(statement => sql.query(statement)));
   }
   return async function query(statement: string, values: unknown[] = []) {

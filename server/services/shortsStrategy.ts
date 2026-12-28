@@ -34,7 +34,10 @@ export interface Stage1StrategyOutput {
   research?: ShortsResearchData;
 }
 
-export async function generateShortsStrategy(input: ShortsInput): Promise<Stage1StrategyOutput> {
+export async function generateShortsStrategy(
+  input: ShortsInput,
+  opts?: { signal?: AbortSignal; deadline?: number }
+): Promise<Stage1StrategyOutput> {
   const topic = (input.topic || "").trim();
   if (!topic) {
     throw new Error("A Shorts topic is required.");
@@ -104,6 +107,9 @@ Generate the Stage 1 Strategy JSON.`;
     temperature: 0.6,
     maxTokens: 2500,
     jsonMode: true,
+    signal: opts?.signal,
+    deadline: opts?.deadline,
+    task: "shorts-strategy",
   });
 
   const parsed = parseLLMJson<Record<string, any>>(aiResult.text, "Shorts Stage 1 Strategy");

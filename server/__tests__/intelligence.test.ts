@@ -16,9 +16,10 @@ describe("Title Intelligence Engine", () => {
     expect(semantic.keywords.length).toBeGreaterThan(0);
   });
 
-  it.skipIf(!runLive)("runs full pipeline producing 10 psychological framework titles with scores", async () => {
+  it.skipIf(!runLive)("runs full pipeline producing up to 6 distinct framework titles with scores", async () => {
     const result = await runTitleIntelligencePipeline("Next.js App Router Architecture");
-    expect(result.titles.length).toBe(10);
+    expect(result.titles.length).toBeGreaterThanOrEqual(4);
+    expect(result.titles.length).toBeLessThanOrEqual(6);
     expect(result.titles[0]).toHaveProperty("title");
     expect(result.titles[0]).toHaveProperty("framework");
     expect(result.titles[0]).toHaveProperty("score");

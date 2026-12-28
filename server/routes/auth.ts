@@ -7,11 +7,14 @@ import {
   signToken,
   verifyDummyPassword,
   verifyPassword,
+  verifyToken,
 } from "../auth.js";
 import {
   createUser,
+  deleteUser,
   findUserByEmail,
   findUserById,
+  getState,
   updateUserPassword,
   updateUserProfile,
   type UserRow,
@@ -183,6 +186,23 @@ router.post("/logout", (_req, res) => {
   return res.json({ ok: true });
 });
 
+/** Non-401 session probe for public pages so logged-out visits produce zero console errors. */
+router.get(
+  "/session",
+  asyncHandler(async (req, res) => {
+    const token = req.cookies?.[COOKIE];
+    const payload = typeof token === "string" && token ? verifyToken(token) : null;
+    if (!payload) {
+      return res.json({ authenticated: false, user: null });
+    }
+    const user = await findUserById(payload.sub);
+    if (!user || (user.token_version ?? 0) !== (payload.tv ?? 0)) {
+      return res.json({ authenticated: false, user: null });
+    }
+    return res.json({ authenticated: true, user: publicUser(user) });
+  })
+);
+
 router.get(
   "/me",
   requireAuth,
@@ -245,6 +265,47 @@ router.put(
     // Re-issue cookie for the current device so other sessions are revoked immediately
     setTokenCookie(res, signToken({ ...user, token_version: nextTv }));
     return res.json({ ok: true, message: "Password updated successfully." });
+  })
+);
+
+router.get(
+  "/export",
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = await findUserById(req.user!.id);
+    if (!user) return res.status(404).json({ error: "User not found." });
+    const workspace = await getState(user.id);
+    res.setHeader("Content-Disposition", 'attachment; filename="wavelength-account-export.json"');
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({
+      exportedAt: new Date().toISOString(),
+      profile: publicUser(user),
+      workspace: workspace.state,
+    });
+  })
+);
+
+const deleteAccountSchema = z.object({
+  password: z.string().min(1, "Enter your current password to delete your account.").max(128),
+});
+
+router.delete(
+  "/account",
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = deleteAccountSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || "Password required." });
+    }
+    const user = await findUserById(req.user!.id);
+    if (!user) return res.status(404).json({ error: "User not found." });
+    const ok = await verifyPassword(parsed.data.password, user.password_hash);
+    if (!ok) return res.status(400).json({ error: "Incorrect password." });
+    await deleteUser(user.id);
+    res.clearCookie(COOKIE, cookieOptions);
+    return res.json({ ok: true });
   })
 );
 

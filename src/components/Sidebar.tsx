@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { ChevronLeft, ChevronRight, X, AudioLines } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, AudioLines, ClipboardCheck, Plus } from "lucide-react";
 import { navGroups } from "../lib/nav";
 import { useStore } from "../lib/store";
 import CreatorAvatar from "./CreatorAvatar";
@@ -8,18 +8,28 @@ import CreatorAvatar from "./CreatorAvatar";
 export default function Sidebar({
   mobileOpen,
   onMobileClose,
+  onNewProject,
 }: {
   mobileOpen: boolean;
   onMobileClose?: () => void;
+  onNewProject?: () => void;
 }) {
   const { user } = useStore();
-  const [collapsed, setCollapsed] = useState(
-    () => localStorage.getItem("wavelength_sidebar_collapsed") === "1"
-  );
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("wavelength_sidebar_collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    localStorage.setItem("wavelength_sidebar_collapsed", collapsed ? "1" : "0");
+    try {
+      localStorage.setItem("wavelength_sidebar_collapsed", collapsed ? "1" : "0");
+    } catch {
+      // Storage may be unavailable in restricted browsing contexts.
+    }
   }, [collapsed]);
 
   return (
@@ -65,6 +75,21 @@ export default function Sidebar({
 
       {/* Navigation */}
       <nav ref={navRef} className="sidebar-nav" aria-label="Studio navigation">
+        {onNewProject && (
+          <button
+            type="button"
+            className="sidebar-new-btn"
+            onClick={() => {
+              onMobileClose?.();
+              onNewProject();
+            }}
+            aria-label="New Project"
+            title={collapsed ? "New Project" : undefined}
+          >
+            <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
+            {!collapsed && <span>New Project</span>}
+          </button>
+        )}
         {navGroups.map((group) => (
           <div key={group.label} className="nav-group">
             <div className="nav-group-label">{group.label}</div>
@@ -128,6 +153,38 @@ export default function Sidebar({
             })}
           </div>
         ))}
+        {import.meta.env.DEV && (
+          <div className="nav-group">
+            <div className="nav-group-label">Developer</div>
+            <NavLink
+              to="/dev/readiness"
+              className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+              aria-label="Launch readiness dashboard"
+              title={collapsed ? "Launch Audit (dev only)" : undefined}
+              onClick={() => onMobileClose?.()}
+              style={
+                collapsed
+                  ? {
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 3,
+                      padding: "8px 4px",
+                    }
+                  : undefined
+              }
+            >
+              <span className="nav-item-icon" aria-hidden="true">
+                <ClipboardCheck size={16} strokeWidth={2} />
+              </span>
+              {collapsed ? (
+                <span style={{ fontSize: 9.5, fontWeight: 600, lineHeight: 1.1 }}>Audit</span>
+              ) : (
+                <span className="nav-item-label">Launch Audit</span>
+              )}
+            </NavLink>
+          </div>
+        )}
       </nav>
 
       {/* User Footer */}

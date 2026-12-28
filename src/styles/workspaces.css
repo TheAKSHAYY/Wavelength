@@ -1,0 +1,296 @@
+/* Studio pages use the same order: project context, tool name, local steps, work area. */
+.app-content > .work-page {
+  --tool-color: #ffba86;
+  --tool-ink: color-mix(in srgb,var(--tool-color) 80%,white);
+  --tool-wash: color-mix(in srgb,var(--tool-color) 9%,var(--surface-1));
+  width: 100%;
+  min-width: 0;
+  gap: 18px !important;
+  margin-inline: auto;
+}
+.app-content > :is(.research-work,.analytics-work) { --tool-color: #79d9bb }
+.app-content > :is(.package-page,.plan-work) { --tool-color: #bfa6ff }
+.app-content > :is(.calendar-work,.settings-work) { --tool-color: #88c7ee }
+.app-content > .script-work { --tool-color: #ff9079 }
+[data-theme="light"] .app-content > .work-page { --tool-ink: color-mix(in srgb,var(--tool-color) 32%,#14121d) }
+.work-page .workflow-bar { padding: 6px 10px; border-radius: 14px; background: var(--surface-1) }
+.work-page .workflow-layout { grid-template-columns: minmax(0,1fr) auto; gap: 8px }
+.workflow-toggle {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  padding-inline: 10px;
+  border-radius: 9px;
+  font: 600 13px var(--font-body);
+  min-height: 42px;
+}
+.workflow-toggle span { font-size: 18px; color: var(--tool-ink,var(--accent)) }
+.workflow-toggle:is(:hover,[aria-expanded=true]) { background: var(--surface-2) }
+.work-page .workflow-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px }
+.work-page .workflow-stepper { grid-column: 1/-1; grid-row: 2 }
+.work-page .workflow-layout .workflow-next { grid-column: 1/-1; grid-row: 3; justify-self: end; margin-bottom: 4px }
+.work-page .workflow-meta { font-size: 11.5px }
+@container workflow (max-width: 28rem) {
+  .work-page .workflow-layout { gap: 4px }
+  .workflow-toggle { font-size: 12px; padding-inline: 5px; gap: 3px }
+  .work-page .workflow-info { gap: 5px }
+  .work-page .workflow-meta { gap: 2px 5px }
+  .work-page .workflow-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+}
+body.script-focus-mode .script-work :is(.workflow-bar, .script-brief) { display: none }
+.work-heading,.work-intro,.work-actions,.brief-submit,.draft-guide {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.work-heading { justify-content: space-between; gap: 14px 18px }
+.work-intro { flex-wrap: nowrap; min-width: 0 }
+.work-art {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  color: var(--tool-ink);
+  background: var(--tool-wash);
+  overflow: hidden;
+  position: relative;
+}
+.work-art::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: url("/covers/studio-objects.webp") var(--crop) / 328% 201% no-repeat;
+  box-shadow: inset 0 0 0 1px #ffffff20;
+  border-radius: inherit;
+}
+.short-work { --crop: 86% bottom }
+.package-page { --crop: 14% bottom }
+.script-work { --crop: 14% top }
+.research-work { --crop: 86% top }
+.work-page :is(.work-intro,header,.package-heading) h1,
+.work-page:is(.analytics-work,.settings-work,.calendar-work) > div:first-child h1 {
+  font-size: clamp(25px,2.5vw,35px) !important;
+  letter-spacing: -.047em;
+  line-height: 1.15;
+  margin: 0;
+  color: var(--text-primary);
+}
+.work-intro p { font-size: 14px; line-height: 1.5; margin: 4px 0 0; color: var(--text-secondary) }
+.work-actions { gap: 8px }
+.work-actions .btn { min-height: 40px; font-size: 13px; padding-inline: 12px }
+.work-page :is(.short-phases,.pack-steps) {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 15px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+}
+.work-page :is(.short-phases,.pack-steps) button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 3px;
+  font: 600 14px var(--font-body);
+  border-radius: 11px;
+  min-height: 44px;
+}
+.work-page :is(.short-phases,.pack-steps) button span {
+  display: grid; place-items: center;
+  border-radius: 50%;
+  width: 22px; height: 22px;
+  font-size: 12px; background: var(--surface-3);
+}
+.work-page :is(.short-phases,.pack-steps) button[aria-current] {
+  color: var(--tool-ink);
+  border-color: color-mix(in srgb,var(--tool-color) 44%,transparent);
+  background: var(--tool-wash);
+}
+.work-page :is(.short-phases,.pack-steps) button[aria-current] span { color: #231c23; background: var(--tool-color) }
+.work-page .short-phases button:disabled { opacity: .72 }
+.work-page :is(.short-phases,.pack-steps) button:enabled:hover { border-color: var(--tool-ink) }
+.brief-layout {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  grid-template-columns: minmax(0,1.6fr) minmax(270px,1fr);
+}
+.work-brief,.brief-side,.brief-side section,.hook-options { display: grid; gap: 16px; min-width: 0; grid-template-columns: minmax(0,1fr) }
+.brief-layout .work-brief,.brief-side section,.hook-picker,.script-brief,.draft-guide {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 18px; padding: clamp(16px,2vw,26px);
+}
+.brief-side section { gap: 10px }
+.brief-side section h2,.work-brief .brief-question,.schedule-card h2,.settings-work .card h2 {
+  display: flex; align-items: center; gap: 8px;
+  color: var(--text-primary); font-weight: 650; font-size: 19px; line-height: 1.3; margin: 0; letter-spacing: -.025em;
+}
+.brief-side section h2 svg,.topic-preset small,.draft-guide svg { color: var(--tool-ink) }
+.brief-side section p,.short-duration small,.draft-guide { font-size: 14px; line-height: 1.5; color: var(--text-secondary); margin: 0 }
+.brief-side p { overflow-wrap: anywhere }
+.topic-preset {
+  display: grid; gap: 5px;
+  text-align: left; padding: 13px 14px; border: 1px solid var(--border-subtle);
+  border-radius: 12px; background: var(--surface-2);
+  color: var(--text-primary); font: 550 14px/1.45 var(--font-body); cursor: pointer;
+}
+.topic-preset small { font: 600 12px/1.4 var(--font-body) }
+.topic-preset:hover { background: var(--tool-wash); border-color: var(--tool-ink) }
+.work-brief .brief-question { margin-bottom: -5px }
+.work-brief input:not([type="checkbox"]),.work-brief select,.schedule-fields .input,.research-form .input {
+  width: 100%; min-width: 0; max-width: 100%; min-height: 46px; padding: 8px 12px;
+  border-radius: 11px; border: 1px solid var(--border-light); background: var(--surface-2);
+  font: 500 14px/1.4 var(--font-body); color: var(--text-primary);
+}
+.work-brief :is(#short-topic,#script-topic) { min-height: 50px; font-size: 16px !important }
+.work-brief :is(button,input,select):focus-visible,.workflow-toggle:focus-visible,.topic-preset:focus-visible,
+.work-page summary:focus-visible,.schedule-fields .input:focus-visible {
+  outline: 2px solid var(--tool-ink,var(--accent)) !important; outline-offset: 3px;
+}
+.brief-options,.schedule-fields {
+  display: grid; gap: 14px; grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.brief-options label,.schedule-fields label,.short-duration legend {
+  display: grid; gap: 7px; font-size: 14px !important;
+  font-weight: 600 !important; color: var(--text-secondary) !important; text-transform: none !important;
+}
+.short-duration { min-width: 0; border: 0; padding: 0; margin: 0 }
+.short-duration > div { display: grid; grid-template-columns: repeat(4,1fr); gap: 7px; margin-block: 8px }
+.short-duration button {
+  min-height: 44px; font: 650 15px var(--font-body); color: var(--text-secondary);
+  border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer;
+}
+.short-duration button:is(:hover,[aria-pressed=true]) { background: var(--tool-wash); color: var(--tool-ink); border-color: var(--tool-ink) }
+.brief-check { display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 36px; font-size: 14px }
+.brief-check input { width: 18px; height: 18px; accent-color: var(--accent) }
+.brief-submit { border-top: 1px solid var(--border); padding-top: 16px }
+.brief-submit .btn,.schedule-fields button,.research-form button,.brief-options button { min-height: 44px }
+.hook-picker { padding: 0 }
+.hook-picker summary { display: flex; align-items: center; gap: 12px; padding: 16px; cursor: pointer }
+.hook-picker summary > span:first-of-type { flex: 1; line-height: 1.5; font-size: 15px; overflow-wrap: anywhere }
+.hook-picker summary strong { display: block; font-size: 13px; color: var(--tool-ink) }
+.hook-picker summary > :is(svg,span:last-child) { color: var(--tool-ink); font-size: 13px; font-weight: 600 }
+.hook-options { padding: 0 14px 14px; gap: 8px }
+.shot-controls [role="tablist"] { width: 100%; display: grid !important; grid-template-columns: repeat(4,minmax(0,1fr)) }
+.shot-controls [role="tab"] { min-height: 40px; justify-content: center; padding: 4px !important; gap: 5px !important }
+.script-brief { padding: 0 }
+.script-brief summary { padding: 16px 20px; cursor: pointer; color: var(--tool-ink); font-weight: 650 }
+.script-brief summary small { font-weight: 500; color: var(--text-secondary); margin-left: 10px }
+.script-brief .work-brief { padding: 18px 20px; border-top: 1px solid var(--border) }
+.script-brief #script-topic { margin-top: 12px }
+.draft-guide { padding: 14px 18px; flex-wrap: nowrap }
+.draft-guide svg { flex: none }
+
+.schedule-card { display: grid; gap: 16px; padding: 20px }
+.schedule-fields { grid-template-columns: minmax(0,1fr) auto auto auto auto; align-items: end }
+.schedule-fields .input { min-width: 0 !important; width: 100% !important }
+.schedule-fields label { min-width: 0 }
+.calendar-work .card h2,.settings-work .card h2,.analytics-work .card h2,.plan-work section h2,.work-page .pack-guide h2,.research-work .research-starters h2 {
+  font-size: clamp(18px,1.5vw,22px) !important;
+  color: var(--tool-ink);
+  letter-spacing: -.025em;
+}
+.settings-work .reset-zone { border-color: color-mix(in srgb,var(--accent-red) 45%,var(--border)) }
+.settings-work .card .btn { min-height: 42px }
+.plan-work nav[aria-label="Idea to Video steps"] { grid-template-columns: repeat(4,minmax(0,1fr)) !important }
+.plan-work nav[aria-label="Idea to Video steps"] button { overflow-wrap: anywhere; font-size: 14px !important }
+.plan-work nav button[aria-current=step] { background: var(--tool-wash) !important; border-color: var(--tool-ink) !important; color: var(--tool-ink) !important }
+.research-work .research-starters button { text-align: left; min-height: 48px; padding: 12px 16px; border-radius: 13px }
+.research-work .research-starters button:hover { border-color: var(--tool-ink); background: var(--tool-wash) }
+.research-work .research-starters button span { color: var(--tool-ink) }
+.creator-profile .profile-columns section h2 { font-size: 19px; letter-spacing: -.025em }
+.creator-profile .voice-summary { background: linear-gradient(115deg,var(--select-dim),transparent),var(--surface-1) }
+.creator-profile .voice-summary h2 { color: var(--select-ink) }
+.creator-profile .profile-heading nav button { min-height: 44px }
+.chat-container .chat-prompts { display: grid !important; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)) }
+.chat-container .chat-prompts button { text-align: left; min-height: 48px; border-radius: 13px !important; font-size: 14px !important; color: var(--text-primary) !important }
+.chat-container .chat-prompts button svg { flex: none; color: var(--select-ink) }
+.chat-container .chat-prompts button:hover { border-color: var(--select-border) !important; background: var(--select-dim) !important }
+.chat-container .chat-message-bubble { line-height: 1.6; max-width: min(100%,72ch) }
+@media (min-width: 1280px) {
+  .plan-work nav[aria-label="Idea to Video steps"] { grid-template-columns: repeat(8,minmax(0,1fr)) !important }
+}
+@media (max-width: 1170px) {
+  .schedule-fields { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .schedule-fields label:first-child { grid-column: 1 / -1 }
+  .schedule-fields .btn { grid-column: 1 / -1; justify-self: start }
+}
+@media (max-width: 1080px) {
+  .brief-layout { grid-template-columns: minmax(0,1fr) }
+  .short-work .shorts-studio-grid { grid-template-columns: minmax(0,1fr) }
+  .short-work .shorts-phone-col { position: static; width: min(100%,360px); margin-inline: auto }
+}
+@media (max-width: 700px) {
+  .app-content > .work-page { gap: 14px !important }
+  .work-intro { align-items: flex-start; gap: 10px }
+  .work-art { width: 42px; height: 42px; border-radius: 12px }
+  .work-intro p { font-size: 13px }
+  .work-actions { display: grid; width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px }
+  .work-actions .btn { font-size: 12px !important; white-space: normal; min-height: 42px; padding: 6px; justify-content: center }
+  .work-page :is(.short-phases,.pack-steps) button { font-size: 12px; gap: 4px; white-space: nowrap; padding-inline: 0 }
+  .work-page :is(.short-phases,.pack-steps) button span { width: 17px; height: 17px; font-size: 10px }
+  .brief-options,.script-brief .brief-options { grid-template-columns: minmax(0,1fr); gap: 12px }
+  .brief-submit .btn { width: 100%; justify-content: center }
+  .script-brief summary small { display: block; margin: 5px 0 0 17px }
+  .script-brief .work-brief { padding: 14px }
+  .hook-picker summary { flex-wrap: wrap; gap: 8px; padding: 12px }
+  .hook-picker summary > span:first-of-type { flex-basis: 80% }
+  .hook-picker summary > span:last-child { margin-left: 26px }
+  .shot-controls [role="tablist"] { grid-template-columns: 1fr 1fr }
+  .research-form .input,.research-form .btn { width: 100% !important; justify-content: center }
+  .schedule-fields { grid-template-columns: 1fr 1fr }
+  .schedule-fields label:last-of-type, .schedule-fields .btn { grid-column: 1/-1; width: 100%; justify-content: center }
+  .plan-work nav[aria-label="Idea to Video steps"] { grid-template-columns: 1fr 1fr !important }
+  .chat-container .chat-prompts { grid-template-columns: 1fr 1fr }
+  .chat-container .chat-prompts button { padding: 8px !important; font-size: 12px !important }
+}
+@media (max-width: 380px) {
+  .work-page :is(.short-phases,.pack-steps) button span { display: none }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .topic-preset, .short-duration button { transition: background-color .18s ease, border-color .18s ease }
+  .hook-picker[open] .hook-options, .script-brief[open] .work-brief, .work-page .workflow-stepper, .work-page .brief-layout {
+    animation: studio-open .22s ease-out;
+  }
+}
+
+.analytics-key { color: var(--text-secondary); font-size: 14px }
+.analytics-key summary { padding: 10px 0; cursor: pointer }
+.analytics-key summary:hover { color: var(--tool-ink) }
+.plan-picker, .short-work .jump-preview { display: none }
+.short-work .shorts-studio-grid > [role=region] { scroll-margin-top: calc(var(--topbar-height) + 14px) }
+@media (max-width:1080px) {
+  .short-work .jump-preview { display: inline-flex; min-height: 40px; justify-content: center }
+}
+@media (max-width:768px) {
+  .chat-container .chat-prompts { grid-template-columns: repeat(2,minmax(0,1fr)); overflow: visible }
+  .chat-container .chat-prompts button { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.3 }
+  .plan-work nav[aria-label="Idea to Video steps"] { display: none !important }
+  .plan-picker { display: grid; gap: 6px; font-size: 14px; color: var(--text-secondary) }
+  .plan-picker select { min-height: 44px }
+  .short-work .brief-options { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+  .short-work .brief-options select { font-size: 13px; padding-inline: 6px }
+  .short-work .work-brief { gap: 12px }
+  .short-work .brief-submit { padding-top: 10px }
+  .short-work .brief-submit .btn-secondary { display: none }
+  .short-work .shorts-studio-grid > div:first-child { gap: 12px !important }
+  .shot-controls { padding: 10px !important; gap: 8px !important }
+}
+@media (max-width: 390px) {
+  .short-work .work-intro p { font-size: 12px }
+  .short-work .brief-options select { font-size: 12px }
+}

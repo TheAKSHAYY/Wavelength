@@ -40,6 +40,38 @@ export const suggestLimiter = rateLimit({
   message: { error: "Suggestion rate limit reached. Please slow down." },
 });
 
+export const imageLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 15,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Image generation rate limit reached. Please wait a minute and retry." },
+});
+
+export const exportLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Export rate limit reached. Please wait a moment and retry." },
+});
+
+export const stateLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 120,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many workspace sync requests. Please wait a moment." },
+});
+
+export const analyticsLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 20,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Analytics rate limit reached. Please try again in a minute." },
+});
+
 export function securityHeaders(_req: Request, res: Response, next: NextFunction) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");

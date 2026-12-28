@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from "react";
-import { Send, Sparkles, Bot, User as UserIcon, BookOpen, Lightbulb, Compass, Wand2, Trash2 } from "lucide-react";
+import { Send, Sparkles, Bot, User as UserIcon, BookOpen, Lightbulb, Compass, Wand2, Scissors, Trash2 } from "lucide-react";
 import { api } from "../lib/client";
 import { projectPreferences } from "../lib/creator";
 import { defaultLanguage } from "../lib/language";
@@ -19,12 +19,12 @@ interface SuggestedPrompt {
 }
 
 const SUGGESTED_PROMPTS: SuggestedPrompt[] = [
-  { icon: Sparkles, label: "Make Hook Stronger", prompt: "How can I rewrite the opening hook to create stronger curiosity and stakes in the first 3 seconds?" },
-  { icon: Wand2, label: "Make More Conversational", prompt: "Rewrite this segment to sound completely conversational and natural for my audience with zero corporate cliches." },
-  { icon: Compass, label: "Convert to Hinglish", prompt: "Rewrite this script section in natural Hinglish for my audience." },
-  { icon: Lightbulb, label: "Turn This Into B-Roll", prompt: "Suggest 3 visual b-roll and screen recording cues that support this point without showing talking head." },
-  { icon: BookOpen, label: "Create 3 Variations", prompt: "Generate 3 different creative angles and title variations for this video idea." },
-  { icon: Trash2, label: "Shorten This Scene", prompt: "Tighten this scene down by 30% while preserving the core insight." },
+  { icon: Sparkles, label: "Improve my hook", prompt: "How can I rewrite the opening hook to create stronger curiosity and stakes in the first 3 seconds?" },
+  { icon: Wand2, label: "Sound natural", prompt: "Rewrite this segment to sound completely conversational and natural for my audience with zero corporate cliches." },
+  { icon: Compass, label: "Use Hinglish", prompt: "Rewrite this script section in natural Hinglish for my audience." },
+  { icon: Lightbulb, label: "Suggest B-roll", prompt: "Suggest 3 visual b-roll and screen recording cues that support this point without showing talking head." },
+  { icon: BookOpen, label: "Try three angles", prompt: "Generate 3 different creative angles and title variations for this video idea." },
+  { icon: Scissors, label: "Shorten a scene", prompt: "Tighten this scene down by 30% while preserving the core insight." },
 ];
 
 function FormattedContent({ text }: { text: string }) {
@@ -128,7 +128,7 @@ export default function Chat() {
     {
       id: "1",
       role: "ai",
-      content: "Hi, I'm your **Wavelength Pre-Production Collaborator**. I can help you strengthen retention hooks, convert scripts to natural Hinglish, generate b-roll cues, and audit titles. What are you working on?",
+      content: "What are you making? Share a topic or paste a few lines to get started.",
       timestamp: new Date(),
     },
   ]);
@@ -214,9 +214,9 @@ export default function Chat() {
         }}
       >
         <div>
-          <h2 style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 700, margin: 0 }}>AI Assistant</h2>
+          <h1 style={{ fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 700, margin: 0 }}>AI Copilot</h1>
           <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-            Ask anything about your data, trends, or content strategy
+            Pick a prompt, add your draft or topic, then send.
           </p>
         </div>
         {messages.length > 1 && (

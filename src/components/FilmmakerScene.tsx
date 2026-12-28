@@ -72,6 +72,16 @@ export default function FilmmakerScene() {
             ))}
           </svg>
         </div>
+        <svg className="scene-flock" viewBox="0 0 120 54" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M4 32q8-1 13 6q4-9 14-11" />
+          <path d="M44 12q11 1 15 9q6-11 17-12" />
+          <path d="M91 38q7 0 11 5q3-6 11-8" />
+        </svg>
+        <div className="scene-track">
+          {Array.from({ length: 48 }, (_, i) => (
+            <i key={i} style={{ height: 4 + Math.round(19 * Math.abs(Math.sin(i * .32) * Math.cos(i * 1.9))) }} />
+          ))}
+        </div>
       </div>
       <button
         className="sunset-toggle"

@@ -91,7 +91,7 @@ button, input, select, textarea {
 }
 
 ::selection {
-  background: rgba(255, 107, 74, 0.35);
+  background: var(--accent-dim);
   color: var(--text-primary);
 }
 
@@ -132,19 +132,10 @@ button, input, select, textarea {
   min-height: 100dvh;
   flex-direction: column;
   background-color: var(--bg);
-  background-image:
-    radial-gradient(ellipse 64% 38% at 50% -12%, rgba(255, 107, 74, 0.08), transparent 64%),
-    radial-gradient(ellipse 46% 32% at 92% 4%, rgba(45, 212, 191, 0.07), transparent 66%),
-    radial-gradient(rgba(255, 255, 255, 0.042) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 26px 26px;
 }
 
 [data-theme="light"] .app-main {
-  background-image:
-    radial-gradient(ellipse 64% 38% at 50% -12%, rgba(255, 107, 74, 0.07), transparent 64%),
-    radial-gradient(ellipse 46% 32% at 92% 4%, rgba(15, 118, 110, 0.06), transparent 66%),
-    radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 26px 26px;
+  background-color: var(--bg);
 }
 
 .app-content {
@@ -159,9 +150,9 @@ button, input, select, textarea {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(2, 4, 18, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(10, 9, 8, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 /* ── Project Workflow Stepper Bar ─────────────────────────────────────────── */
@@ -260,15 +251,13 @@ button, input, select, textarea {
   gap: 10px;
   min-height: var(--topbar-height);
   padding: 0 clamp(12px, 2vw, 24px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(11, 11, 15, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg);
 }
 
 [data-theme="light"] .topbar {
   border-bottom-color: var(--border);
-  background: rgba(245, 245, 247, 0.84);
+  background: var(--bg);
 }
 
 .topbar-search {
@@ -776,9 +765,9 @@ button, input, select, textarea {
   gap: 10px;
   padding: 12px 16px;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(248, 113, 113, 0.25);
+  border: 1px solid var(--accent-red-border);
   background: var(--accent-red-dim);
-  color: #fecdd3;
+  color: var(--text-primary);
 }
 
 /* ── Loader / Spinner ─────────────────────────────────────────────────────── */
@@ -850,14 +839,14 @@ button, input, select, textarea {
 .btn-primary {
   background: var(--accent);
   color: var(--accent-foreground);
-  border-color: var(--accent);
-  box-shadow: 0 3px 12px rgba(255, 107, 74, 0.22);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  box-shadow: 0 5px 18px rgba(255, 107, 74, 0.32);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 /* Selection State — Complementary Teal: TOGGLE / FILTER / ACTIVE OPTION */
@@ -901,8 +890,11 @@ button, input, select, textarea {
 
 .btn-danger {
   background: var(--accent-red);
-  color: #0B0B0F;
-  border-color: var(--accent-red);
+  color: #180b0a;
+  border-color: transparent;
+}
+[data-theme="light"] .btn-danger {
+  color: #fffbf6;
 }
 
 .btn-link {
@@ -969,19 +961,17 @@ select:focus {
 /* ── Dropdowns ────────────────────────────────────────────────────────────── */
 .dropdown-popover,
 .card.dropdown-popover {
-  position: absolute !important;
-  top: calc(100% + 10px) !important;
-  right: 0 !important;
-  left: auto !important;
-  min-width: 280px !important;
-  max-width: calc(100vw - 24px) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius-lg) !important;
-  background: var(--surface-1) !important;
-  box-shadow: var(--shadow-xl) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  z-index: 90 !important;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: auto;
+  min-width: 280px;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-lg);
+  z-index: 90;
 }
 
 .dropdown-menu-item {
@@ -1095,10 +1085,10 @@ select:focus {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(2, 4, 18, 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  animation: backdropIn 0.22s var(--ease-out);
+  background: rgba(10, 9, 8, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: backdropIn 0.18s var(--ease-out);
 }
 
 @keyframes backdropIn {
@@ -1152,9 +1142,9 @@ select:focus {
   align-items: flex-start;
   justify-content: center;
   padding-top: clamp(60px, 12vh, 120px);
-  background: rgba(2, 4, 18, 0.65);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(10, 9, 8, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   animation: backdropIn 0.18s var(--ease-out);
 }
 
@@ -1217,8 +1207,8 @@ select:focus {
 
 .cmd-item:hover,
 .cmd-item.selected {
-  background: var(--accent-primary-dim);
-  border-color: rgba(255, 107, 74, 0.2);
+  background: var(--accent-dim);
+  border-color: var(--accent-border);
   color: var(--text);
 }
 
@@ -1452,14 +1442,14 @@ select:focus {
   max-width: 320px;
   margin: 0 auto;
   aspect-ratio: 9 / 16;
-  background: #0B0B0F;
-  border: 2px solid var(--border);
+  background: var(--canvas-neutral);
+  border: 2px solid var(--border-light);
   border-radius: 36px;
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-lg);
 }
 
 .shorts-phone-island {
@@ -1494,7 +1484,7 @@ select:focus {
   left: 10px;
   right: 64px;
   border: 1px dashed var(--accent);
-  background: rgba(255, 107, 74, 0.04);
+  background: var(--accent-dim);
   pointer-events: none;
   z-index: 10;
   display: flex;
@@ -1596,6 +1586,96 @@ select:focus {
   color: #000000;
   font-size: 11px;
   font-weight: 700;
+}
+
+.shorts-studio-grid .shorts-scene-layer {
+  position: relative;
+  z-index: 15;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: 58px 72px 110px 16px;
+}
+
+.shorts-yt-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.35;
+}
+
+.shorts-yt-audio {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.teleprompter-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: var(--bg-rail);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  padding: clamp(16px, 3vw, 28px);
+}
+
+.teleprompter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.teleprompter-eyeline {
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--accent-border);
+  text-align: center;
+}
+
+.teleprompter-eyeline-label {
+  font: 600 10.5px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.teleprompter-body,
+.teleprompter-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  max-width: 72ch;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 8px 80px;
+}
+
+.teleprompter-text {
+  line-height: 1.75;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+.prompter-font-sm { font-size: 20px; }
+.prompter-font-md { font-size: 26px; }
+.prompter-font-lg { font-size: 34px; }
+
+.teleprompter-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 
 .shorts-yt-title {

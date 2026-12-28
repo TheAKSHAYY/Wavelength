@@ -19,6 +19,7 @@ import { useStore } from "../lib/store";
 import { ErrorBanner } from "../components/SharedUI";
 import { Tabs } from "../components/ui";
 import ProjectWorkflowBar from "../components/ProjectWorkflowBar";
+import EvidenceGapPanel from "../components/EvidenceGapPanel";
 import CreatorNote from "../components/CreatorNote";
 import { projectPreferences } from "../lib/creator";
 import { defaultLanguage, LANGUAGE_OPTIONS, type OutputLanguage } from "../lib/language";
@@ -219,7 +220,7 @@ export default function ResearchPage() {
   };
 
   return (
-    <div className="page-enter" style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 1200, margin: "0 auto", paddingBottom: 60 }}>
+    <div className="page-enter work-page research-work" style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 1200, margin: "0 auto", paddingBottom: 60 }}>
       {/* Workflow Stepper Bar (if active project) */}
       <ProjectWorkflowBar
         currentPhase="research"
@@ -228,22 +229,17 @@ export default function ResearchPage() {
       />
 
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
-        <div>
-          <h1 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 700, margin: "0 0 4px 0" }}>
-            {CANONICAL_LABELS.research}
-          </h1>
-          <p style={{ fontSize: 13.5, color: "var(--text-secondary)", margin: 0 }}>
-            Enter a topic to find viewer questions and plan your next video.
-          </p>
+      <header className="work-heading">
+        <div className="work-intro">
+          <span className="work-art" aria-hidden="true"><Search /></span>
+          <div><h1>Find video ideas</h1><p>Explore viewer questions, then pick an angle for your video.</p></div>
         </div>
-      </div>
-
+      </header>
       <ErrorBanner detail={errorDetail} error={error} onRetry={() => analyzeTopic()} onDismiss={clearError} />
 
       {/* Topic Input Bar */}
       <div
-        className="card"
+        className="card research-form"
         style={{
           padding: "clamp(16px, 3vw, 22px)",
           background: "var(--surface)",
@@ -276,11 +272,11 @@ export default function ResearchPage() {
           >
             {loading ? (
               <>
-                <Loader2 size={15} className="spin" /> Analyzing Signals…
+                <Loader2 size={15} className="spin" /> Finding ideas…
               </>
             ) : (
               <>
-                <Sparkles size={15} /> Analyze Topic
+                <Sparkles size={15} /> Find ideas
               </>
             )}
           </button>
@@ -306,8 +302,8 @@ export default function ResearchPage() {
             className="card"
             style={{
               padding: "clamp(18px, 3vw, 24px)",
-              background: "radial-gradient(ellipse at 90% 0%, rgba(255, 107, 74, 0.06) 0%, var(--surface) 80%)",
-              border: "1px solid rgba(255, 107, 74, 0.25)",
+              background: "var(--surface-1)",
+              border: "1px solid var(--accent-border)",
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
@@ -345,8 +341,8 @@ export default function ResearchPage() {
               </div>
             </div>
 
-            <div style={{ marginTop: 14, padding: "12px 14px", background: "rgba(52, 211, 153, 0.08)", border: "1px solid rgba(52, 211, 153, 0.25)", borderRadius: "var(--radius-md)" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-mint, #34d399)", textTransform: "uppercase", marginBottom: 2 }}>
+            <div style={{ marginTop: 14, padding: "12px 14px", background: "var(--accent-mint-dim)", border: "1px solid var(--accent-mint-border)", borderRadius: "var(--radius-md)" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-mint)", textTransform: "uppercase", marginBottom: 2 }}>
                 Key Content Opportunity
               </div>
               <div style={{ fontSize: 13, color: "var(--text-primary)", lineHeight: 1.5 }}>
@@ -716,6 +712,8 @@ export default function ResearchPage() {
           )}
         </div>
       )}
+
+      <EvidenceGapPanel />
     </div>
   );
 }

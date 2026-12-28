@@ -48,7 +48,7 @@
   content: "";
   inline-size: 26px;
   block-size: 2px;
-  background: #ff8148;
+  background: var(--accent);
 }
 .profile-identity {
   display: grid;
@@ -176,10 +176,8 @@
 .profile-columns .card {
   min-width: 0;
   padding: clamp(16px, 2.4cqi, 28px);
-  background: linear-gradient(120deg, var(--studio-light) -70%, transparent 46%), var(--surface-1);
-  transition:
-    border-color var(--transition-base),
-    box-shadow var(--transition-base);
+  background: var(--surface-1);
+  transition: border-color var(--transition-base);
 }
 .profile-columns .card:focus-within {
   border-color: var(--select-border);
@@ -438,16 +436,20 @@ a.profile-link:hover,
 .profile-editor {
   display: flex;
   flex-direction: column;
+  width: 100%;
   background: var(--surface-1);
   border-radius: 18px;
   border: 1px solid var(--border);
-  max-height: calc(100dvh - 32px);
+  max-height: min(680px, calc(100dvh - 36px));
   overflow: hidden;
   box-shadow: var(--shadow-xl);
 }
 .profile-editor header,
 .profile-editor footer {
   padding: 14px 24px;
+  background: var(--surface-1);
+  position: relative;
+  z-index: 2;
 }
 .profile-editor header {
   border-bottom: 1px solid var(--border);
@@ -460,11 +462,39 @@ a.profile-link:hover,
 .profile-editor footer p {
   flex-basis: 100%;
 }
-.profile-editor fieldset {
-  padding: 22px 24px;
-  overflow: auto;
-  overscroll-behavior: contain;
+.profile-editor-body {
+  flex: 1 1 auto;
   min-height: 0;
+  padding: 20px 18px 20px 24px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb-strong, var(--scroll-thumb)) transparent;
+}
+.profile-editor-body::-webkit-scrollbar {
+  width: 9px;
+}
+.profile-editor-body::-webkit-scrollbar-track {
+  background: var(--surface-2);
+  border-radius: 999px;
+  margin-block: 8px;
+}
+.profile-editor-body::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb-strong, var(--scroll-thumb));
+  border-radius: 999px;
+  border: 2px solid var(--surface-2);
+}
+.profile-editor-body::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+.profile-editor fieldset {
+  padding: 0;
+  overflow: visible;
+  min-height: auto;
+}
+.profile-form select.input {
+  padding-inline-end: 36px;
 }
 .profile-pair {
   display: grid;
@@ -518,12 +548,14 @@ a.profile-link:hover,
 .profile-editor :is(header, footer) {
   flex-shrink: 0;
 }
-.profile-editor fieldset {
-  flex: 1 1 auto;
-}
 .profile-editor textarea {
   field-sizing: content;
-  max-height: min(36dvh, 18rem);
+  min-height: 96px;
+  max-height: min(30dvh, 220px);
+  padding: 12px 14px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  resize: vertical;
 }
 @container profile (max-width: 47rem) {
   .profile-identity {
@@ -593,8 +625,8 @@ a.profile-link:hover,
   }
 }
 @media (max-width: 620px) {
-  .profile-editor fieldset {
-    padding: 16px;
+  .profile-editor-body {
+    padding: 16px 12px 16px 16px;
   }
   .profile-editor header,
   .profile-editor footer {
@@ -616,7 +648,7 @@ a.profile-link:hover,
   .profile-editor footer {
     padding-block: 6px;
   }
-  .profile-editor fieldset {
+  .profile-editor-body {
     padding-block: 12px;
   }
 }

@@ -21,7 +21,9 @@ export default defineConfig({
       // Forward API calls to the local Express backend, which holds the OpenAI key.
       "/api": {
         target: `http://127.0.0.1:${backendPort}`,
-        changeOrigin: true,
+        // Preserve browser Host so same-origin CSRF checks pass on 127.0.0.1,
+        // fallback Vite ports, and LAN IPs without weakening server security.
+        changeOrigin: false,
       },
     },
   },

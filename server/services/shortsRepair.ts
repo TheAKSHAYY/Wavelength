@@ -9,7 +9,8 @@ export async function repairShortsBlueprint(
   blueprint: Omit<ShortsBlueprintOutput, "qualityAssessment">,
   issues: QualityIssue[],
   duration: ShortsDuration,
-  prefs: CreatorPreferences = {}
+  prefs: CreatorPreferences = {},
+  opts?: { signal?: AbortSignal; deadline?: number }
 ): Promise<Omit<ShortsBlueprintOutput, "qualityAssessment">> {
   const problemsList = issues
     .map((iss, i) => `${i + 1}. [${iss.type}] ${iss.message}`)
@@ -35,6 +36,9 @@ Return repaired JSON with "fullVoiceover" and "timeline".`;
     temperature: 0.4,
     maxTokens: 2800,
     jsonMode: true,
+    signal: opts?.signal,
+    deadline: opts?.deadline,
+    task: "shorts-repair",
   });
 
   const parsed = parseLLMJson<Record<string, any>>(aiResult.text, "Shorts Repair");

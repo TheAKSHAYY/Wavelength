@@ -1,6 +1,6 @@
 import { useTheme, setTheme } from "../lib/theme";
 import StudioDialog from "./StudioDialog";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../lib/store";
 import CreatorAvatar from "./CreatorAvatar";
@@ -14,6 +14,9 @@ import {
   Moon,
   Settings,
   User,
+  Check,
+  AlertTriangle,
+  WifiOff,
 } from "lucide-react";
 
 import { allNavItems } from "../lib/nav";
@@ -41,7 +44,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: "notif-2",
     title: "Title & Thumbnail Studio",
-    message: "Pair 10 psychological title formulas with live feed previews and baked thumbnail exports.",
+    message: "Pair 6 distinct title angles with live feed previews and baked thumbnail exports.",
     time: "Ready",
     read: false,
     type: "ai",
@@ -59,14 +62,37 @@ function loadSavedNotifications(): NotificationItem[] {
   }
 }
 
+function saveNotifications(items: NotificationItem[]) {
+  try {
+    localStorage.setItem("wavelength_notifications", JSON.stringify(items));
+  } catch {
+    // Storage may be disabled in private browsing contexts.
+  }
+}
+
 const cmdItems = allNavItems;
 
-export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
+export default function TopNav({
+  onMenuClick,
+  createOpen: controlledCreateOpen,
+  onCreateOpenChange,
+  online = true,
+}: {
+  onMenuClick: () => void;
+  createOpen?: boolean;
+  onCreateOpenChange?: (open: boolean) => void;
+  online?: boolean;
+}) {
   const navigate = useNavigate();
-  const { user, logout, createProject, setCurrentProject, saveStatus } = useStore();
+  const { user, logout, createProject, setCurrentProject, saveStatus, saveConflict, retrySave } = useStore();
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [localCreateOpen, setLocalCreateOpen] = useState(false);
+  const createModalOpen = controlledCreateOpen ?? localCreateOpen;
+  const setCreateModalOpen = useCallback((next: boolean) => {
+    setLocalCreateOpen(next);
+    onCreateOpenChange?.(next);
+  }, [onCreateOpenChange]);
   const theme = useTheme();
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -133,7 +159,7 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [cmdOpen]);
+  }, [cmdOpen, setCreateModalOpen]);
 
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -156,12 +182,12 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
   const markAllRead = () => {
     const updated = notifications.map((n) => ({ ...n, read: true }));
     setNotifications(updated);
-    localStorage.setItem("wavelength_notifications", JSON.stringify(updated));
+    saveNotifications(updated);
   };
 
   const clearNotifications = () => {
     setNotifications([]);
-    localStorage.setItem("wavelength_notifications", JSON.stringify([]));
+    saveNotifications([]);
   };
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -197,49 +223,56 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
         </button>
 
         <div className="topbar-actions" style={{ position: "relative" }}>
-          {/* Honest live workspace save indicator */}
-          {saveStatus !== "idle" && (
+          {/* Honest live workspace save & connection indicator */}
+          {(!online || saveStatus !== "idle") && (
             <div
-              className="hide-on-mobile"
+              className="hide-on-mobile topbar-save-pill"
+              data-status={!online ? "offline" : saveStatus}
               role="status"
               aria-live="polite"
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 11.5,
-                padding: "4px 10px",
-                borderRadius: "var(--radius-full)",
-                background: "var(--surface-2)",
-                border: "1px solid var(--border)",
-                color:
-                  saveStatus === "error"
-                    ? "var(--accent-red)"
-                    : saveStatus === "saved"
-                      ? "var(--accent-mint)"
-                      : "var(--text-secondary)",
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-              }}
               title={
-                saveStatus === "error"
-                  ? "Workspace auto-sync failed — check error banner above."
-                  : "Workspace draft state syncs automatically to your account database. Use Save Blueprint inside studios to attach a draft to a project."
+                !online
+                  ? "You are offline. Changes stay in this tab until connection returns."
+                  : saveStatus === "error"
+                    ? "Workspace sync failed — check the alert banner above."
+                    : "Your workspace syncs automatically to your account."
               }
             >
-              {saveStatus === "saving" && <Loader2 size={11} className="spin" aria-hidden="true" />}
-              {saveStatus === "saving"
-                ? "Auto-saving…"
-                : saveStatus === "saved"
-                  ? "Auto-saved"
-                  : "Sync failed"}
+              {!online ? (
+                <>
+                  <WifiOff size={12} aria-hidden="true" /> Offline
+                </>
+              ) : saveStatus === "saving" ? (
+                <>
+                  <Loader2 size={12} className="spin" aria-hidden="true" /> Saving…
+                </>
+              ) : saveStatus === "saved" ? (
+                <>
+                  <Check size={12} aria-hidden="true" /> Saved
+                </>
+              ) : saveConflict ? (
+                <>
+                  <AlertTriangle size={12} aria-hidden="true" /> Review conflict
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void retrySave()}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "none", border: 0, color: "inherit", font: "inherit", padding: 0, cursor: "pointer" }}
+                  title="Sync failed — click to retry saving your workspace"
+                >
+                  <AlertTriangle size={12} aria-hidden="true" /> Retry save
+                </button>
+              )}
             </div>
           )}
 
-          {/* Unified New Video Project Button */}
+          {/* Mobile New Project trigger (desktop uses quiet sidebar button) */}
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-            aria-label="New Project" className="btn btn-secondary topbar-create"
+            aria-label="New Project"
+            className="btn btn-secondary topbar-create show-on-mobile"
             style={{
               padding: "6px 14px",
               fontSize: "var(--text-xs, 12px)",
@@ -275,6 +308,7 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
                 setProfileOpen(false);
               }}
               aria-label="Notifications"
+              aria-expanded={notifOpen}
               title="System Notifications"
               style={{ position: "relative" }}
             >
@@ -286,18 +320,11 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
               <div
                 className="dropdown-popover"
                 style={{
-                  position: "absolute",
-                  top: "calc(100% + 8px)",
-                  right: 0,
-                  left: "auto",
                   width: 320,
-                  minWidth: 300,
-                  maxWidth: "calc(100vw - 24px)",
                   padding: 16,
                   display: "flex",
                   flexDirection: "column",
                   gap: 10,
-                  zIndex: 500,
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -331,21 +358,14 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
                   {notifications.map((n) => (
                     <div
                       key={n.id}
-                      style={{
-                        padding: "10px 12px",
-                        borderRadius: "var(--radius-sm)",
-                        background: n.read ? "var(--surface-2)" : "rgba(255, 107, 74, 0.08)",
-                        border: n.read ? "1px solid var(--border)" : "1px solid rgba(255, 107, 74, 0.25)",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 3,
-                      }}
+                      className="notif-item"
+                      data-unread={!n.read}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <span style={{ fontSize: 12, fontWeight: 700, color: "var(--text-primary)" }}>{n.title}</span>
                         <span style={{ fontSize: 10.5, color: "var(--text-dim)" }}>{n.time}</span>
                       </div>
-                      <div style={{ fontSize: 11.5, color: "var(--text-secondary)", lineHeight: 1.35 }}>{n.message}</div>
+                      <div style={{ fontSize: 11.5, color: "var(--text-secondary)", lineHeight: 1.4 }}>{n.message}</div>
                     </div>
                   ))}
                 </div>
@@ -363,8 +383,8 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
               }}
               style={{
                 cursor: "pointer",
-                background: user?.avatar_color || undefined,
-                color: "#fff",
+                background: user?.avatar_color || "var(--accent)",
+                color: "var(--accent-foreground)",
                 fontWeight: 700,
               }}
               title={user?.email || "Creator Profile"}
@@ -376,28 +396,27 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
               <div
                 className="dropdown-popover"
                 style={{
-                  position: "absolute",
-                  top: "calc(100% + 8px)",
-                  right: 0,
-                  left: "auto",
                   width: 280,
-                  minWidth: 280,
-                  maxWidth: "calc(100vw - 24px)",
                   padding: 14,
                   display: "flex",
                   flexDirection: "column",
                   gap: 10,
-                  zIndex: 500,
                 }}
               >
-                <div
+                <button
+                  type="button"
                   style={{
+                    width: "100%",
                     display: "flex",
                     alignItems: "center",
                     gap: 10,
                     padding: "4px 6px 10px 6px",
+                    background: "transparent",
+                    border: "none",
                     borderBottom: "1px solid var(--border)",
                     cursor: "pointer",
+                    textAlign: "left",
+                    color: "inherit",
                   }}
                   onClick={() => {
                     setProfileOpen(false);
@@ -422,10 +441,10 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
                       {user?.name || "Creator"}
                     </div>
                     <div style={{ fontSize: 11, color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {user?.handle ? `@${user.handle}` : user?.email || "admin@wavelength.local"}
+                      {user?.handle ? `@${user.handle}` : user?.email || ""}
                     </div>
                   </div>
-                </div>
+                </button>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                   <button

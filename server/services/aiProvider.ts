@@ -1,5 +1,13 @@
 import { config, type AIProviderName } from "../config.js";
 import { isLocalhostOrigin } from "../security.js";
+import { recordAITokens } from "./aiGuard.js";
+import { logAIStage } from "./aiDiagnostics.js";
+
+export interface AITokenUsage {
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+}
 
 export interface AICompletionOptions {
   prompt: string;
@@ -9,12 +17,19 @@ export interface AICompletionOptions {
   useWebSearch?: boolean;
   jsonMode?: boolean;
   responseSchema?: Record<string, unknown>;
+  /** Shared cancellation signal from client disconnect or parent pipeline. */
+  signal?: AbortSignal;
+  /** Absolute epoch ms deadline shared across research, generation, and retries. */
+  deadline?: number;
+  /** Safe task label for stage diagnostics (never user content). */
+  task?: string;
 }
 
 export interface AICompletionResult {
   text: string;
   provider: AIProviderName;
   modelUsed?: string;
+  usage?: AITokenUsage;
 }
 
 export type AIErrorCode =
@@ -24,6 +39,9 @@ export type AIErrorCode =
   | "RATE_LIMITED"
   | "CONNECTION_REFUSED"
   | "TIMEOUT"
+  | "ABORTED"
+  | "MALFORMED_OUTPUT"
+  | "INCOMPLETE_RESPONSE"
   | "MODEL_NOT_FOUND"
   | "BAD_REQUEST"
   | "EMPTY_RESPONSE"
@@ -62,7 +80,7 @@ export class AIUnavailableError extends Error {
     this.provider = opts?.provider;
     this.recovery =
       opts?.recovery ||
-      "Check your API key, quota, or local provider status in Settings, then retry.";
+      "Keep editing your draft manually, or try again in a moment.";
     this.retryable = opts?.retryable ?? true;
     this.details = opts?.details || [];
   }
@@ -82,11 +100,93 @@ export class AIUnavailableError extends Error {
 // A "latest" alias can point at the same overloaded model as the first request.
 const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 
-const PER_PROVIDER_TIMEOUT_MS = 20_000;
-const TOTAL_BUDGET_MS = 32_000;
+const PER_PROVIDER_TIMEOUT_MS = 18_000;
+const TOTAL_BUDGET_MS = 28_000;
+const MIN_ATTEMPT_MS = 1_500;
+const RETRY_SAFETY_RESERVE_MS = 2_500;
 
 function remainingMs(deadline: number): number {
   return Math.max(0, deadline - Date.now());
+}
+
+function linkAbortSignal(parent?: AbortSignal, timeoutMs?: number): {
+  controller: AbortController;
+  cleanup: () => void;
+} {
+  const controller = new AbortController();
+  const onParentAbort = () => controller.abort();
+  if (parent?.aborted) controller.abort();
+  else parent?.addEventListener("abort", onParentAbort, { once: true });
+  const timer =
+    typeof timeoutMs === "number"
+      ? setTimeout(() => controller.abort(), Math.max(0, timeoutMs))
+      : undefined;
+  return {
+    controller,
+    cleanup: () => {
+      if (timer) clearTimeout(timer);
+      parent?.removeEventListener("abort", onParentAbort);
+    },
+  };
+}
+
+/** Parses Retry-After header (seconds or HTTP-date) into ms, or undefined if absent/invalid. */
+export function parseRetryAfterMs(headerValue: string | null | undefined): number | undefined {
+  if (!headerValue) return undefined;
+  const trimmed = headerValue.trim();
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const secs = Number(trimmed);
+    return Number.isFinite(secs) && secs >= 0 ? Math.round(secs * 1000) : undefined;
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    return Math.max(0, dateMs - Date.now());
+  }
+  return undefined;
+}
+
+async function waitTransientRetry(
+  deadline: number,
+  retryAfterMs?: number,
+  signal?: AbortSignal
+): Promise<boolean> {
+  if (signal?.aborted) return false;
+  const jitterMs = 250 + Math.floor(Math.random() * 250);
+  // Honor the full Retry-After wait instead of clamping shorter; skip retry if the remaining deadline is too short.
+  const waitMs = retryAfterMs !== undefined ? Math.max(retryAfterMs, 100) : jitterMs;
+  if (remainingMs(deadline) < waitMs + RETRY_SAFETY_RESERVE_MS) return false;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, waitMs);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+  return !signal?.aborted && remainingMs(deadline) >= MIN_ATTEMPT_MS;
+}
+
+function abortedFailure(label: string): ProviderFailure {
+  return {
+    provider: label,
+    code: "ABORTED",
+    reason: "Request cancelled before finishing.",
+    recovery: "Your draft is untouched. Edit manually or run again when ready.",
+    retryable: true,
+  };
+}
+
+function shouldRetryTransient(failure: ProviderFailure): boolean {
+  return (
+    failure.retryable &&
+    (failure.code === "RATE_LIMITED" ||
+      (failure.code === "PROVIDER_ERROR" &&
+        typeof failure.httpStatus === "number" &&
+        failure.httpStatus >= 500))
+  );
 }
 
 /** Strips any secret-like strings from provider error excerpts before logging/returning. */
@@ -127,14 +227,16 @@ export function classifyHttpFailure(
 ): ProviderFailure {
   const lower = rawBody.toLowerCase();
   const envKey = envHintForProvider(label);
+  // Keep infrastructure instructions in server warnings only — never expose env var names to creators.
+  console.warn(`[ai] ${label} HTTP ${status} (check ${envKey}${endpointHint ? ` / ${endpointHint}` : ""})`);
 
   if (status === 401 || status === 403) {
     return {
       provider: label,
       code: "AUTH_INVALID",
       httpStatus: status,
-      reason: `${label} rejected your API key (HTTP ${status}).`,
-      recovery: `Verify ${envKey} in your local .env file (check for typos or revoked keys) and restart the server.`,
+      reason: "AI writing couldn’t connect right now.",
+      recovery: "Keep editing your draft manually. If this keeps happening, ask the workspace owner to check AI access.",
       retryable: false,
     };
   }
@@ -151,8 +253,8 @@ export function classifyHttpFailure(
       provider: label,
       code: "QUOTA_EXHAUSTED",
       httpStatus: status,
-      reason: `${label} quota or credit balance is exhausted (HTTP 429).`,
-      recovery: `Add credits / wait for quota reset on ${label}, or configure FreeLLMAPI / Groq / OpenRouter in .env and set AI_PROVIDER accordingly.`,
+      reason: "Today’s AI writing allowance has run out.",
+      recovery: "You can keep editing titles, thumbnails, and scripts manually until it resets.",
       retryable: false,
     };
   }
@@ -162,8 +264,8 @@ export function classifyHttpFailure(
       provider: label,
       code: "RATE_LIMITED",
       httpStatus: status,
-      reason: `${label} temporarily rate-limited this request (HTTP 429).`,
-      recovery: "Wait 15–30 seconds and click Retry, or switch to a backup provider.",
+      reason: "Too many AI requests right now.",
+      recovery: "Wait a moment and try again, or keep editing manually.",
       retryable: true,
     };
   }
@@ -173,11 +275,8 @@ export function classifyHttpFailure(
       provider: label,
       code: "MODEL_NOT_FOUND",
       httpStatus: status,
-      reason: `${label} could not find the requested model or endpoint (HTTP 404).`,
-      recovery:
-        label === "FreeLLMAPI"
-          ? `Confirm FREELLMAPI_BASE_URL ends with /v1 (${endpointHint || "http://localhost:3001/v1"}) and set FREELLMAPI_MODEL=auto.`
-          : `Check the configured model name for ${label} in your local .env file.`,
+      reason: "AI writing isn’t available right now.",
+      recovery: "Edit your draft manually or try again later.",
       retryable: false,
     };
   }
@@ -187,8 +286,8 @@ export function classifyHttpFailure(
       provider: label,
       code: "BAD_REQUEST",
       httpStatus: status,
-      reason: `${label} rejected the request format (HTTP 400): ${sanitizeErrorSnippet(rawBody) || "bad request"}.`,
-      recovery: `Try a different model (e.g. FREELLMAPI_MODEL=auto) or simplify the input prompt.`,
+      reason: "This request couldn’t be processed.",
+      recovery: "Shorten or simplify your topic and try again.",
       retryable: false,
     };
   }
@@ -197,8 +296,8 @@ export function classifyHttpFailure(
     provider: label,
     code: "PROVIDER_ERROR",
     httpStatus: status,
-    reason: `${label} returned HTTP ${status}${rawBody ? `: ${sanitizeErrorSnippet(rawBody)}` : "."}`,
-    recovery: `Retry in a moment. If it persists, check ${label}'s status page or switch AI_PROVIDER in .env.`,
+    reason: "AI writing ran into a temporary issue.",
+    recovery: "Try again in a moment, or keep editing manually.",
     retryable: status >= 500,
   };
 }
@@ -206,8 +305,10 @@ export function classifyHttpFailure(
 export function classifyNetworkFailure(
   label: string,
   err: unknown,
-  endpointHint?: string
+  endpointHint?: string,
+  callerAborted?: boolean
 ): ProviderFailure {
+  if (callerAborted) return abortedFailure(label);
   const name = err instanceof Error ? err.name : "";
   const msg = err instanceof Error ? err.message : String(err || "");
   const causeCode =
@@ -219,8 +320,8 @@ export function classifyNetworkFailure(
     return {
       provider: label,
       code: "TIMEOUT",
-      reason: `${label} timed out before finishing the response.`,
-      recovery: "Retry with a shorter prompt or switch to a faster model (e.g. FREELLMAPI_MODEL=auto:fast).",
+      reason: "AI writing took too long to reply.",
+      recovery: "Try again once, or keep editing your draft manually.",
       retryable: true,
     };
   }
@@ -231,14 +332,12 @@ export function classifyNetworkFailure(
     msg.toLowerCase().includes("econnrefused") ||
     msg.toLowerCase().includes("fetch failed")
   ) {
+    console.warn(`[ai] ${label} unreachable${endpointHint ? ` (${endpointHint})` : ""}`);
     return {
       provider: label,
       code: "CONNECTION_REFUSED",
-      reason: `Could not reach ${label}${endpointHint ? ` (${endpointHint})` : ""}.`,
-      recovery:
-        label === "FreeLLMAPI"
-          ? `Start your local FreeLLMAPI server (default ${endpointHint || "http://localhost:3001/v1"}) or verify FREELLMAPI_BASE_URL in .env.`
-          : "Check your internet connection and verify the provider base URL in .env.",
+      reason: "Couldn’t reach AI writing right now.",
+      recovery: "Check your connection and try again, or keep editing manually.",
       retryable: true,
     };
   }
@@ -246,8 +345,8 @@ export function classifyNetworkFailure(
   return {
     provider: label,
     code: "PROVIDER_ERROR",
-    reason: `${label} request failed: ${sanitizeErrorSnippet(msg) || "network error"}.`,
-    recovery: "Retry in a moment or switch to another configured provider in .env.",
+    reason: "AI writing hit a network issue.",
+    recovery: "Try again in a moment, or keep editing manually.",
     retryable: true,
   };
 }
@@ -255,7 +354,7 @@ export function classifyNetworkFailure(
 async function callGemini(
   options: AICompletionOptions,
   deadline: number
-): Promise<{ text: string; model: string } | { failure: ProviderFailure }> {
+): Promise<{ text: string; model: string; usage?: AITokenUsage } | { failure: ProviderFailure }> {
   const modelsToTry = Array.from(
     new Set([config.geminiModel, ...GEMINI_FALLBACK_MODELS])
   );
@@ -264,26 +363,27 @@ async function callGemini(
   let lastFailure: ProviderFailure = {
     provider: "Gemini",
     code: "EMPTY_RESPONSE",
-    reason: "Gemini returned an empty response.",
-    recovery: "Retry the request or switch AI_PROVIDER in .env.",
+    reason: "AI writing returned an empty response.",
+    recovery: "Try again in a moment, or keep editing manually.",
     retryable: true,
   };
 
   for (const model of modelsToTry) {
+    if (options.signal?.aborted) return { failure: abortedFailure("Gemini") };
     const budget = Math.min(PER_PROVIDER_TIMEOUT_MS, remainingMs(deadline));
-    if (budget < 1500) {
+    if (budget < MIN_ATTEMPT_MS) {
       lastFailure = {
         provider: "Gemini",
         code: "TIMEOUT",
-        reason: "Gemini ran out of request time budget.",
-        recovery: "Retry in a moment or switch to a faster provider.",
+        reason: "AI writing ran out of time before finishing.",
+        recovery: "Try again once, or keep editing manually.",
         retryable: true,
       };
       break;
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), budget);
+    const attemptStart = Date.now();
+    const { controller, cleanup } = linkAbortSignal(options.signal, budget);
 
     try {
       const requestBody: Record<string, unknown> = {
@@ -318,10 +418,24 @@ async function callGemini(
       );
 
       if (!resp.ok) {
+        const retryAfterMs = parseRetryAfterMs(resp.headers?.get?.("retry-after"));
         const body = await resp.text();
         lastFailure = classifyHttpFailure("Gemini", resp.status, body);
-        console.warn(`Gemini [${model}] ${lastFailure.code}: ${lastFailure.reason}`);
-        if (resp.status === 401 || resp.status === 403 || resp.status === 429) {
+        logAIStage({
+          task: options.task || "completion",
+          stage: "provider_attempt",
+          durationMs: Date.now() - attemptStart,
+          provider: "gemini",
+          category: lastFailure.code,
+          httpStatus: resp.status,
+        });
+        if (resp.status === 401 || resp.status === 403) {
+          return { failure: lastFailure };
+        }
+        if (resp.status === 429) {
+          if (shouldRetryTransient(lastFailure) && (await waitTransientRetry(deadline, retryAfterMs, options.signal))) {
+            continue;
+          }
           return { failure: lastFailure };
         }
         continue;
@@ -329,6 +443,11 @@ async function callGemini(
 
       const data = (await resp.json()) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+        usageMetadata?: {
+          promptTokenCount?: number;
+          candidatesTokenCount?: number;
+          totalTokenCount?: number;
+        };
       };
       const text = (data.candidates || [])
         .flatMap((c) => c.content?.parts || [])
@@ -336,13 +455,35 @@ async function callGemini(
         .join("\n")
         .trim();
 
-      if (text) return { text, model };
+      const usage: AITokenUsage | undefined = data.usageMetadata
+        ? {
+            promptTokens: data.usageMetadata.promptTokenCount,
+            completionTokens: data.usageMetadata.candidatesTokenCount,
+            totalTokens: data.usageMetadata.totalTokenCount,
+          }
+        : undefined;
+      if (usage?.totalTokens) recordAITokens(usage.totalTokens);
+
+      logAIStage({
+        task: options.task || "completion",
+        stage: text ? "provider_attempt" : "failed",
+        durationMs: Date.now() - attemptStart,
+        provider: "gemini",
+        category: text ? "OK" : "EMPTY_RESPONSE",
+      });
+      if (text) return { text, model, usage };
     } catch (err) {
-      lastFailure = classifyNetworkFailure("Gemini", err);
-      console.warn(`Gemini [${model}] ${lastFailure.code}: ${lastFailure.reason}`);
+      lastFailure = classifyNetworkFailure("Gemini", err, undefined, options.signal?.aborted);
+      logAIStage({
+        task: options.task || "completion",
+        stage: options.signal?.aborted ? "aborted" : "provider_attempt",
+        durationMs: Date.now() - attemptStart,
+        provider: "gemini",
+        category: lastFailure.code,
+      });
       break;
     } finally {
-      clearTimeout(timeout);
+      cleanup();
     }
   }
   return { failure: lastFailure };
@@ -355,15 +496,16 @@ export async function callOpenAIStyleEndpoint(
   options: AICompletionOptions,
   deadline: number,
   label: string
-): Promise<{ text: string; modelUsed: string } | { failure: ProviderFailure }> {
+): Promise<{ text: string; modelUsed: string; usage?: AITokenUsage } | { failure: ProviderFailure }> {
+  if (options.signal?.aborted) return { failure: abortedFailure(label) };
   const budget = Math.min(PER_PROVIDER_TIMEOUT_MS, remainingMs(deadline));
-  if (budget < 1500) {
+  if (budget < MIN_ATTEMPT_MS) {
     return {
       failure: {
         provider: label,
         code: "TIMEOUT",
-        reason: `${label} ran out of request time budget.`,
-        recovery: "Retry or prioritize a faster provider via AI_PROVIDER in .env.",
+        reason: "AI writing ran out of time before finishing.",
+        recovery: "Try again once, or keep editing manually.",
         retryable: true,
       },
     };
@@ -384,9 +526,10 @@ export async function callOpenAIStyleEndpoint(
 
   const trySend = async (
     includeResponseFormat: boolean
-  ): Promise<{ text: string; modelUsed: string } | { failure: ProviderFailure; retryWithoutFormat?: boolean }> => {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), Math.min(PER_PROVIDER_TIMEOUT_MS, Math.max(1500, remainingMs(deadline))));
+  ): Promise<{ text: string; modelUsed: string; usage?: AITokenUsage } | { failure: ProviderFailure; retryWithoutFormat?: boolean; retryAfterMs?: number }> => {
+    const attemptStart = Date.now();
+    const attemptBudget = Math.min(PER_PROVIDER_TIMEOUT_MS, Math.max(MIN_ATTEMPT_MS, remainingMs(deadline)));
+    const { controller, cleanup } = linkAbortSignal(options.signal, attemptBudget);
 
     try {
       const resp = await fetch(endpointUrl, {
@@ -401,6 +544,7 @@ export async function callOpenAIStyleEndpoint(
       });
 
       if (!resp.ok) {
+        const retryAfterMs = parseRetryAfterMs(resp.headers?.get?.("retry-after"));
         const body = await resp.text();
         if (
           includeResponseFormat &&
@@ -410,42 +554,88 @@ export async function callOpenAIStyleEndpoint(
           return { failure: classifyHttpFailure(label, resp.status, body, endpointUrl), retryWithoutFormat: true };
         }
         const failure = classifyHttpFailure(label, resp.status, body, endpointUrl);
-        console.warn(`${label} ${failure.code}: ${failure.reason}`);
-        return { failure };
+        logAIStage({
+          task: options.task || "completion",
+          stage: "provider_attempt",
+          durationMs: Date.now() - attemptStart,
+          provider: label.toLowerCase(),
+          category: failure.code,
+          httpStatus: resp.status,
+        });
+        return { failure, retryAfterMs };
       }
 
       const data = (await resp.json()) as {
         model?: string;
         choices?: Array<{ message?: { content?: string } }>;
+        usage?: {
+          prompt_tokens?: number;
+          completion_tokens?: number;
+          total_tokens?: number;
+        };
       };
       const text = data.choices?.[0]?.message?.content?.trim() || "";
+      const usage: AITokenUsage | undefined = data.usage
+        ? {
+            promptTokens: data.usage.prompt_tokens,
+            completionTokens: data.usage.completion_tokens,
+            totalTokens: data.usage.total_tokens,
+          }
+        : undefined;
+      if (usage?.totalTokens) recordAITokens(usage.totalTokens);
       if (!text) {
         return {
           failure: {
             provider: label,
             code: "EMPTY_RESPONSE",
-            reason: `${label} returned an empty response.`,
-            recovery: `Retry or try a different model in ${label}.`,
+            reason: "AI writing returned an empty response.",
+            recovery: "Try again in a moment, or keep editing manually.",
             retryable: true,
           },
         };
       }
-      return { text, modelUsed: data.model || model };
+      logAIStage({
+        task: options.task || "completion",
+        stage: "provider_attempt",
+        durationMs: Date.now() - attemptStart,
+        provider: label.toLowerCase(),
+        category: "OK",
+      });
+      return { text, modelUsed: data.model || model, usage };
     } catch (err) {
-      const failure = classifyNetworkFailure(label, err, endpointHintFromUrl(endpointUrl));
-      console.warn(`${label} ${failure.code}: ${failure.reason}`);
+      const failure = classifyNetworkFailure(label, err, endpointHintFromUrl(endpointUrl), options.signal?.aborted);
+      logAIStage({
+        task: options.task || "completion",
+        stage: options.signal?.aborted ? "aborted" : "provider_attempt",
+        durationMs: Date.now() - attemptStart,
+        provider: label.toLowerCase(),
+        category: failure.code,
+      });
       return { failure };
     } finally {
-      clearTimeout(timeout);
+      cleanup();
     }
   };
 
   const first = await trySend(Boolean(options.jsonMode));
   if ("text" in first) return first;
+  if (first.failure.code === "ABORTED") return { failure: first.failure };
   if (first.retryWithoutFormat) {
     const second = await trySend(false);
     if ("text" in second) return second;
     return { failure: second.failure };
+  }
+  if (shouldRetryTransient(first.failure) && (await waitTransientRetry(deadline, first.retryAfterMs, options.signal))) {
+    logAIStage({
+      task: options.task || "completion",
+      stage: "retry",
+      durationMs: remainingMs(deadline),
+      provider: label.toLowerCase(),
+      category: first.failure.code,
+    });
+    const retry = await trySend(Boolean(options.jsonMode));
+    if ("text" in retry) return retry;
+    return { failure: retry.failure };
   }
   return { failure: first.failure };
 }
@@ -474,14 +664,27 @@ export function isFreeLLMAPIConfigured(): boolean {
 export async function generateAICompletion(
   options: AICompletionOptions
 ): Promise<AICompletionResult> {
-  const deadline = Date.now() + TOTAL_BUDGET_MS;
+  const start = Date.now();
+  const deadline = options.deadline ?? start + TOTAL_BUDGET_MS;
   const failures: ProviderFailure[] = [];
   const order = buildProviderOrder();
 
+  if (options.signal?.aborted) {
+    throw new AIUnavailableError("Request cancelled before finishing.", {
+      code: "ABORTED",
+      recovery: "Your draft is untouched. Edit manually or try again.",
+      retryable: true,
+    });
+  }
+
   for (const name of order) {
+    if (options.signal?.aborted) {
+      failures.push(abortedFailure(name));
+      break;
+    }
     if (name === "gemini" && config.geminiApiKey) {
       const res = await callGemini(options, deadline);
-      if ("text" in res) return { text: res.text, provider: "gemini", modelUsed: res.model };
+      if ("text" in res) return { text: res.text, provider: "gemini", modelUsed: res.model, usage: res.usage };
       failures.push(res.failure);
     }
 
@@ -500,7 +703,7 @@ export async function generateAICompletion(
         "FreeLLMAPI"
       );
       if ("text" in res) {
-        return { text: res.text, provider: "freellmapi", modelUsed: res.modelUsed };
+        return { text: res.text, provider: "freellmapi", modelUsed: res.modelUsed, usage: res.usage };
       }
       failures.push(res.failure);
     }
@@ -514,7 +717,7 @@ export async function generateAICompletion(
         deadline,
         "Groq"
       );
-      if ("text" in res) return { text: res.text, provider: "groq", modelUsed: res.modelUsed };
+      if ("text" in res) return { text: res.text, provider: "groq", modelUsed: res.modelUsed, usage: res.usage };
       failures.push(res.failure);
     }
 
@@ -532,7 +735,7 @@ export async function generateAICompletion(
         "OpenRouter"
       );
       if ("text" in res) {
-        return { text: res.text, provider: "openrouter", modelUsed: res.modelUsed };
+        return { text: res.text, provider: "openrouter", modelUsed: res.modelUsed, usage: res.usage };
       }
       failures.push(res.failure);
     }
@@ -552,19 +755,24 @@ export async function generateAICompletion(
           deadline,
           "OpenAI"
         );
-        if ("text" in res) return { text: res.text, provider: "openai", modelUsed: res.modelUsed };
+        if ("text" in res) return { text: res.text, provider: "openai", modelUsed: res.modelUsed, usage: res.usage };
         failures.push(res.failure);
       }
     }
   }
 
   if (failures.length === 0) {
+    logAIStage({
+      task: options.task || "completion",
+      stage: "failed",
+      durationMs: Date.now() - start,
+      category: "NO_PROVIDER_CONFIGURED",
+    });
     throw new AIUnavailableError(
-      "No AI provider is configured on the server.",
+      "AI writing isn’t available right now.",
       {
         code: "NO_PROVIDER_CONFIGURED",
-        recovery:
-          "Open your local .env file and set FREELLMAPI_API_KEY (with FREELLMAPI_BASE_URL), GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY, then restart the backend.",
+        recovery: "Keep editing your title, thumbnail, or script manually — nothing is lost.",
         retryable: false,
         details: [],
       }
@@ -572,12 +780,14 @@ export async function generateAICompletion(
   }
 
   const primary = failures[0];
-  const summary =
-    failures.length === 1
-      ? primary.reason
-      : `${primary.reason} (${failures.length - 1} other configured provider${failures.length - 1 > 1 ? "s" : ""} also failed.)`;
+  logAIStage({
+    task: options.task || "completion",
+    stage: primary.code === "ABORTED" ? "aborted" : "failed",
+    durationMs: Date.now() - start,
+    category: primary.code,
+  });
 
-  throw new AIUnavailableError(summary, {
+  throw new AIUnavailableError(primary.reason, {
     code: primary.code,
     provider: primary.provider,
     recovery: primary.recovery,

@@ -214,6 +214,17 @@ export interface ProjectPackaging {
   variants?: string[];
   overlayText?: string;
   overlayBadge?: string;
+  design?: {
+    backdropPreset?: "cobalt-chart" | "coral-burst" | "light-editorial" | "teal-circuit" | "red-green-vs";
+    template?: "split-left" | "impact-corner" | "top-banner" | "pill-pop";
+    theme?: "yellow-dark" | "coral-dark" | "teal-dark" | "crimson-white" | "ink-light";
+    objectPosition?: "left" | "center" | "right";
+    scrimOpacity?: number;
+    textSize?: number;
+    fontFamily?: "Anton" | "Bebas Neue" | "Montserrat";
+    showHeadline?: boolean;
+    showBadge?: boolean;
+  };
 }
 
 export interface ProjectResearch {
@@ -232,6 +243,45 @@ export interface ProjectLongForm {
   sections: Array<{ id: string; heading: string; goal: string; spokenVoiceover: string; visualCue: string }>;
   cta: string;
   estimatedMinutes: number;
+}
+
+export interface ProjectSnapshot {
+  id: string;
+  label: string;
+  createdAt: string;
+  reason: "manual" | "before-regenerate" | "before-restore";
+  title: string;
+  topic: string;
+  packaging?: ProjectPackaging;
+  longFormScript?: ProjectLongForm;
+  shorts?: ShortsBlueprintOutput[];
+}
+
+export interface CreatorDna {
+  preferredVocab?: string;
+  avoidPhrases?: string;
+  /** ISO timestamp; history patterns before this date are ignored without deleting projects. */
+  clearedAt?: string;
+}
+
+export interface WorkflowShotItem {
+  id: string;
+  sectionHeading: string;
+  framing: string;
+  bRoll: string;
+  estimatedSeconds?: number;
+}
+
+export interface ProjectWorkflow {
+  takeaway?: string;
+  descriptionDraft?: string;
+  descriptionLinks?: string;
+  shotList?: WorkflowShotItem[];
+  checklist?: Record<string, boolean>;
+  skippedSteps?: string[];
+  /** Tracks earlier changes so later steps can warn without overwriting manual edits. */
+  lastTitleForDownstream?: string;
+  lastTopicForDownstream?: string;
 }
 
 export interface Project {
@@ -256,10 +306,27 @@ export interface Project {
   packaging?: ProjectPackaging;
   longFormScript?: ProjectLongForm;
   shorts?: ShortsBlueprintOutput[];
+  /** Bounded timestamped snapshots for reversible version history (max 8, inline media stripped). */
+  snapshots?: ProjectSnapshot[];
+  /** Optional 8-step Idea-to-Video guided workflow fields. */
+  workflow?: ProjectWorkflow;
+}
+
+export interface CompetitorSample {
+  id: string;
+  channel: string;
+  url?: string;
+  format: "Full Video" | "Short";
+  topic: string;
+  recurringQuestion: string;
+  observedDate: string;
+  sourceNote?: string;
 }
 
 export interface AppState {
   creatorLearning?: boolean;
+  creatorDna?: CreatorDna;
+  competitorSamples?: CompetitorSample[];
   channelSetupDone?: boolean;
   niche: string;
   currentProjectId?: string | null;

@@ -114,6 +114,33 @@
 .dashboard-milestones [data-done="true"] svg {
   color: var(--accent-mint);
 }
+.dashboard-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+.dashboard-quick-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  min-height: 36px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
+}
+.dashboard-quick-links button:hover {
+  border-color: var(--select-border);
+  color: var(--text-primary);
+  background: var(--surface-3);
+}
 .dashboard-actions {
   margin-top: auto;
 }
@@ -248,7 +275,7 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
-@container home (max-width: 23rem) {
+@container home (max-width: 24rem) {
   .dashboard-milestones {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -256,8 +283,12 @@
     padding-inline: 0;
   }
   .dashboard-workspace .dashboard-actions .btn {
-    width: 100%;
+    flex: 1 1 auto;
+    justify-content: center;
   }
-
+  .dashboard-quick-links button {
+    flex: 1 1 42%;
+    justify-content: center;
+  }
 }
 

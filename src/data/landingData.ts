@@ -7,7 +7,7 @@ export const faqItems = [
 ];
 
 export const thumbnailFacts=[
-  {label:"Compare ten title styles",detail:"Try a question, a surprising result or a common mistake. See which title makes the clearest promise."},
+  {label:"Compare six title styles",detail:"Try a question, a surprising result or a common mistake. See which title makes the clearest promise."},
   {label:"Check the phone preview",detail:"Read your title and cover together on desktop and mobile before downloading a 1280 × 720 JPEG."},
   {label:"Plan the image",detail:"Get suggestions for the subject, lighting and composition based on your topic."}
 ];

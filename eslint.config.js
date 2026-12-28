@@ -5,7 +5,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import prettier from "eslint-config-prettier";
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules", "server/dist", "coverage", "data", "tailwind.config.*", "postcss.config.*", ".agents"] },
+  { ignores: ["dist", "node_modules", "server/dist", "coverage", "data", "work", "tailwind.config.*", "postcss.config.*", ".agents"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
@@ -26,6 +26,21 @@ export default tseslint.config(
       ...reactHooks.configs.flat.recommended.rules,
       "react-hooks/set-state-in-effect": "off",
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+    },
+  },
+  {
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "module",
+      globals: {
+        process: "readonly",
+        console: "readonly",
+        Buffer: "readonly",
+        setTimeout: "readonly",
+        fetch: "readonly",
+        WebSocket: "readonly",
+      },
     },
   },
   {

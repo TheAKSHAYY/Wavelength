@@ -27,19 +27,22 @@ const YT_TIMEOUT_MS = 8_000;
 
 export async function searchYouTubeVideos(
   query: string,
-  options: { order?: "relevance" | "viewCount" | "date"; maxResults?: number } = {}
+  options: { order?: "relevance" | "viewCount" | "date"; maxResults?: number; signal?: AbortSignal } = {}
 ): Promise<YouTubeVideoInfo[]> {
   const apiKey = config.youtubeApiKey;
   if (!apiKey) return [];
 
-  const { order = "relevance", maxResults = 10 } = options;
+  const { order = "relevance", maxResults = 10, signal } = options;
+  const timeoutSignal = AbortSignal.timeout(YT_TIMEOUT_MS);
+  const fetchSignal = signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal;
 
   try {
+    const ytHeaders = { "X-Goog-Api-Key": apiKey };
     const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=${order}&q=${encodeURIComponent(
       query
-    )}&maxResults=${Math.min(25, Math.max(1, maxResults))}&key=${encodeURIComponent(apiKey)}`;
+    )}&maxResults=${Math.min(25, Math.max(1, maxResults))}`;
 
-    const searchRes = await fetch(searchUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
+    const searchRes = await fetch(searchUrl, { headers: ytHeaders, signal: fetchSignal });
     if (!searchRes.ok) {
       console.warn("YouTube search HTTP", searchRes.status);
       return [];
@@ -55,9 +58,9 @@ export async function searchYouTubeVideos(
 
     const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${encodeURIComponent(
       videoIds.join(",")
-    )}&key=${encodeURIComponent(apiKey)}`;
+    )}`;
 
-    const statsRes = await fetch(statsUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
+    const statsRes = await fetch(statsUrl, { headers: ytHeaders, signal: fetchSignal });
     if (!statsRes.ok) return [];
 
     const statsData = (await statsRes.json()) as {
@@ -96,10 +99,11 @@ export async function getYouTubeChannelIntel(channelQuery: string): Promise<YouT
   if (!apiKey) return null;
 
   try {
+    const ytHeaders = { "X-Goog-Api-Key": apiKey };
     const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(
       channelQuery
-    )}&maxResults=1&key=${encodeURIComponent(apiKey)}`;
-    const searchRes = await fetch(searchUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
+    )}&maxResults=1`;
+    const searchRes = await fetch(searchUrl, { headers: ytHeaders, signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
     if (!searchRes.ok) return null;
 
     const searchData = (await searchRes.json()) as {
@@ -110,8 +114,8 @@ export async function getYouTubeChannelIntel(channelQuery: string): Promise<YouT
 
     const channelUrl = `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&id=${encodeURIComponent(
       channelId
-    )}&key=${encodeURIComponent(apiKey)}`;
-    const channelRes = await fetch(channelUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
+    )}`;
+    const channelRes = await fetch(channelUrl, { headers: ytHeaders, signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
     if (!channelRes.ok) return null;
 
     const channelData = (await channelRes.json()) as {
@@ -137,8 +141,8 @@ export async function getYouTubeChannelIntel(channelQuery: string): Promise<YouT
     if (uploadsPlaylistId) {
       const playlistUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${encodeURIComponent(
         uploadsPlaylistId
-      )}&maxResults=8&key=${encodeURIComponent(apiKey)}`;
-      const playlistRes = await fetch(playlistUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
+      )}&maxResults=8`;
+      const playlistRes = await fetch(playlistUrl, { headers: ytHeaders, signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
       if (playlistRes.ok) {
         const playlistData = (await playlistRes.json()) as {
           items?: Array<{ snippet?: { resourceId?: { videoId?: string } } }>;
@@ -150,8 +154,8 @@ export async function getYouTubeChannelIntel(channelQuery: string): Promise<YouT
         if (vIds.length > 0) {
           const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${encodeURIComponent(
             vIds.join(",")
-          )}&key=${encodeURIComponent(apiKey)}`;
-          const statsRes = await fetch(statsUrl, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
+          )}`;
+          const statsRes = await fetch(statsUrl, { headers: ytHeaders, signal: AbortSignal.timeout(YT_TIMEOUT_MS) });
           if (statsRes.ok) {
             const statsData = (await statsRes.json()) as {
               items?: Array<{ snippet?: { title?: string; publishedAt?: string }; statistics?: { viewCount?: string } }>;

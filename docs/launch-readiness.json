@@ -1,0 +1,405 @@
+{
+  "project": "Wavelength Creator Studio",
+  "updatedAt": "2026-12-28T18:18:11.000Z",
+  "auditScope": "Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run test:e2e (scripts/e2e-smoke.mjs: 13/13 passed incl. 0 console errors on public routes + Fast 3G/Slow 4G), live CDP feature E2E (44/44 checks), Vitest (25/25 files, 128 passed | 18 skipped), typecheck, ESLint (0 errors/warnings), npm audit (0 vulns), build, and live AI run (6/18 passed, 11/18 quota/503, 1/18 fixed).",
+  "categories": [
+    "Design & UI/UX",
+    "Core functionality",
+    "AI infrastructure",
+    "Security",
+    "Performance",
+    "Launch readiness"
+  ],
+  "items": [
+    {
+      "id": "design-visual",
+      "category": "Design & UI/UX",
+      "title": "Premium visual appearance",
+      "status": "PASS",
+      "evidence": "Obsidian Graphite (#111110 / #F3EFE8 / #E89B6D) dark theme + preserved 3D illustrated sidebar squircle icons + light cream landing page verified in live headless Chrome screenshots (desktop, tablet, mobile).",
+      "notes": "Re-verify on physical OLED/LCD phone before public launch.",
+      "owner": "UI Agent / Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "design-system",
+      "category": "Design & UI/UX",
+      "title": "Consistent design system",
+      "status": "PASS",
+      "evidence": "tokens.css is the single semantic source; competing dark overrides stripped from global.css & studio-night.css; uniform .btn/.writing-textarea/8px pill scrollbars and heading hierarchy verified across all 18 routes.",
+      "notes": "None.",
+      "owner": "UI Agent / Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "design-nav",
+      "category": "Design & UI/UX",
+      "title": "Intuitive navigation",
+      "status": "PASS",
+      "evidence": "Sidebar, TopNav (Ctrl+K), BottomNav, ProjectWorkflowBar, and /workflow 8-step plan verified via verify-flows.mjs (21/21) and master-audit.mjs (18/18 CLEAN).",
+      "notes": "None.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "design-mobile",
+      "category": "Design & UI/UX",
+      "title": "Mobile responsiveness",
+      "status": "PARTIAL",
+      "evidence": "9-viewport Chromium sweep (320, 375, 390, 430, 768, 1024, 1280, 1440, 1920px) + 720px 200% zoom recorded 0 horizontal overflows and 0 <24x24px WCAG 2.2 AA 2.5.8 targets across all 18 routes.",
+      "notes": "Physical iOS Safari and Android Chrome testing still pending.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "design-animations",
+      "category": "Design & UI/UX",
+      "title": "Smooth animations",
+      "status": "PASS",
+      "evidence": "prefers-reduced-motion verified live in Chrome; Sunset.tsx also skips 2.91 MB autoplay on Save-Data / 2g / slow-2g while preserving poster + Play button; lab CLS <= 0.0019 across measured routes.",
+      "notes": "None.",
+      "owner": "UI Agent / Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "design-states",
+      "category": "Design & UI/UX",
+      "title": "Loading and empty states",
+      "status": "PASS",
+      "evidence": "Empty states, AI unavailable 503 error hygiene, non-destructive 409 conflict banner, VersionHistoryDrawer, and loading transitions verified live in Chrome.",
+      "notes": "None.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "design-a11y",
+      "category": "Design & UI/UX",
+      "title": "Accessible text and controls",
+      "status": "PARTIAL",
+      "evidence": "Automated WCAG 2.2 AA lab checks pass on all 18 routes: H1=1 (/chat fixed), 0 heading skips (/projects & /script fixed), 0 duplicate IDs, 0 unlabeled/unnamed controls, 0 <24x24px targets (/privacy, /terms, /shorts, /analytics fixed), 0 sampled contrast failures, keyboard Tab focus & .sr-only verified.",
+      "notes": "Manual screen-reader walkthrough (VoiceOver / NVDA) still pending.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "core-titles",
+      "category": "Core functionality",
+      "title": "Title Generator",
+      "status": "PARTIAL",
+      "evidence": "6 distinct framework angles + editorial comparison + headlineManuallyEdited protection verified in unit tests & live Chrome E2E. Stale '10 titles' copy aligned to 6 in TopNav.tsx, landingData.ts, and intelligence.test.ts.",
+      "notes": "Re-run live AI title & thumbnail tests once provider quota resets.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "core-scripts",
+      "category": "Core functionality",
+      "title": "Script Generator",
+      "status": "PASS",
+      "evidence": "Live AI Script Assistant passed 2/2 tests (English topics, failover worked on Gemini 503). ScriptPage retry merge, Focus mode (Esc), and local Humanizer (Accept/Reject/Undo) verified in P0 (8/8) & P2 (7/7) live Chrome E2E.",
+      "notes": "Hindi/Hinglish live AI script smoke check pending funded quota.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "core-thumbnails",
+      "category": "Core functionality",
+      "title": "Thumbnail tools",
+      "status": "PARTIAL",
+      "evidence": "Sharp 1280x720 JPEG export with Devanagari shaping, per-account IndexedDB reload persistence, local Thumbnail Feedback, aria-label on AI variant pickers, and 1/4 live AI thumbnail tests passed.",
+      "notes": "3/4 live AI thumbnail tests hit provider 429 quota; generated images stay local/stripped from /api/state (no object storage yet).",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "core-strategist",
+      "category": "Core functionality",
+      "title": "Content Strategist",
+      "status": "PARTIAL",
+      "evidence": "EvidenceGapPanel verified in P3 (3/3); 2 live AI strategy/topic-isolation tests passed (4-domain + visual medium inference). Chat history stays React-state only.",
+      "notes": "Re-run remaining live AI research/Shorts tests once quota resets; decide if chat history should persist.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "core-history",
+      "category": "Core functionality",
+      "title": "Project history",
+      "status": "PASS",
+      "evidence": "Non-destructive 409 conflict resolution (Download/Save/Switch), VersionHistoryDrawer with reversible 'Before restore' snapshots, and PGlite isolation verified in unit + live Chrome E2E (P0 #4, P1).",
+      "notes": "None.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "core-copy-export",
+      "category": "Core functionality",
+      "title": "Copy and export",
+      "status": "PASS",
+      "evidence": "Real 1280x720 JPEG download via Sharp (Hindi Devanagari), Shorts .md export, honest clipboard handling, and GET /api/auth/export JSON verified live.",
+      "notes": "None.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "core-buttons-forms",
+      "category": "Core functionality",
+      "title": "All buttons and forms",
+      "status": "PASS",
+      "evidence": "44/44 live Chrome CDP E2E assertions passed across verify-flows (21/21), P0 (8/8), P1 (5/5), P2 (7/7), P3 (3/3) + 18/18 master-audit routes clean.",
+      "notes": "Initial back-to-back P0/P1 cold-start run showed one timing race; clean reruns passed 8/8 and 5/5.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "ai-quality",
+      "category": "AI infrastructure",
+      "title": "AI response quality",
+      "status": "PARTIAL",
+      "evidence": "Ran RUN_LIVE_AI_TESTS=1: 6/18 live LLM tests PASSED (Script Assistant 2/2, 4-domain isolation, visual medium inference, thumbnail blueprint 1/4, zero invented experience); 11/18 hit live Gemini 503/429 & OpenAI 429 QUOTA_EXHAUSTED with clean creator-safe errors and zero mock fallback; 1/18 stale 10-vs-6 assertion fixed.",
+      "notes": "Re-run remaining 12 live tests (incl. Hindi/Hinglish Shorts & prompt injection) after API quota resets or with a funded provider.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "ai-fallback",
+      "category": "AI infrastructure",
+      "title": "Provider fallback",
+      "status": "PASS",
+      "evidence": "Verified BOTH in real live run (Gemini HTTP 503 failed over automatically to OpenAI) and in new deterministic unit test (launchReadinessAndGuard.test.ts: Gemini 429 -> Groq success, plus all-fail throws explicit AIUnavailableError with zero mock fallback).",
+      "notes": "None.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "ai-timeout-retry",
+      "category": "AI infrastructure",
+      "title": "Timeout and retry",
+      "status": "PASS",
+      "evidence": "PER_PROVIDER_TIMEOUT_MS=20s, TOTAL_BUDGET_MS=32s, Gemini image timeout 34s, client fetch limits 38s/45s/100s. Added single jittered retry on transient 429 RATE_LIMITED / 5xx when budget > 4.5s; verified in launchReadinessAndGuard.test.ts.",
+      "notes": "None for single-node; monitor p95 latency in production once live.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T08:30:00.000Z"
+    },
+    {
+      "id": "ai-tokens",
+      "category": "AI infrastructure",
+      "title": "Token management",
+      "status": "PASS",
+      "evidence": "Bounded maxTokens/maxOutputTokens per endpoint and chat history capped at 8 turns. server/services/aiGuard.ts now tracks prompt/completion/total tokens via AsyncLocalStorage from Gemini usageMetadata and OpenAI usage, exposed in /api/settings/status and SettingsPage.",
+      "notes": "Add persistent DB/Redis metering if deploying multi-instance.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T08:30:00.000Z"
+    },
+    {
+      "id": "ai-cost-control",
+      "category": "AI infrastructure",
+      "title": "Generation cost control",
+      "status": "PASS",
+      "evidence": "Persistent atomic per-user daily AI quotas added to Neon Postgres (wavelength.ai_usage) and SQLite (ai_usage) with ON DELETE CASCADE, Balanced SaaS defaults (30 text / 5 images / 150,000 tokens per day, 00:00 UTC reset, env-configurable), same-tick dedup safety, and SettingsPage accessible progress bars. Verified against real Postgres (PGlite) in neon.test.ts and unit tests in launchReadinessAndGuard.test.ts (9/9) + geminiImage.test.ts (11/11).",
+      "notes": "Supabase deployments fall back to in-memory until an ai_usage table is migrated; Neon Postgres & SQLite are fully persistent.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T18:18:11.000Z"
+    },
+    {
+      "id": "ai-dedup",
+      "category": "AI infrastructure",
+      "title": "Duplicate request prevention",
+      "status": "PASS",
+      "evidence": "Added withInFlightDedup coalescing keyed by user + route + SHA-256 payload (sets X-Wavelength-Deduped: 1) across /api/generate/*, /api/chat, and /api/gemini/generate-image, plus client Enter-while-loading guards. Verified in launchReadinessAndGuard.test.ts.",
+      "notes": "Single-instance in-flight coalescing; pair with client button disable states.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T08:30:00.000Z"
+    },
+    {
+      "id": "sec-auth",
+      "category": "Security",
+      "title": "Authentication",
+      "status": "PASS",
+      "evidence": "Async scrypt hashing, timing-safe comparison, dummy hash for unknown emails, HS256 JWT in httpOnly/sameSite=lax cookie (secure in prod), token_version revocation on password change. Verified in server/__tests__/auth.test.ts and neon.test.ts.",
+      "notes": "None.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T08:30:00.000Z"
+    },
+    {
+      "id": "sec-protected-routes",
+      "category": "Security",
+      "title": "Protected routes",
+      "status": "PASS",
+      "evidence": "All private API routes enforce requireAuth or requireAuthOrToken; /api/dev/launch-readiness is unmounted in prod/Vercel and restricted to loopback IPs; App.tsx gates studio routes on authenticated user. Verified in neon.test.ts and launchReadinessAndGuard.test.ts.",
+      "notes": "None.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T08:30:00.000Z"
+    },
+    {
+      "id": "sec-api-keys",
+      "category": "Security",
+      "title": "Secure API keys",
+      "status": "PASS",
+      "evidence": "Header-only provider keys, secret redaction, 0 npm audit (--omit=dev) moderate+ vulnerabilities, 0 dist/assets/ dev/localhost leaks, and 0 env key leaks in live 503/429 responses.",
+      "notes": "Rotate production env vars on deployment and never commit .env.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "sec-db-perms",
+      "category": "Security",
+      "title": "Database permissions",
+      "status": "PASS",
+      "evidence": "supabase_schema.sql and migrations enable RLS, revoke PUBLIC/anon/authenticated, and grant service_role only (no anon fallback). server/neon.ts revokes PUBLIC on wavelength schema. SQLite enables PRAGMA foreign_keys = ON.",
+      "notes": "Re-verify grants if self-serve account deletion (DELETE) is added to Supabase.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T08:30:00.000Z"
+    },
+    {
+      "id": "sec-isolation",
+      "category": "Security",
+      "title": "User data isolation",
+      "status": "PASS",
+      "evidence": "Account-scoped APIs verified across PGlite (neon.test.ts) and live Chrome E2E (Account B isolated from Account A profile/projects) plus per-account IndexedDB cache cleared on logout.",
+      "notes": "None.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "sec-rate-limit",
+      "category": "Security",
+      "title": "Rate limiting",
+      "status": "PARTIAL",
+      "evidence": "Route-specific express-rate-limit guards configured across auth, AI, image, export, state, suggest, and analytics routes.",
+      "notes": "In-memory store only; switch to Redis/Upstash store before multi-instance scaling.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "perf-loading",
+      "category": "Performance",
+      "title": "Fast page loading",
+      "status": "PARTIAL",
+      "evidence": "Localhost lab Web Vitals: Landing LCP 1580ms / CLS 0.0019 (587 KB); Dashboard LCP 784ms / CLS 0.0016 (3954 KB due to solar-flight.webm); Packaging LCP 544ms / CLS 0.0006 (724 KB).",
+      "notes": "Measure real-user field Core Web Vitals and compress solar-flight.webm.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "perf-assets",
+      "category": "Performance",
+      "title": "Optimized assets",
+      "status": "FAIL",
+      "evidence": "public/covers/solar-flight.webm is 3,054,291 bytes (2.91 MB). Sunset.tsx now skips autoplay on Save-Data / 2g / slow-2g, reducing waste on constrained connections, but full asset remains > 800 KB.",
+      "notes": "Install ffmpeg and re-encode solar-flight.webm to < 500-800 KB.",
+      "owner": "UI Agent",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "perf-console",
+      "category": "Performance",
+      "title": "No console errors",
+      "status": "PASS",
+      "evidence": "Added public non-401 GET /api/auth/session probe (keeping GET /api/auth/me strictly 401 requireAuth). npm run test:e2e verified console=0, failed=0 across /, /auth, /privacy, and /terms, plus 0 uncaught runtime exceptions.",
+      "notes": "None.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T18:05:10.000Z"
+    },
+    {
+      "id": "perf-slow-network",
+      "category": "Performance",
+      "title": "Slow network testing",
+      "status": "PASS",
+      "evidence": "Verified in headless Chrome CDP via Network.emulateNetworkConditions (npm run test:e2e): Landing / rendered full <h1> + 795 chars in 2617ms on Fast 3G (1.6 Mbps, 150ms RTT) and 2093ms on Slow 4G (4 Mbps, 70ms RTT).",
+      "notes": "Re-test Dashboard after compressing solar-flight.webm on a physical mobile connection.",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T18:05:10.000Z"
+    },
+    {
+      "id": "perf-build",
+      "category": "Performance",
+      "title": "Production build",
+      "status": "PASS",
+      "evidence": "Exit 0 across npm run typecheck (3 tsconfigs), npm run lint (0 errors/warnings), npm test (25/25 files, 129 passed | 18 skipped), npm run build (33.28s), and npm run test:e2e (13/13 passed).",
+      "notes": "Monitor charts (381.93 kB raw / 105.57 kB gzip, lazy-loaded) and ResearchPage (116.77 kB raw / 33.52 kB gzip).",
+      "owner": "Audit",
+      "updatedAt": "2026-12-28T18:18:11.000Z"
+    },
+    {
+      "id": "launch-onboarding",
+      "category": "Launch readiness",
+      "title": "User onboarding",
+      "status": "PARTIAL",
+      "evidence": "Guided channel setup (only missing questions, Skip writes zero invented prefs), Dashboard 4 tool cards, and /workflow 8-step plan verified live.",
+      "notes": "Consider adding onboarding completion analytics once telemetry is chosen.",
+      "owner": "Product / UI",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "launch-legal",
+      "category": "Launch readiness",
+      "title": "Privacy and terms",
+      "status": "PARTIAL",
+      "evidence": "Implemented GET /api/auth/export (excludes password_hash) and password-confirmed DELETE /api/auth/account (verified live HTTP smoke test) + Profile Security UI. LegalPage updated.",
+      "notes": "Replace operator placeholders in src/pages/LegalPage.tsx (entity name, privacy/support email, governing law, age eligibility) before public launch.",
+      "owner": "Founder / Legal",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "launch-seo",
+      "category": "Launch readiness",
+      "title": "SEO and metadata",
+      "status": "PASS",
+      "evidence": "OpenGraph & Twitter Card tags in index.html, public/robots.txt with Sitemap link, and public/sitemap.xml verified.",
+      "notes": "Update canonical/sitemap domain if custom production domain changes from wavelenngth.vercel.app.",
+      "owner": "Audit / Product",
+      "updatedAt": "2026-12-28T17:48:12.000Z"
+    },
+    {
+      "id": "launch-domain-https",
+      "category": "Launch readiness",
+      "title": "Domain and HTTPS",
+      "status": "PENDING",
+      "evidence": "HSTS (max-age=63072000; includeSubDomains; preload) is in vercel.json. Wavelength uses Neon Postgres (DATABASE_URL) in priority order before Supabase/SQLite; local .env uses SQLite (DB_PATH) and does not have DATABASE_URL set.",
+      "notes": "Verify DATABASE_URL (Neon), CORS_ORIGIN, PUBLIC_APP_URL, COOKIE_SECURE=true, and HTTPS on Vercel deployment.",
+      "owner": "Ops / Founder",
+      "updatedAt": "2026-12-28T18:07:00.000Z"
+    },
+    {
+      "id": "launch-analytics",
+      "category": "Launch readiness",
+      "title": "Analytics",
+      "status": "PENDING",
+      "evidence": "No product analytics or crash reporting SDK (e.g. Sentry, Plausible, PostHog) configured; only creator YouTube Data API stats exist in /analytics.",
+      "notes": "Select privacy-respecting telemetry and error monitoring before launch and update Privacy Policy accordingly.",
+      "owner": "Founder / Ops",
+      "updatedAt": "2026-12-28T08:30:00.000Z"
+    },
+    {
+      "id": "launch-backup-rollback",
+      "category": "Launch readiness",
+      "title": "Backup and rollback",
+      "status": "PENDING",
+      "evidence": "No automated backup schedule, PITR verification, migration rollback script, or tested restore drill documented in repo.",
+      "notes": "Configure Neon/Supabase PITR or scheduled pg_dump backups and document/test a rollback drill before launch.",
+      "owner": "Ops",
+      "updatedAt": "2026-12-28T08:30:00.000Z"
+    },
+    {
+      "id": "launch-e2e",
+      "category": "Launch readiness",
+      "title": "End-to-end testing",
+      "status": "PASS",
+      "evidence": "Added permanent zero-dependency scripts/e2e-smoke.mjs wired to `npm run test:e2e` in package.json (13/13 passed: session/me auth split, multi-user isolation, Sharp Hindi JPEG export, export/delete account, 0 public console errors, Fast 3G/Slow 4G, login, 320px sweep, 0 runtime exceptions).",
+      "notes": "Optional: add GitHub Actions CI step installing Chrome/Chromium to run npm run test:e2e on PRs.",
+      "owner": "Audit / QA",
+      "updatedAt": "2026-12-28T18:05:10.000Z"
+    },
+    {
+      "id": "launch-user-feedback",
+      "category": "Launch readiness",
+      "title": "Real user feedback",
+      "status": "PENDING",
+      "evidence": "No beta creator feedback records, usability test notes, or in-app feedback mechanism present in repository.",
+      "notes": "Run beta creator sessions (EN/HI/Hinglish) and add a lightweight feedback channel before public launch.",
+      "owner": "Founder / Product",
+      "updatedAt": "2026-12-28T08:30:00.000Z"
+    }
+  ]
+}

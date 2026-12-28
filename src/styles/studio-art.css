@@ -1,0 +1,185 @@
+/* The four illustrated tools use the dashboard artwork. The SVG underneath
+   remains visible when images are disabled or the artwork cannot load. */
+.app-layout .sidebar .nav-item {
+  --tile: #fac187;
+  position: relative;
+  min-height: 44px;
+  padding: 7px 10px 7px 11px;
+  gap: 12px;
+  border-radius: 12px;
+}
+.sidebar .nav-item[href="/workflow"] { --tile: #f1ad83 }
+.sidebar .nav-item[href="/projects"] { --tile: #efb55b }
+.sidebar .nav-item[href="/calendar"] { --tile: #ff9488 }
+.sidebar .nav-item[href="/analytics"] { --tile: #8ccfb9 }
+.sidebar .nav-item[href="/chat"] { --tile: #bbadfa }
+.sidebar .nav-item[href="/profile"] { --tile: #8fc5e8 }
+.sidebar .nav-item[href="/settings"] { --tile: #cdc5bc }
+.sidebar a[href="/research"] { --crop: 86% top }
+.sidebar a[href="/script"] { --crop: 14% top }
+.sidebar a[href="/packaging"] { --crop: 14% bottom }
+.sidebar a[href="/shorts"] { --crop: 86% bottom }
+
+.app-layout .sidebar .nav-item-icon {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.app-layout .sidebar .nav-item-icon svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.9;
+}
+.app-layout .sidebar .nav-group-label {
+  padding: 16px 12px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.app-layout .sidebar .nav-group:first-child .nav-group-label {
+  padding-top: 6px;
+}
+.app-layout .sidebar-nav {
+  padding: 10px 14px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+.app-layout .sidebar-nav::-webkit-scrollbar {
+  display: block;
+  width: 6px;
+}
+.app-layout .sidebar.collapsed .sidebar-nav {
+  padding-inline: 4px;
+}
+.app-layout .sidebar.collapsed .sidebar-brand {
+  padding-inline: 5px;
+  gap: 0;
+}
+.app-layout .sidebar.collapsed .nav-item {
+  padding-inline: 1px !important;
+}
+.app-layout .sidebar-footer {
+  padding: 12px 14px;
+}
+.app-layout .sidebar-brand-logo {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+}
+.app-layout .sidebar-brand-logo svg {
+  width: 30px;
+  height: 30px;
+}
+.app-layout .sidebar-brand-text {
+  font-size: 19px;
+  letter-spacing: -.055em;
+}
+@media (forced-colors: none) {
+  [data-theme="light"] .app-layout .sidebar .nav-item .nav-item-icon {
+    background: linear-gradient(145deg, color-mix(in srgb, white 36%, var(--tile)), var(--tile) 70%);
+    color: #2b211e;
+    box-shadow: inset 0 1px 1px #ffffff73, inset 0 -1px 2px #13070127, 0 2px 4px #14080514;
+  }
+  [data-theme="dark"] .app-layout .sidebar .nav-item .nav-item-icon {
+    background: linear-gradient(155deg, color-mix(in srgb, var(--tile) 16%, #181715), color-mix(in srgb, var(--tile) 7%, #121110));
+    color: color-mix(in srgb, var(--tile) 88%, #f3efe8);
+    box-shadow: inset 0 1px 0 rgba(255, 246, 232, 0.12), inset 0 0 0 1px color-mix(in srgb, var(--tile) 22%, transparent);
+  }
+  .sidebar :is([href="/research"], [href="/packaging"], [href="/shorts"], [href="/script"]) .nav-item-icon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: url("/covers/studio-objects.webp") var(--crop) / 328% 201% no-repeat;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Premium Obsidian Graphite dark palette (replaces the old green/blue-hour wash). */
+:root[data-theme="dark"]:has(.app-layout) {
+  --bg-rail: #19191c;
+  --bg: #151518;
+  --bg-alt: #1c1c20;
+  --surface-0: #131316;
+  --surface-1: #212125;
+  --surface-2: #2b2a2e;
+  --surface-3: #353338;
+  --surface: #212125;
+  --text-primary: #f3efe8;
+  --text-secondary: #cbc4b9;
+  --text-muted: #9f968a;
+  --text-tertiary: #aaa094;
+  --border-subtle: #302f34;
+  --border: #403d41;
+  --border-light: #524e51;
+  --btn-secondary-border: #5a544c;
+  --accent: #e89b6d;
+  --accent-hover: #f1ad83;
+  --accent-light: #f2b38c;
+  --accent-dim: rgba(232, 155, 109, 0.14);
+  --accent-border: rgba(232, 155, 109, 0.44);
+  --accent-foreground: #1b120b;
+  --select: #e89b6d;
+  --select-ink: #f2b38c;
+  --select-dim: rgba(232, 155, 109, 0.13);
+  --select-border: rgba(232, 155, 109, 0.42);
+  --focus-ring: #f2b38c;
+  --studio-light: rgba(232, 155, 109, 0.08);
+}
+
+[data-theme="dark"] .app-layout .sidebar .nav-item {
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+[data-theme="dark"] .app-layout .sidebar .nav-item:hover:not(.active) {
+  background: rgba(243, 239, 232, 0.05);
+}
+[data-theme="dark"] .app-layout .sidebar .nav-item.active {
+  border-color: transparent;
+  background: linear-gradient(90deg, rgba(232, 155, 109, 0.14) 0%, rgba(232, 155, 109, 0.04) 100%);
+  box-shadow: inset 0 0 0 1px rgba(232, 155, 109, 0.24), inset 0 1px 0 rgba(255, 246, 232, 0.06);
+}
+[data-theme="dark"] .app-layout .sidebar .nav-item.active::before {
+  content: "";
+  display: block;
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+[data-theme="dark"] .app-layout .sidebar .nav-item.active .nav-item-label {
+  color: #f3efe8;
+  font-weight: 600;
+}
+
+/* Tactile dark surfaces: whisper-soft warm top-edge highlight for depth without noisy borders. */
+[data-theme="dark"] .app-layout :is(.card, .studio-hero-card) {
+  box-shadow: inset 0 1px 0 rgba(255, 246, 232, 0.05);
+}
+[data-theme="dark"] .app-layout .print-tool {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 5%, var(--surface-1)) 0%, var(--surface-1) 100%);
+  border-color: color-mix(in srgb, var(--tone) 18%, var(--border));
+  box-shadow: inset 0 1px 0 rgba(255, 246, 232, 0.06), 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+[data-theme="dark"] .app-layout .print-tool:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--tone) 52%, var(--border-light));
+  box-shadow: inset 0 1px 0 rgba(255, 246, 232, 0.1), 0 12px 26px rgba(0, 0, 0, 0.36);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-content > .page-enter { animation: studio-open .24s ease-out }
+  @keyframes studio-open { from { opacity: .5; translate: 0 6px } }
+  .sidebar .nav-item-icon { transition: transform .22s cubic-bezier(.22,.9,.3,1.4) }
+  .sidebar .nav-item:is(:hover,:focus-visible) .nav-item-icon { transform: rotate(-5deg) scale(1.08) }
+  .sidebar .nav-item:active .nav-item-icon { transform: scale(.94) }
+  .sidebar .nav-item.active::before { animation: mark-current .25s ease-out }
+  @keyframes mark-current { from { scale: 1 .15 } }
+}

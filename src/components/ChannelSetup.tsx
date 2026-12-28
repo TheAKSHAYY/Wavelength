@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, AudioLines, Check, Loader2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, AudioLines, Check, Loader2 } from "lucide-react";
 import { useStore } from "../lib/store";
 import { missingQuestions, voices } from "../lib/channelSetup";
 import type { User } from "../types";
@@ -114,7 +114,12 @@ export default function ChannelSetup({ user }: { user: User }) {
               </>
             )}
           </div>
-          {error && <p role="alert">Couldn’t save your answers. Try again or skip setup for now.</p>}
+          {error && (
+            <p role="alert" className="setup-error">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>Couldn’t save your answers. Your choices are still here — try again or skip for now.</span>
+            </p>
+          )}
           <div className="setup-row">
             {index > 0 && (
               <button

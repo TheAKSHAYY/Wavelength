@@ -1,4 +1,6 @@
 import CreatorLearning from "../components/CreatorLearning";
+import { useStore } from "../lib/store";
+import { buildAnalyticsEvidence } from "../lib/evidenceTools";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -16,11 +18,11 @@ import { api } from "../lib/client";
 import type { VideoStat } from "../types";
 
 const tooltipStyle = {
-  background: "#14141A",
-  border: "1px solid #2A2A35",
+  background: "var(--surface-2)",
+  border: "1px solid var(--border-light)",
   borderRadius: 8,
-  fontSize: 12,
-  color: "#F5F5F7",
+  fontSize: 12.5,
+  color: "var(--text-primary)",
 };
 
 function formatNumber(n: number): string {
@@ -31,6 +33,7 @@ function formatNumber(n: number): string {
 
 export default function AnalyticsPage() {
   const navigate = useNavigate();
+  const { state } = useStore();
   const [stats, setStats] = useState<VideoStat[] | null>(null);
   const [channelId, setChannelId] = useState<string | null>(null);
   const [configured, setConfigured] = useState<boolean>(false);
@@ -84,9 +87,10 @@ export default function AnalyticsPage() {
   }, [stats]);
 
   const hasLiveData = configured && chartData.length > 0;
+  const evidence = useMemo(() => buildAnalyticsEvidence(state.projects || [], hasLiveData ? stats : null), [hasLiveData, state.projects, stats]);
 
   return (
-    <div className="page-enter" style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 1200, margin: "0 auto" }}>
+    <div className="page-enter work-page analytics-work" style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 1200, margin: "0 auto" }}>
       <div>
         <div
           style={{
@@ -99,19 +103,45 @@ export default function AnalyticsPage() {
             marginBottom: 4,
           }}
         >
-          Channel Analytics
+          YouTube · Recent uploads
         </div>
         <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(24px, 3vw, 31px)", fontWeight: 700, margin: 0 }}>
-          Recent Uploads Performance
+          Channel analytics
         </h1>
         <p style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 4 }}>
           {hasLiveData && channelId
-            ? `Live lifetime view counts from YouTube Data API for channel ${channelId}.`
-            : "Connect a YouTube channel ID in Creator Profile with YOUTUBE_API_KEY configured on the server to view real upload stats."}
+            ? `Public lifetime views for connected channel ${channelId}.`
+            : "Public YouTube views appear here once your channel is connected and stats are available."}
         </p>
       </div>
 
-      <CreatorLearning />
+      <details className="analytics-key">
+        <summary>How views and click-through rates are measured</summary>
+      <div
+        className="card"
+        style={{
+          padding: "14px 18px",
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+          gap: 14,
+          background: "var(--surface-2)",
+        }}
+      >
+        <div>
+          <strong style={{ fontSize: 13, color: "var(--text-primary)" }}>Public views</strong>
+          <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: "4px 0 0" }}>
+            Lifetime counts from YouTube for recent uploads. Views alone never tell us click-through rate.
+          </p>
+        </div>
+        <div>
+          <strong style={{ fontSize: 13, color: "var(--text-primary)" }}>Creator-entered CTR</strong>
+          <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: "4px 0 0" }}>
+            Optional first-week impressions and CTR you copy from YouTube Studio. Used only when history learning is on.
+          </p>
+        </div>
+      </div>
+
+      </details>
       {error && <ErrorBanner message={error} />}
 
       {loading && <Spinner label="Fetching YouTube channel analytics…" />}
@@ -121,8 +151,8 @@ export default function AnalyticsPage() {
           <EmptyState
             text={
               configured
-                ? "Connected channel returned zero public uploads."
-                : "No live YouTube analytics data yet. Set YOUTUBE_API_KEY on the server and add your YouTube channel ID (starts with UC…) in Creator Profile."
+                ? "Your connected channel has no public uploads yet."
+                : "Public upload stats aren’t connected yet. Add your YouTube channel ID in Creator Profile to view recent uploads once analytics is enabled for this workspace."
             }
             action={
               <button type="button" className="btn btn-primary" onClick={() => navigate("/profile")} style={{ gap: 6 }}>
@@ -194,13 +224,59 @@ export default function AnalyticsPage() {
                   formatter={(value: number) => [`${value.toLocaleString()} views`, "Views"]}
                   labelFormatter={(_label, payload) => payload?.[0]?.payload?.title || ""}
                 />
-                <Bar dataKey="views" fill="#FF6B4A" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="views" fill="var(--accent)" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </>
       )}
 
+      <CreatorLearning />
+
+      {/* P3: Evidence Breakdown, Missing-Data Integrity & Experiment */}
+      <section className="card" style={{ padding: 20, display: "grid", gap: 14 }}>
+        <h2 style={{ fontSize: 17, margin: 0 }}>What your data shows</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))", gap: 10 }}>
+          <div style={{ padding: 12, borderRadius: 10, background: "var(--surface-2)", border: "1px solid var(--border)" }}>
+            <small style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)", textTransform: "uppercase", fontSize: 10.5 }}>Public views</small>
+            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>
+              {evidence.publicTotalViews !== null ? formatNumber(evidence.publicTotalViews) : "—"}
+            </div>
+            <small style={{ color: "var(--text-secondary)", fontSize: 11.5 }}>
+              {evidence.publicUploadCount !== null ? `n=${evidence.publicUploadCount} uploads` : "Not connected"}
+            </small>
+          </div>
+          <div style={{ padding: 12, borderRadius: 10, background: "var(--surface-2)", border: "1px solid var(--border)" }}>
+            <small style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)", textTransform: "uppercase", fontSize: 10.5 }}>Watch time &amp; retention</small>
+            <div style={{ fontSize: 14, fontWeight: 600, marginTop: 6, color: "var(--text-secondary)" }}>Unavailable</div>
+            <small style={{ color: "var(--text-muted)", fontSize: 11.5 }}>Requires YouTube Analytics OAuth</small>
+          </div>
+          {evidence.ctrByFormat.map((row) => (
+            <div key={row.format} style={{ padding: 12, borderRadius: 10, background: "var(--surface-2)", border: "1px solid var(--border)" }}>
+              <small style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)", textTransform: "uppercase", fontSize: 10.5 }}>
+                {row.format} · 7-day CTR
+              </small>
+              <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>
+                {row.medianCtr !== null ? `${row.medianCtr}%` : "—"}
+              </div>
+              <small style={{ color: "var(--text-secondary)", fontSize: 11.5 }}>
+                {row.sampleSize > 0 ? `Creator-entered · n=${row.sampleSize}` : "No entries yet"}
+              </small>
+            </div>
+          ))}
+        </div>
+        <div style={{ padding: 12, borderRadius: 10, background: "var(--surface-2)", border: "1px solid var(--select-border)", display: "grid", gap: 4, fontSize: 13 }}>
+          <strong style={{ fontSize: 12, fontFamily: "var(--font-mono)", color: "var(--select-ink)", textTransform: "uppercase" }}>
+            Suggested experiment · Review {evidence.experiment.reviewDate}
+          </strong>
+          <span>{evidence.experiment.hypothesis}</span>
+          <small style={{ color: "var(--text-secondary)" }}><strong>Metric:</strong> {evidence.experiment.metric}</small>
+          <small style={{ color: "var(--text-muted)" }}>{evidence.experiment.caveat}</small>
+        </div>
+        <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: 12.5, color: "var(--text-secondary)" }}>
+          {evidence.sampleCaveats.map((c) => <li key={c}>{c}</li>)}
+        </ul>
+      </section>
       {/* Next action */}
       <div
         className="card"

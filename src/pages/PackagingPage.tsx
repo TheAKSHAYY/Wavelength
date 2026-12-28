@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, useRef, type ChangeEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  AlertTriangle,
   ArrowRight,
   Check,
+  Copy,
   Download,
   Image as ImageIcon,
   Layers,
@@ -28,7 +30,10 @@ import { defaultLanguage, LANGUAGE_OPTIONS, type OutputLanguage } from "../lib/l
 import "../styles/packaging.css";
 import CreatorNote from "../components/CreatorNote";
 import { initials } from "../lib/format";
-import { CANONICAL_LABELS, isPlaceholderTopic } from "../lib/project";
+import { CANONICAL_LABELS, appendSnapshot, compareTitleEditorial, createProjectSnapshot, isPlaceholderTopic, knownDurationLabel } from "../lib/project";
+import { analyzeThumbnailFeedback } from "../lib/creativeTools";
+import { deleteLocalCoverPhoto, loadLocalCoverPhoto, saveLocalCoverPhoto } from "../lib/localPhotoCache";
+import VersionHistoryDrawer from "../components/VersionHistoryDrawer";
 import {
   getBackdropDataUrl,
   THUMBNAIL_BACKDROPS,
@@ -368,7 +373,7 @@ function ThumbnailFrame({
   showHeadline,
   showBadge,
   showSafeZone,
-  showDuration = true,
+  durationLabel = null,
 }: {
   backgroundUrl: string | null;
   backdropPreset: BackdropPreset;
@@ -384,7 +389,7 @@ function ThumbnailFrame({
   showHeadline: boolean;
   showBadge: boolean;
   showSafeZone?: boolean;
-  showDuration?: boolean;
+  durationLabel?: string | null;
 }) {
   const th = THEMES.find((t) => t.id === theme) || THEMES[0];
   const text = showHeadline ? headline : "";
@@ -542,7 +547,7 @@ function ThumbnailFrame({
         </div>
       )}
 
-      {showDuration && (
+      {durationLabel && (
         <div
           style={{
             position: "absolute",
@@ -557,7 +562,7 @@ function ThumbnailFrame({
             borderRadius: "0.5cqw",
           }}
         >
-          12:45
+          {durationLabel}
         </div>
       )}
     </div>
@@ -576,54 +581,81 @@ export default function PackagingPage() {
     projectId?: string;
   };
 
+  const matchesActiveProject =
+    !state.topic ||
+    !activeProject ||
+    state.projectId === activeProject.id ||
+    activeProject.topic?.trim() === state.topic.trim();
+  const matchedPackaging = matchesActiveProject ? activeProject?.packaging : undefined;
+  const savedDesign = matchedPackaging?.design;
+
   const rawInitial = state.topic || state.title || activeProject?.topic || activeProject?.title || "";
   const safeInitial = isPlaceholderTopic(rawInitial) ? "" : rawInitial;
 
-  const [language, setLanguage] = useState<OutputLanguage>(() => activeProject?.language || defaultLanguage());
+  const [language, setLanguage] = useState<OutputLanguage>(() =>
+    (matchesActiveProject ? activeProject?.language : undefined) || defaultLanguage()
+  );
   const [currentIdea, setCurrentIdea] = useState(safeInitial);
   const [selectedTitle, setSelectedTitle] = useState(
-    activeProject?.packaging?.selectedTitle || state.title || safeInitial
+    matchedPackaging?.selectedTitle || state.title || safeInitial
   );
+  const [titleManuallyEdited, setTitleManuallyEdited] = useState(() => {
+    const sel = matchedPackaging?.selectedTitle;
+    if (!sel || sel === safeInitial) return false;
+    return !matchedPackaging?.titles?.some((t) => t.title === sel);
+  });
+  const [showAllTitles, setShowAllTitles] = useState(false);
+  const [copiedTitleKey, setCopiedTitleKey] = useState<string | null>(null);
   const hook = state.hook || "";
 
   const [titleData, setTitleData] = useState<TitleIntelligenceState | null>(() => {
-    const saved = activeProject?.packaging;
-    return saved?.titles?.length
+    return matchedPackaging?.titles?.length
       ? {
-          titles: saved.titles,
-          recommendedTitle: saved.recommendedTitle || saved.titles[0].title,
-          whyRecommended: saved.whyRecommended || "",
+          titles: matchedPackaging.titles,
+          recommendedTitle: matchedPackaging.recommendedTitle || matchedPackaging.titles[0].title,
+          whyRecommended: matchedPackaging.whyRecommended || "",
         }
       : null;
   });
   const [thumbnailData, setThumbnailData] = useState<any>(null);
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
   const [uploadedPhotoUrl, setUploadedPhotoUrl] = useState<string | null>(() => {
-    const saved = activeProject?.packaging?.renderedImageUrl;
+    const saved = matchedPackaging?.renderedImageUrl;
     return saved && isScene(saved) ? saved : null;
   });
   const [variants, setVariants] = useState<string[]>([]);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
-  // Editable layer state — starts on a punchy, high-contrast YouTube thumbnail example (honestly labeled)
+  // Editable layer state — restored from project packaging when reopening
   const [layerTab, setLayerTab] = useState<EditorLayerTab>("background");
-  const [template, setTemplate] = useState<ThumbnailTemplate>("split-left");
-  const [theme, setTheme] = useState<ThumbnailTheme>("yellow-dark");
-  const [backdropPreset, setBackdropPreset] = useState<BackdropPreset>("cobalt-chart");
-  const [objectPosition, setObjectPosition] = useState<"left" | "center" | "right">("right");
-  const [scrimOpacity, setScrimOpacity] = useState<number>(0.72);
-  const [textSize, setTextSize] = useState<number>(112);
+  const [template, setTemplate] = useState<ThumbnailTemplate>(savedDesign?.template || "split-left");
+  const [theme, setTheme] = useState<ThumbnailTheme>(savedDesign?.theme || "yellow-dark");
+  const [backdropPreset, setBackdropPreset] = useState<BackdropPreset>(savedDesign?.backdropPreset || "cobalt-chart");
+  const [objectPosition, setObjectPosition] = useState<"left" | "center" | "right">(savedDesign?.objectPosition || "right");
+  const [scrimOpacity, setScrimOpacity] = useState<number>(savedDesign?.scrimOpacity ?? 0.72);
+  const [textSize, setTextSize] = useState<number>(savedDesign?.textSize ?? 112);
   const [overlayText, setOverlayText] = useState(
-    activeProject?.packaging?.overlayText ?? (safeInitial ? shortHeadline(safeInitial) : "WHO PAYS ₹0?")
+    matchedPackaging?.overlayText ?? (safeInitial ? shortHeadline(safeInitial) : "WHO PAYS ₹0?")
   );
-  const [badgeText, setBadgeText] = useState(activeProject?.packaging?.overlayBadge ?? (safeInitial ? "" : "TEMPLATE"));
-  const [selectedFont, setSelectedFont] = useState<"Anton" | "Bebas Neue" | "Montserrat">("Anton");
-  const [showHeadline, setShowHeadline] = useState(true);
-  const [showBadge, setShowBadge] = useState(true);
+  const [headlineManuallyEdited, setHeadlineManuallyEdited] = useState(() => {
+    const savedText = matchedPackaging?.overlayText?.trim();
+    if (!savedText || savedText === "WHO PAYS ₹0?") return false;
+    const initialTitle = matchedPackaging?.selectedTitle || state.title || safeInitial;
+    return savedText !== shortHeadline(safeInitial) && savedText !== shortHeadline(initialTitle);
+  });
+  const [localPhotoNotice, setLocalPhotoNotice] = useState("");
+  const [photoCachedLocally, setPhotoCachedLocally] = useState(false);
+  const [badgeText, setBadgeText] = useState(matchedPackaging?.overlayBadge ?? (safeInitial ? "" : "TEMPLATE"));
+  const [selectedFont, setSelectedFont] = useState<"Anton" | "Bebas Neue" | "Montserrat">(savedDesign?.fontFamily || "Anton");
+  const [showHeadline, setShowHeadline] = useState(savedDesign?.showHeadline ?? true);
+  const [showBadge, setShowBadge] = useState(savedDesign?.showBadge ?? true);
   const [showSafeZone, setShowSafeZone] = useState(false);
   const [aiHookOptions, setAiHookOptions] = useState<string[]>([]);
-  const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
+  const [previewMode, setPreviewMode] = useState<"desktop" | "mobile" | "suggested">("desktop");
+  const [compareA, setCompareA] = useState("");
+  const [compareB, setCompareB] = useState("");
+  const durationLabel = knownDurationLabel(activeProject);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -690,6 +722,34 @@ export default function PackagingPage() {
 
   const activeTheme = THEMES.find((t) => t.id === theme) || THEMES[0];
   const activeBackgroundUrl = uploadedPhotoUrl || generatedImageUrl;
+  const hasLocalOnlyPhoto = Boolean(activeBackgroundUrl && activeBackgroundUrl.startsWith("data:"));
+
+  // Restore locally cached uploaded photo for this signed-in account + project on reload/reopen.
+  useEffect(() => {
+    let cancelled = false;
+    const savedPreset = matchedPackaging?.renderedImageUrl;
+    if (!user?.id || !activeProject?.id || !matchesActiveProject || (savedPreset && isScene(savedPreset))) {
+      return;
+    }
+    void loadLocalCoverPhoto(user.id, activeProject.id).then((cached) => {
+      if (cancelled || !cached) return;
+      setUploadedPhotoUrl((cur) => cur || cached);
+      setPhotoCachedLocally(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, activeProject?.id, matchesActiveProject, matchedPackaging?.renderedImageUrl]);
+
+  useEffect(() => {
+    if (!hasLocalOnlyPhoto || photoCachedLocally) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasLocalOnlyPhoto, photoCachedLocally]);
 
   const sourceLabel = uploadedPhotoUrl
     ? { text: isScene(uploadedPhotoUrl) ? "Studio photo" : "Uploaded photo", tone: "mint" as const }
@@ -722,41 +782,69 @@ export default function PackagingPage() {
     }
   };
 
+  const titleRequest = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef(0);
+  const titleInput = useRef<HTMLInputElement>(null);
+  useEffect(() => () => {
+    requestSeqRef.current += 1;
+    titleRequest.current?.abort();
+  }, []);
+
   const changeTopic = (value: string) => {
+    titleRequest.current?.abort();
+    titleRequest.current = null;
+    requestSeqRef.current += 1;
     headlines.clearError();
     setCurrentIdea(value);
-    setSelectedTitle(value);
+    if (!titleManuallyEdited) {
+      setSelectedTitle(value);
+      if (!headlineManuallyEdited && (!activeBackgroundUrl || overlayText === shortHeadline(currentIdea))) {
+        setOverlayText(shortHeadline(value));
+        setBadgeText("");
+      }
+    }
     setTitleData(null);
+    setShowAllTitles(false);
     setThumbnailData(null);
     setAiHookOptions([]);
     clearTitlesError();
     clearThumbError();
     image.clearError();
-    if (!activeBackgroundUrl || overlayText === shortHeadline(currentIdea)) {
-      setOverlayText(shortHeadline(value));
-      setBadgeText("");
-    }
   };
 
   const changeLanguage = (value: OutputLanguage) => {
     if (value === language) return;
+    titleRequest.current?.abort();
+    titleRequest.current = null;
+    requestSeqRef.current += 1;
     headlines.clearError();
     setLanguage(value);
     setTitleData(null);
+    setShowAllTitles(false);
     setThumbnailData(null);
     setAiHookOptions([]);
     clearTitlesError();
     clearThumbError();
     image.clearError();
-    if (activeProject) updateProject(activeProject.id, { language: value });
+    if (activeProject && matchesActiveProject) updateProject(activeProject.id, { language: value });
   };
 
-  const titleRequest = useRef<AbortController | null>(null);
-  const titleInput = useRef<HTMLInputElement>(null);
-  useEffect(() => () => titleRequest.current?.abort(), []);
+  const copyTitleText = async (text: string, key: string) => {
+    if (!text.trim()) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+      setCopiedTitleKey(key);
+      setTimeout(() => setCopiedTitleKey((cur) => (cur === key ? null : cur)), 1600);
+    } catch {
+      setCopiedTitleKey(null);
+    }
+  };
 
   const editManually = () => {
+    requestSeqRef.current += 1;
     titleRequest.current?.abort();
+    titleRequest.current = null;
     clearTitlesError();
     requestAnimationFrame(() => titleInput.current?.focus());
   };
@@ -765,41 +853,56 @@ export default function PackagingPage() {
     const topic = currentIdea.trim();
     if (isPlaceholderTopic(topic)) return;
     if (titleRequest.current) return;
+    const seq = ++requestSeqRef.current;
     const controller = new AbortController();
     titleRequest.current = controller;
-    let recommended: string | undefined;
-    await runTitles(async () => {
-      const data = await api.post<{
-        personalization?: TitleIntelligenceState["personalization"];
-        titles: Array<{ framework: string; title: string; score: number; whyItWorks?: string }>;
-      }>("/api/generate/title-intelligence", { topic, audience, tone, language }, controller.signal)
-        .catch(error => {
-          if (!controller.signal.aborted) throw error;
-          return null;
-        });
-      if (!data || controller.signal.aborted) return;
-      const first = data.titles?.[0];
-      if (!first?.title?.trim()) throw new Error("No titles were returned. Try a more specific topic.");
-      recommended = first.title;
-      setTitleData({
-        personalization: data.personalization,
-        recommendedTitle: recommended,
-        whyRecommended: first.whyItWorks || "",
-        titles: data.titles.map((t) => ({
-          framework: t.framework,
-          title: t.title,
-          score: t.score,
-          trigger: t.whyItWorks || t.framework,
-        })),
+    if (activeProject && matchesActiveProject && (titleData?.titles?.length || selectedTitle.trim())) {
+      updateProject(activeProject.id, {
+        snapshots: appendSnapshot(activeProject, createProjectSnapshot(activeProject, "before-regenerate", "Before new titles")),
       });
-      setSelectedTitle(recommended);
-      setOverlayText(shortHeadline(recommended));
-      if (badgeText === "TEMPLATE") setBadgeText("");
-      if (titlesOnly) reveal.current = "titles";
-      setThumbnailData(null);
-      setAiHookOptions([]);
-    });
-    titleRequest.current = null;
+    }
+    let recommended: string | undefined;
+    try {
+      await runTitles(async () => {
+        const data = await api
+          .post<{
+            personalization?: TitleIntelligenceState["personalization"];
+            titles: Array<{ framework: string; title: string; score: number; whyItWorks?: string }>;
+          }>("/api/generate/title-intelligence", { topic, audience, tone, language }, controller.signal)
+          .catch((error) => {
+            if (controller.signal.aborted || seq !== requestSeqRef.current) return null;
+            throw error;
+          });
+        // Ignore stale or cancelled responses so late replies never overwrite a newer draft.
+        if (!data || controller.signal.aborted || seq !== requestSeqRef.current) return;
+        const first = data.titles?.[0];
+        if (!first?.title?.trim()) throw new Error("No titles were returned. Try a more specific topic.");
+        recommended = first.title;
+        setTitleData({
+          personalization: data.personalization,
+          recommendedTitle: recommended,
+          whyRecommended: first.whyItWorks || "",
+          titles: data.titles.map((t) => ({
+            framework: t.framework,
+            title: t.title,
+            score: t.score,
+            trigger: t.whyItWorks || t.framework,
+          })),
+        });
+        setShowAllTitles(false);
+        // Never overwrite a title or headline the creator edited manually.
+        if (!titleManuallyEdited && (!selectedTitle.trim() || selectedTitle.trim() === topic)) {
+          setSelectedTitle(recommended);
+          if (!headlineManuallyEdited) setOverlayText(shortHeadline(recommended));
+          if (badgeText === "TEMPLATE") setBadgeText("");
+        }
+        if (titlesOnly) reveal.current = "titles";
+        setThumbnailData(null);
+        setAiHookOptions([]);
+      });
+    } finally {
+      if (titleRequest.current === controller) titleRequest.current = null;
+    }
     return recommended;
   };
 
@@ -851,8 +954,10 @@ export default function PackagingPage() {
       });
       setThumbnailData(blueprint);
       const headline = blueprint.textStrategy?.overlayText || shortHeadline(title);
-      setOverlayText(headline);
-      setShowHeadline(true);
+      if (!headlineManuallyEdited) {
+        setOverlayText(headline);
+        setShowHeadline(true);
+      }
       if (badgeText === "TEMPLATE") setBadgeText("");
       if (blueprint.textStrategy?.fontFamily) setSelectedFont(blueprint.textStrategy.fontFamily);
       setAiHookOptions(blueprint.textStrategy?.suggestedHooks || [headline]);
@@ -865,9 +970,13 @@ export default function PackagingPage() {
 
   const generatePackage = async () => {
     if (busy || isPlaceholderTopic(currentIdea)) return;
+    const priorSelected = selectedTitle.trim();
+    const priorTopic = currentIdea.trim();
+    const keepExistingSelected = Boolean(priorSelected && (titleManuallyEdited || priorSelected !== priorTopic));
     const title = await fetchTitleIntelligence(false);
-    if (!title) return;
-    await generateThumbnail(title, Boolean(uploadedPhotoUrl));
+    const briefTitle = keepExistingSelected ? priorSelected : title;
+    if (!briefTitle) return;
+    await generateThumbnail(briefTitle, Boolean(uploadedPhotoUrl));
     titlesRef.current?.scrollIntoView({ block: "nearest" });
   };
 
@@ -887,8 +996,21 @@ export default function PackagingPage() {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        setUploadedPhotoUrl(reader.result);
+        const dataUrl = reader.result;
+        setUploadedPhotoUrl(dataUrl);
         image.clearError();
+        if (user?.id && activeProject?.id && matchesActiveProject) {
+          void saveLocalCoverPhoto(user.id, activeProject.id, dataUrl).then((ok) => {
+            setPhotoCachedLocally(ok);
+            setLocalPhotoNotice(
+              ok
+                ? "Photo saved in this browser for this account (restores on refresh here, not synced across devices)."
+                : "Browser storage unavailable — this photo stays in this tab only. Export JPEG or keep the original file."
+            );
+          });
+        } else {
+          setPhotoCachedLocally(false);
+        }
       }
     };
     reader.onerror = () => setUploadError("Could not read image file.");
@@ -948,8 +1070,20 @@ export default function PackagingPage() {
       renderedImageUrl: safeRenderedUrl,
       overlayText: showHeadline ? overlayText : "",
       overlayBadge: showBadge && badgeText ? badgeText : undefined,
+      design: {
+        backdropPreset,
+        template,
+        theme,
+        objectPosition,
+        scrimOpacity,
+        textSize,
+        fontFamily: selectedFont,
+        showHeadline,
+        showBadge,
+      },
     };
 
+    let targetProjectId = activeProject?.id;
     if (activeProject) {
       updateProject(activeProject.id, {
         packaging: packagingObj,
@@ -967,9 +1101,22 @@ export default function PackagingPage() {
         packaging: packagingObj,
         status: "Packaged",
       });
+      targetProjectId = proj.id;
       setCurrentProject(proj.id);
     }
     setSavedSuccess(true);
+    if (hasLocalOnlyPhoto && activeBackgroundUrl && user?.id && targetProjectId) {
+      void saveLocalCoverPhoto(user.id, targetProjectId, activeBackgroundUrl).then((ok) => {
+        setPhotoCachedLocally(ok);
+        setLocalPhotoNotice(
+          ok
+            ? "Text, layout, and local browser photo saved for this account (restores on refresh here, not synced across devices)."
+            : "Text and layout saved. Your local photo stays in this tab only — export JPEG or re-upload it after refreshing."
+        );
+      });
+    } else {
+      setLocalPhotoNotice("");
+    }
     setTimeout(() => setSavedSuccess(false), 2600);
   };
 
@@ -1025,7 +1172,7 @@ export default function PackagingPage() {
 
   return (
     <div
-      className="page-enter film-editor package-page"
+      className="page-enter work-page film-editor package-page"
       style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 1280, margin: "0 auto", paddingBottom: 60 }}
     >
       <ProjectWorkflowBar
@@ -1039,17 +1186,83 @@ export default function PackagingPage() {
       />
 
       <header className="package-heading">
-        <h1>{CANONICAL_LABELS.packaging}</h1>
-        <button
-          type="button"
-          onClick={handleSaveToProject}
-          disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
-          className="btn btn-secondary btn-sm"
-        >
-          {savedSuccess ? <Check size={14} /> : <Save size={14} />}
-          {savedSuccess ? "Saved to project" : "Save to project"}
-        </button>
+        <div className="work-intro">
+          <span className="work-art" aria-hidden="true" />
+          <div><h1>{CANONICAL_LABELS.packaging}</h1>
+          <p>Choose a title, design the cover and export your thumbnail.</p></div>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <VersionHistoryDrawer
+            project={activeProject && matchesActiveProject ? activeProject : null}
+            onSaveSnapshot={(snapshots) => activeProject && updateProject(activeProject.id, { snapshots })}
+            onRestore={(snapshot, patch) => {
+              if (!activeProject) return;
+              updateProject(activeProject.id, patch);
+              if (snapshot.packaging) {
+                const pkg = snapshot.packaging;
+                if (pkg.selectedTitle !== undefined) {
+                  setSelectedTitle(pkg.selectedTitle);
+                  setTitleManuallyEdited(true);
+                }
+                if (pkg.overlayText !== undefined) {
+                  setOverlayText(pkg.overlayText);
+                  setHeadlineManuallyEdited(true);
+                }
+                if (pkg.overlayBadge !== undefined) setBadgeText(pkg.overlayBadge);
+                if (pkg.titles?.length) {
+                  setTitleData({
+                    recommendedTitle: pkg.recommendedTitle || pkg.titles[0].title,
+                    whyRecommended: pkg.whyRecommended || "",
+                    titles: pkg.titles,
+                  });
+                }
+                if (pkg.design?.template) setTemplate(pkg.design.template);
+                if (pkg.design?.theme) setTheme(pkg.design.theme);
+                if (pkg.design?.backdropPreset) setBackdropPreset(pkg.design.backdropPreset);
+                if (pkg.design?.objectPosition) setObjectPosition(pkg.design.objectPosition);
+                if (typeof pkg.design?.scrimOpacity === "number") setScrimOpacity(pkg.design.scrimOpacity);
+                if (typeof pkg.design?.textSize === "number") setTextSize(pkg.design.textSize);
+                if (pkg.design?.fontFamily) setSelectedFont(pkg.design.fontFamily);
+              }
+            }}
+          />
+          <button
+            type="button"
+            onClick={handleSaveToProject}
+            disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
+            className="btn btn-secondary btn-sm"
+          >
+            {savedSuccess ? <Check size={14} /> : <Save size={14} />}
+            {savedSuccess ? (hasLocalOnlyPhoto ? "Saved text & layout" : "Saved to project") : "Save to project"}
+          </button>
+        </div>
       </header>
+      {(hasLocalOnlyPhoto || localPhotoNotice) && (
+        <div
+          role="status"
+          className="package-status"
+          style={{
+            padding: "10px 14px",
+            borderRadius: 10,
+            border: `1px solid ${photoCachedLocally ? "var(--accent-mint-border)" : "var(--accent-amber-border)"}`,
+            background: photoCachedLocally ? "var(--accent-mint-dim)" : "var(--accent-amber-dim)",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+          }}
+        >
+          <span style={{ color: "var(--text-primary)", fontSize: 13 }}>
+            {localPhotoNotice || "Local photos stay in this tab and won’t restore after a refresh. Export your JPEG or keep the original file handy."}
+          </span>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadCleanBg}>
+              Save photo
+            </button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={handleDownloadBakedThumbnail}>
+              Export JPEG
+            </button>
+          </div>
+        </div>
+      )}
 
       <nav aria-label="Thumbnail steps" className="pack-steps">
         {(["title", "design", "export"] as const).map((id, index) => (
@@ -1181,15 +1394,26 @@ export default function PackagingPage() {
             </div>
           </form>
           {titlesError && (
-            <div role="alert" className="card package-controls">
-              <strong>
-                {titlesErrorDetail instanceof ApiError && titlesErrorDetail.status === 429
-                  ? "Too many requests. Try again in a minute."
-                  : titlesErrorDetail instanceof ApiError && titlesErrorDetail.status === 400
-                    ? "Add a specific subject to your video idea."
-                    : "Title suggestions couldn’t finish."}
-              </strong>
-              <span>Your text is still here. Edit it below or try again.</span>
+            <div role="alert" className="card package-controls package-error-card">
+              <div className="package-error-head">
+                <AlertTriangle size={17} aria-hidden="true" />
+                <strong>
+                  {titlesErrorDetail instanceof ApiError && titlesErrorDetail.status === 0
+                    ? "You appear to be offline."
+                    : titlesErrorDetail instanceof ApiError && titlesErrorDetail.status === 429
+                      ? "Too many requests right now."
+                      : titlesErrorDetail instanceof ApiError && titlesErrorDetail.status === 400
+                        ? "Add a specific subject to your video idea."
+                        : titlesErrorDetail instanceof ApiError && (titlesErrorDetail.status === 408 || titlesErrorDetail.status === 504)
+                          ? "Title suggestions timed out."
+                          : "Title suggestions couldn’t finish."}
+                </strong>
+              </div>
+              <span style={{ fontSize: 13.5, color: "var(--text-secondary)" }}>
+                {titlesErrorDetail instanceof ApiError && titlesErrorDetail.recovery
+                  ? titlesErrorDetail.recovery
+                  : "Your text is still here. Edit it below or try again."}
+              </span>
               <div className="package-actions">
                 <button type="button" className="btn btn-primary" onClick={editManually}>Edit my title</button>
                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => fetchTitleIntelligence(true)}>Retry titles</button>
@@ -1198,7 +1422,14 @@ export default function PackagingPage() {
           )}
           {titleData && (
             <section className="card package-titles" ref={titlesRef}>
-              <h2>Title ideas</h2>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+                <h2>Title ideas</h2>
+                <span style={{ fontSize: 12.5, color: "var(--text-dim)" }}>
+                  {titleData.titles.length > 3 && !showAllTitles
+                    ? `Showing 3 of ${titleData.titles.length}`
+                    : `${titleData.titles.length} option${titleData.titles.length === 1 ? "" : "s"}`}
+                </span>
+              </div>
               {titleData.personalization && (
                 <small>
                   Based on {titleData.personalization.saved} saved titles · typically {titleData.personalization.typicalLength} characters.
@@ -1206,48 +1437,107 @@ export default function PackagingPage() {
                   {titleData.personalization.experiment && " Try a " + titleData.personalization.experiment.shape + " title. Its median first-week CTR was higher in your entries (" + titleData.personalization.experiment.samples + " vs " + titleData.personalization.experiment.otherSamples + " videos)."}
                 </small>
               )}
-              <div>
-                {titleData.titles.map((entry, index) => (
-                  <button
-                    type="button"
-                    key={index}
-                    aria-pressed={selectedTitle === entry.title}
-                    disabled={busy}
-                    onClick={() => {
-                      setSelectedTitle(entry.title);
-                      setOverlayText(shortHeadline(entry.title));
-                      setAiHookOptions([]);
-                      setThumbnailData(null);
-                    }}
-                  >
-                    <small>{index === 0 ? "Suggested pick · " : ""}{entry.framework}</small>
-                    <strong>{entry.title}</strong>
-                    {selectedTitle === entry.title && entry.trigger !== entry.framework && <small>{entry.trigger}</small>}
-                  </button>
-                ))}
+              <div data-count={(showAllTitles ? titleData.titles : titleData.titles.slice(0, 3)).length}>
+                {(showAllTitles ? titleData.titles : titleData.titles.slice(0, 3)).map((entry, index) => {
+                  const selected = selectedTitle === entry.title;
+                  const copyKey = `opt-${index}`;
+                  return (
+                    <div key={entry.title + index} className="title-option-card" data-selected={selected}>
+                      <button
+                        type="button"
+                        className="title-option-select"
+                        aria-pressed={selected}
+                        disabled={busy}
+                        onClick={() => {
+                          setSelectedTitle(entry.title);
+                          setTitleManuallyEdited(false);
+                          if (!headlineManuallyEdited) setOverlayText(shortHeadline(entry.title));
+                          if (badgeText === "TEMPLATE") setBadgeText("");
+                          setAiHookOptions([]);
+                          setThumbnailData(null);
+                        }}
+                      >
+                        <small className={index === 0 ? "title-option-pick" : undefined}>
+                          {index === 0 ? "Suggested pick · " : ""}{entry.framework}
+                        </small>
+                        <strong>{entry.title}</strong>
+                        {(index === 0 || selected) && entry.trigger && entry.trigger !== entry.framework && (
+                          <small>{entry.trigger}</small>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={`Copy title: ${entry.title}`}
+                        title="Copy title"
+                        onClick={() => void copyTitleText(entry.title, copyKey)}
+                      >
+                        {copiedTitleKey === copyKey ? (
+                          <Check size={15} color="var(--accent-mint)" aria-hidden="true" />
+                        ) : (
+                          <Copy size={15} aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
+              {titleData.titles.length > 3 && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ alignSelf: "flex-start" }}
+                  onClick={() => setShowAllTitles((v) => !v)}
+                >
+                  {showAllTitles ? "Show fewer" : `Show ${titleData.titles.length - 3} more option${titleData.titles.length - 3 === 1 ? "" : "s"}`}
+                </button>
+              )}
             </section>
           )}
 
           <div className="card pack-choice">
-            <label className="package-title">
-              Your title · edit before designing
-              <input
-                ref={titleInput}
-                className="input"
-                value={selectedTitle}
-                maxLength={240}
-                disabled={busy}
-                placeholder="Enter a video title"
-                onChange={(event) => {
-                  setSelectedTitle(event.target.value);
-                  setOverlayText(shortHeadline(event.target.value));
-                  if (badgeText === "TEMPLATE") setBadgeText("");
-                  setThumbnailData(null);
-                  setAiHookOptions([]);
-                }}
-              />
-            </label>
+            <div className="package-title">
+              <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <label htmlFor="package-final-title">Final title · edit before designing</label>
+                {titleManuallyEdited && (
+                  <span style={{ fontSize: 11.5, color: "var(--accent-mint)", fontFamily: "var(--font-mono)", fontWeight: 500 }}>
+                    Custom edit kept safe
+                  </span>
+                )}
+              </span>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input
+                  ref={titleInput}
+                  id="package-final-title"
+                  className="input"
+                  style={{ minWidth: 0, flex: 1 }}
+                  value={selectedTitle}
+                  maxLength={240}
+                  disabled={busy}
+                  placeholder="Write your own title or pick one above"
+                  onChange={(event) => {
+                    setSelectedTitle(event.target.value);
+                    setTitleManuallyEdited(true);
+                    if (!headlineManuallyEdited) setOverlayText(shortHeadline(event.target.value));
+                    if (badgeText === "TEMPLATE") setBadgeText("");
+                    setThumbnailData(null);
+                    setAiHookOptions([]);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={!selectedTitle.trim()}
+                  onClick={() => void copyTitleText(selectedTitle, "final")}
+                  aria-label="Copy final title"
+                  title="Copy final title"
+                  style={{ flexShrink: 0, minHeight: 44 }}
+                >
+                  {copiedTitleKey === "final" ? <Check size={15} color="var(--accent-mint)" aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                  {copiedTitleKey === "final" ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
             <button
               type="button"
               className="btn btn-primary"
@@ -1257,6 +1547,126 @@ export default function PackagingPage() {
               Design thumbnail <ArrowRight size={16} />
             </button>
           </div>
+
+          <details className="card package-controls" style={{ padding: 16 }}>
+            <summary style={{ cursor: "pointer", fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
+              Compare two titles side-by-side (editorial check — not CTR data)
+            </summary>
+            {(() => {
+              const options = titleData?.titles?.map((t) => t.title) || [];
+              const valA = compareA || selectedTitle || options[0] || "";
+              const valB = compareB || options.find((t) => t !== valA) || "";
+              const cmp = valA.trim() && valB.trim() ? compareTitleEditorial(valA, valB, { topic: currentIdea, audience }) : null;
+              return (
+                <div style={{ display: "grid", gap: 14, marginTop: 12 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+                    <div style={{ display: "grid", gap: 8, padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)" }}>
+                      <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                        <div style={{ width: 112, flexShrink: 0 }}>
+                          <ThumbnailFrame
+                            backgroundUrl={activeBackgroundUrl}
+                            backdropPreset={backdropPreset}
+                            objectPosition={objectPosition}
+                            template={template}
+                            theme={theme}
+                            headline={overlayText}
+                            badge={badgeText}
+                            fontFamily={selectedFont}
+                            scrimOpacity={scrimOpacity}
+                            textSize={textSize}
+                            layoutZone={thumbnailData?.textStrategy?.layoutZone}
+                            showHeadline={showHeadline}
+                            showBadge={showBadge}
+                            durationLabel={durationLabel}
+                          />
+                        </div>
+                        <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)", lineHeight: 1.35, overflowWrap: "anywhere" }}>
+                          {valA || "Option A preview"}
+                        </span>
+                      </div>
+                      <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600 }}>
+                        Option A
+                        <input className="input" value={valA} onChange={(e) => setCompareA(e.target.value)} maxLength={120} placeholder="Type or pick title A" />
+                      </label>
+                      {options.length > 0 && (
+                        <select className="input" aria-label="Pick Option A from suggestions" value="" onChange={(e) => e.target.value && setCompareA(e.target.value)}>
+                          <option value="">Pick from suggestions…</option>
+                          {options.map((o) => <option key={o} value={o}>{o}</option>)}
+                        </select>
+                      )}
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={!valA.trim()} onClick={() => { setSelectedTitle(valA.trim()); setTitleManuallyEdited(true); }}>
+                        Use Option A
+                      </button>
+                    </div>
+                    <div style={{ display: "grid", gap: 8, padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)" }}>
+                      <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                        <div style={{ width: 112, flexShrink: 0 }}>
+                          <ThumbnailFrame
+                            backgroundUrl={activeBackgroundUrl}
+                            backdropPreset={backdropPreset}
+                            objectPosition={objectPosition}
+                            template={template}
+                            theme={theme}
+                            headline={overlayText}
+                            badge={badgeText}
+                            fontFamily={selectedFont}
+                            scrimOpacity={scrimOpacity}
+                            textSize={textSize}
+                            layoutZone={thumbnailData?.textStrategy?.layoutZone}
+                            showHeadline={showHeadline}
+                            showBadge={showBadge}
+                            durationLabel={durationLabel}
+                          />
+                        </div>
+                        <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)", lineHeight: 1.35, overflowWrap: "anywhere" }}>
+                          {valB || "Option B preview"}
+                        </span>
+                      </div>
+                      <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600 }}>
+                        Option B
+                        <input className="input" value={valB} onChange={(e) => setCompareB(e.target.value)} maxLength={120} placeholder="Type or pick title B" />
+                      </label>
+                      {options.length > 0 && (
+                        <select className="input" aria-label="Pick Option B from suggestions" value="" onChange={(e) => e.target.value && setCompareB(e.target.value)}>
+                          <option value="">Pick from suggestions…</option>
+                          {options.map((o) => <option key={o} value={o}>{o}</option>)}
+                        </select>
+                      )}
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={!valB.trim()} onClick={() => { setSelectedTitle(valB.trim()); setTitleManuallyEdited(true); }}>
+                        Use Option B
+                      </button>
+                    </div>
+                  </div>
+                  {cmp && (
+                    <div style={{ display: "grid", gap: 10 }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", gap: "8px 14px", fontSize: 12.5, alignItems: "center", padding: 12, borderRadius: 10, background: "var(--surface-2)", border: "1px solid var(--border)" }}>
+                        <strong style={{ color: "var(--text-muted)" }}>Editorial check</strong>
+                        <strong style={{ color: "var(--text-muted)" }}>Option A</strong>
+                        <strong style={{ color: "var(--text-muted)" }}>Option B</strong>
+                        {cmp.criteria.map((c) => (
+                          <div key={c.label} style={{ display: "contents" }}>
+                            <span title={c.note}>
+                              <strong style={{ color: "var(--text-primary)" }}>{c.label}</strong>
+                              <small style={{ display: "block", color: "var(--text-muted)", fontSize: 11 }}>{c.note}</small>
+                            </span>
+                            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, color: c.a === "Strong" ? "var(--accent-mint)" : c.a === "Fair" ? "var(--accent-amber)" : "var(--accent-red)" }}>{c.a}</span>
+                            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, color: c.b === "Strong" ? "var(--accent-mint)" : c.b === "Fair" ? "var(--accent-amber)" : "var(--accent-red)" }}>{c.b}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, fontSize: 12.5, color: "var(--text-secondary)" }}>
+                        <div><strong style={{ color: "var(--text-primary)" }}>When A works better:</strong> {cmp.whenABetter}</div>
+                        <div><strong style={{ color: "var(--text-primary)" }}>When B works better:</strong> {cmp.whenBBetter}</div>
+                      </div>
+                    </div>
+                  )}
+                  <small style={{ color: "var(--text-muted)" }}>
+                    Editorial comparison only — not measured CTR or an A/B test. You can also combine both inside Final title above.
+                  </small>
+                </div>
+              );
+            })()}
+          </details>
         </>
       )}
       {thumbError && (
@@ -1351,10 +1761,10 @@ export default function PackagingPage() {
                             : "var(--accent-amber)",
                       border: `1px solid ${
                         sourceLabel.tone === "mint"
-                          ? "rgba(52,211,153,0.35)"
+                          ? "var(--accent-mint-border)"
                           : sourceLabel.tone === "teal"
                             ? "var(--select-border)"
-                            : "rgba(251,191,36,0.35)"
+                            : "var(--accent-amber-border)"
                       }`,
                     }}
                   >
@@ -1362,22 +1772,26 @@ export default function PackagingPage() {
                   </span>
                 </div>
 
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                   <button
                     type="button"
                     aria-pressed={showSafeZone}
                     onClick={() => setShowSafeZone((v) => !v)}
                     className={`btn btn-sm ${showSafeZone ? "btn-select" : "btn-secondary"}`}
-                    style={{ gap: 4 }}
+                    style={{ minHeight: 36, padding: "0 11px", gap: 6 }}
                   >
-                    <Shield size={12} aria-hidden="true" /> Safe Zone
+                    <Shield size={13} aria-hidden="true" /> Safe Zone
                   </button>
                   <div
+                    role="group"
+                    aria-label="Preview size"
                     style={{
                       display: "inline-flex",
+                      alignItems: "center",
+                      gap: 2,
                       background: "var(--surface-2)",
-                      borderRadius: 8,
-                      padding: 2,
+                      borderRadius: 9,
+                      padding: 3,
                       border: "1px solid var(--border)",
                     }}
                   >
@@ -1387,12 +1801,14 @@ export default function PackagingPage() {
                       onClick={() => setPreviewMode("desktop")}
                       className={`btn btn-sm ${previewMode === "desktop" ? "btn-select" : "btn-ghost"}`}
                       style={{
-                        minHeight: 44,
-                        padding: "4px 8px",
+                        minHeight: 32,
+                        padding: "0 10px",
+                        gap: 5,
+                        borderRadius: 6,
                         border: previewMode === "desktop" ? undefined : "none",
                       }}
                     >
-                      <Monitor size={12} aria-hidden="true" /> Desktop
+                      <Monitor size={13} aria-hidden="true" /> Desktop
                     </button>
                     <button
                       type="button"
@@ -1400,12 +1816,29 @@ export default function PackagingPage() {
                       onClick={() => setPreviewMode("mobile")}
                       className={`btn btn-sm ${previewMode === "mobile" ? "btn-select" : "btn-ghost"}`}
                       style={{
-                        minHeight: 44,
-                        padding: "4px 8px",
+                        minHeight: 32,
+                        padding: "0 10px",
+                        gap: 5,
+                        borderRadius: 6,
                         border: previewMode === "mobile" ? undefined : "none",
                       }}
                     >
-                      <Smartphone size={12} aria-hidden="true" /> Phone
+                      <Smartphone size={13} aria-hidden="true" /> Phone
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={previewMode === "suggested"}
+                      onClick={() => setPreviewMode("suggested")}
+                      className={`btn btn-sm ${previewMode === "suggested" ? "btn-select" : "btn-ghost"}`}
+                      style={{
+                        minHeight: 32,
+                        padding: "0 10px",
+                        gap: 5,
+                        borderRadius: 6,
+                        border: previewMode === "suggested" ? undefined : "none",
+                      }}
+                    >
+                      Suggested
                     </button>
                   </div>
                 </div>
@@ -1415,28 +1848,34 @@ export default function PackagingPage() {
                 className="yt-mockup-container"
                 ref={previewRef}
                 style={{
-                  padding: previewMode === "mobile" ? 12 : 16,
-                  maxWidth: previewMode === "mobile" ? 360 : "100%",
+                  padding: previewMode === "desktop" ? 16 : 12,
+                  maxWidth: previewMode === "mobile" ? 360 : previewMode === "suggested" ? 420 : "100%",
                   width: "100%",
                   margin: "0 auto",
+                  display: previewMode === "suggested" ? "flex" : "block",
+                  gap: previewMode === "suggested" ? 12 : undefined,
+                  alignItems: previewMode === "suggested" ? "flex-start" : undefined,
                 }}
               >
-                <ThumbnailFrame
-                  backgroundUrl={activeBackgroundUrl}
-                  backdropPreset={backdropPreset}
-                  objectPosition={objectPosition}
-                  template={template}
-                  theme={theme}
-                  headline={overlayText}
-                  badge={badgeText}
-                  fontFamily={selectedFont}
-                  scrimOpacity={scrimOpacity}
-                  textSize={textSize}
-                  layoutZone={thumbnailData?.textStrategy?.layoutZone}
-                  showHeadline={showHeadline}
-                  showBadge={showBadge}
-                  showSafeZone={showSafeZone}
-                />
+                <div style={{ width: previewMode === "suggested" ? 168 : "100%", flexShrink: 0 }}>
+                  <ThumbnailFrame
+                    backgroundUrl={activeBackgroundUrl}
+                    backdropPreset={backdropPreset}
+                    objectPosition={objectPosition}
+                    template={template}
+                    theme={theme}
+                    headline={overlayText}
+                    badge={badgeText}
+                    fontFamily={selectedFont}
+                    scrimOpacity={scrimOpacity}
+                    textSize={textSize}
+                    layoutZone={thumbnailData?.textStrategy?.layoutZone}
+                    showHeadline={showHeadline}
+                    showBadge={showBadge}
+                    showSafeZone={showSafeZone}
+                    durationLabel={durationLabel}
+                  />
+                </div>
 
                 <div style={{ display: "flex", gap: 10, marginTop: 11 }}>
                   <div
@@ -1460,65 +1899,134 @@ export default function PackagingPage() {
                     <div
                       style={{
                         overflowWrap: "anywhere",
-                        fontSize: previewMode === "mobile" ? 13 : 14.5,
+                        fontSize: previewMode === "desktop" ? 14.5 : 13,
                         fontWeight: 600,
                         color: "#f1f1f1",
                         lineHeight: 1.35,
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden",
                       }}
                     >
                       {selectedTitle || "Your video title"}
                     </div>
                     <div style={{ fontSize: 12, color: "#A8A8B8", marginTop: 2 }}>
-                      {user?.channel_name || user?.name || "Your Channel"} · Preview
+                      {user?.channel_name || user?.name || "Your Channel"} · Preview{durationLabel ? "" : " · Duration unknown"}
                     </div>
                   </div>
                 </div>
               </div>
 
+              {(() => {
+                const fb = analyzeThumbnailFeedback({
+                  title: selectedTitle,
+                  headline: overlayText,
+                  badge: badgeText,
+                  showHeadline,
+                  showBadge,
+                  template,
+                  theme,
+                  scrimOpacity,
+                  textSize,
+                  hasDurationBadge: Boolean(durationLabel),
+                });
+                return (
+                  <div style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", display: "grid", gap: 8 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <strong style={{ fontSize: 13 }}>Thumbnail feedback (local check)</strong>
+                      <small style={{ color: "var(--text-muted)", fontSize: 11 }}>{fb.privacyNote}</small>
+                    </div>
+                    <p style={{ margin: 0, fontSize: 12.5, color: "var(--text-secondary)" }}>{fb.summary}</p>
+                    {fb.items.length > 0 && (
+                      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6, fontSize: 12.5 }}>
+                        {fb.items.map((item) => (
+                          <li key={item.title}>
+                            <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, padding: "1px 5px", borderRadius: 4, marginRight: 6, background: item.kind === "Measured" ? "var(--accent-amber-dim)" : "var(--select-dim)", color: item.kind === "Measured" ? "var(--accent-amber)" : "var(--select-ink)" }}>
+                              {item.kind}
+                            </span>
+                            <strong>{item.title}:</strong> {item.fix}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })()}
+
               {step === "export" && (
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 10,
-                    flexWrap: "wrap",
-                    paddingTop: 4,
-                    borderTop: "1px solid var(--border)",
-                  }}
-                >
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      onClick={handleDownloadBakedThumbnail}
-                      disabled={busy}
-                      className="btn btn-primary"
-                      style={{ gap: 7 }}
-                    >
-                      {jpeg.loading ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
-                      Export 1280×720 JPEG
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDownloadCleanBg}
-                      className="btn btn-secondary btn-sm"
-                      style={{ gap: 5 }}
-                    >
-                      <Download size={13} /> Background only
-                    </button>
+                <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+                  <div className="export-preview-grid">
+                    <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.55 }}>
+                      <strong style={{ color: "var(--text-primary)", display: "block", marginBottom: 4 }}>Small-screen check (168×94)</strong>
+                      Check that your headline stays crisp at phone feed size. Exported JPEGs render at 1280×720 with your exact cover colors (never affected by studio theme).
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <div style={{ width: 168, maxWidth: "100%" }}>
+                        <ThumbnailFrame
+                          backgroundUrl={activeBackgroundUrl}
+                          backdropPreset={backdropPreset}
+                          objectPosition={objectPosition}
+                          template={template}
+                          theme={theme}
+                          headline={overlayText}
+                          badge={badgeText}
+                          fontFamily={selectedFont}
+                          scrimOpacity={scrimOpacity}
+                          textSize={textSize}
+                          layoutZone={thumbnailData?.textStrategy?.layoutZone}
+                          showHeadline={showHeadline}
+                          showBadge={showBadge}
+                        />
+                      </div>
+                      <span style={{ fontSize: 11.5, color: "var(--text-primary)", fontWeight: 600, maxWidth: 168, lineHeight: 1.35, overflowWrap: "anywhere" }}>
+                        {selectedTitle || "Your video title"}
+                      </span>
+                    </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleNextStep}
-                    className="btn btn-secondary btn-sm"
-                    style={{ gap: 6 }}
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 10,
+                      flexWrap: "wrap",
+                    }}
                   >
-                    <span>
-                      {activeProject?.contentType === "Short" ? CANONICAL_LABELS.shorts : CANONICAL_LABELS.script}
-                    </span>
-                    <ArrowRight size={13} />
-                  </button>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        onClick={handleDownloadBakedThumbnail}
+                        disabled={busy}
+                        className="btn btn-primary"
+                        style={{ gap: 7 }}
+                      >
+                        {jpeg.loading ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
+                        Export 1280×720 JPEG
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDownloadCleanBg}
+                        className="btn btn-secondary btn-sm"
+                        style={{ gap: 5 }}
+                      >
+                        <Download size={13} /> Background only
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNextStep}
+                      className="btn btn-secondary btn-sm"
+                      style={{ gap: 6 }}
+                    >
+                      <span>
+                        {activeProject?.contentType === "Short" ? CANONICAL_LABELS.shorts : CANONICAL_LABELS.script}
+                      </span>
+                      <ArrowRight size={13} />
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1658,6 +2166,7 @@ export default function PackagingPage() {
                         layoutZone={thumbnailData?.textStrategy?.layoutZone}
                         showHeadline={showHeadline}
                         showBadge={showBadge}
+                        durationLabel={durationLabel}
                       />
                     </div>
                     <span style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5, maxWidth: "34ch" }}>
@@ -1782,7 +2291,12 @@ export default function PackagingPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => setUploadedPhotoUrl(null)}
+                          onClick={() => {
+                            setUploadedPhotoUrl(null);
+                            setPhotoCachedLocally(false);
+                            setLocalPhotoNotice("");
+                            void deleteLocalCoverPhoto(user?.id, activeProject?.id);
+                          }}
                           className="btn btn-ghost btn-sm"
                           style={{ gap: 4 }}
                         >
@@ -1927,6 +2441,7 @@ export default function PackagingPage() {
                           <button
                             key={url.slice(0, 64) + idx}
                             type="button"
+                            aria-label={`Select AI variant ${idx + 1}`}
                             aria-pressed={generatedImageUrl === url && !uploadedPhotoUrl}
                             onClick={() => {
                               setUploadedPhotoUrl(null);
@@ -2004,11 +2519,31 @@ export default function PackagingPage() {
                         type="text"
                         className="input"
                         value={overlayText}
-                        onChange={(e) => setOverlayText(e.target.value)}
+                        onChange={(e) => {
+                          setOverlayText(e.target.value);
+                          setHeadlineManuallyEdited(true);
+                        }}
                         placeholder="e.g. WHO PAYS ₹0?"
                         maxLength={64}
                         style={{ height: 40 }}
                       />
+                      {headlineManuallyEdited && selectedTitle.trim() && (
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+                          <span style={{ fontSize: 11.5, color: "var(--accent-mint)", fontFamily: "var(--font-mono)" }}>
+                            Custom headline kept safe
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => {
+                              setOverlayText(shortHeadline(selectedTitle));
+                              setHeadlineManuallyEdited(false);
+                            }}
+                          >
+                            Use title as headline
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div>
@@ -2117,6 +2652,7 @@ export default function PackagingPage() {
                             type="button"
                             onClick={() => {
                               setOverlayText(hk);
+                              setHeadlineManuallyEdited(true);
                               setShowHeadline(true);
                             }}
                             className={`btn btn-sm ${overlayText === hk ? "btn-select" : "btn-secondary"}`}

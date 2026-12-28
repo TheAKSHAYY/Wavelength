@@ -4,8 +4,17 @@ import { Pause, Play } from "lucide-react";
 const pauseKey = "wavelength_pause_sunset";
 const motionPreference = "(prefers-reduced-motion: reduce)";
 
+interface NetworkInformationLike {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
 function shouldStartPlaying() {
   if (window.matchMedia(motionPreference).matches) return false;
+  const nav = navigator as Navigator & { connection?: NetworkInformationLike };
+  if (nav.connection?.saveData || nav.connection?.effectiveType === "slow-2g" || nav.connection?.effectiveType === "2g") {
+    return false;
+  }
   try {
     return localStorage.getItem(pauseKey) !== "1";
   } catch {

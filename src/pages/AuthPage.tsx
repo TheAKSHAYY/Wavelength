@@ -244,8 +244,8 @@ export default function AuthPage() {
               style={{
                 padding: "10px 12px",
                 borderRadius: 8,
-                border: "1px solid rgba(248, 113, 113, 0.35)",
-                background: "rgba(248, 113, 113, 0.1)",
+                border: "1px solid var(--accent-red-border)",
+                background: "var(--accent-red-dim)",
                 color: "var(--accent-red)",
                 fontSize: 13,
                 fontWeight: 500,
