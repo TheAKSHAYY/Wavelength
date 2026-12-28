@@ -91,7 +91,7 @@ export default function AuthPage() {
         <Link className="entry-brand" to="/">
           <AudioLines size={26} /> Wavelength <ArrowLeft size={16} /> <span>Home</span>
         </Link>
-        <h1>{mode === "register" ? "Create your studio" : "Welcome back"}</h1>
+        <h1>{mode === "register" ? <>Create your <em>studio</em></> : <>Welcome <em>back</em></>}</h1>
         {(activeIntent || activePlan || topicParam) && (
           <div
             style={{

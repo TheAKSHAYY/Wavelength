@@ -13,6 +13,13 @@ export function Wordmark() {
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const [atTop, setAtTop] = useState(true);
+  useEffect(() => {
+    const update = () => setAtTop(window.scrollY < 24);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   useEffect(() => {
     function close(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -24,7 +31,7 @@ export default function Navbar() {
     return () => window.removeEventListener("keydown", close);
   }, [open]);
   return (
-    <header className="wave-header">
+    <header className="wave-header" data-overlay={atTop && !open}>
       <div className="wave-width">
         <Wordmark />
         <nav id="wave-links" data-open={open} aria-label="Main navigation" onClick={() => setOpen(false)}>

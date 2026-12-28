@@ -112,3 +112,9 @@
     padding-bottom: 64px;
   }
 }
+.entry-scene .entry-box {
+  background: color-mix(in srgb,var(--surface-1) 86%,transparent);
+  backdrop-filter:blur(24px) saturate(120%);
+  border-color:color-mix(in srgb,var(--text-primary) 16%,transparent);
+}
+.entry-box h1 em { font-family:Georgia,serif; font-weight:400;color:var(--select-ink) }

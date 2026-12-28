@@ -13,7 +13,6 @@
 .dashboard-workspace,
 .dashboard-panel,
 .dashboard-tools,
-.dashboard-tool-grid,
 .dashboard-recent,
 .dashboard-stages,
 .dashboard-ideas {
@@ -128,44 +127,6 @@
 .dashboard-workspace[data-new="true"] .dashboard-tools {
   grid-template-rows: auto;
 }
-.dashboard-workspace[data-new="true"] .studio-action {
-  padding: clamp(16px, 2.2cqi, 30px);
-}
-.dashboard-workspace[data-new="true"] .studio-action strong {
-  font-size: clamp(18px, 2cqi, 22px);
-}
-.dashboard-workspace[data-new="true"] .studio-action small {
-  margin-top: 5px;
-  font-size: 15px;
-}
-.dashboard-workspace[data-new="true"] .studio-action:first-child {
-  border-color: var(--select-border);
-  background: linear-gradient(130deg, var(--select-dim), var(--surface-1));
-}
-.dashboard-tool-grid {
-  gap: 12px;
-}
-.film-home .dashboard-tool-grid .studio-action {
-  min-width: 0;
-  padding: 14px 16px;
-  gap: 12px;
-  border: 1px solid var(--border);
-  background: var(--surface-1);
-  box-shadow: var(--film-shadow);
-  font-family: inherit;
-  line-height: 1.35;
-  transition:
-    border-color var(--transition-fast),
-    background var(--transition-fast);
-}
-.dashboard-tool-grid .studio-action span {
-  min-width: 0;
-}
-.dashboard-tool-grid .studio-action > svg:last-child {
-  flex: none;
-  color: var(--text-dim);
-}
-.film-home .dashboard-tool-grid .studio-action:is(:hover, :focus-visible),
 .dashboard-recent button:is(:hover, :focus-visible),
 .dashboard-stages button:is(:hover, :focus-visible) {
   background: var(--select-dim);
@@ -287,23 +248,6 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
-@container tools (min-width: 27rem) {
-  .dashboard-tool-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .film-home .dashboard-tool-grid .studio-action {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-content: center;
-    gap: 10px;
-  }
-  .dashboard-tool-grid .studio-action span {
-    grid-column: 1/-1;
-  }
-  .dashboard-tool-grid .studio-action svg:last-child {
-    grid-area: 1/2;
-  }
-}
 @container home (max-width: 23rem) {
   .dashboard-milestones {
     grid-template-columns: minmax(0, 1fr);
@@ -314,9 +258,6 @@
   .dashboard-workspace .dashboard-actions .btn {
     width: 100%;
   }
-  .film-home .dashboard-tool-grid .studio-action {
-    padding: 12px;
-    gap: 9px;
-  }
+
 }
 

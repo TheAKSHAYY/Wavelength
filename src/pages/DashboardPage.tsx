@@ -1,5 +1,7 @@
 import "../styles/dashboard.css";
+import "../styles/prints.css";
 import Sunset from "../components/Sunset";
+import StudioPrint from "../components/StudioPrint";
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -7,11 +9,9 @@ import {
   Bookmark,
   CheckCircle2,
   Circle,
-  Clapperboard,
-  Compass,
-  FileText,
+  PenLine,
   FolderGit2,
-  Layers,
+  X,
   Play,
   Sparkles,
   Plus,
@@ -29,38 +29,33 @@ import {
 import type { Project, ProjectStatus, ProjectType } from "../types";
 
 const GOAL_ACTIONS: Array<{
-  id: string;
+  id: "script" | "angle" | "package" | "short";
   goal: string;
   desc: string;
-  icon: typeof Compass;
   action: "research" | ProjectType;
 }> = [
   {
     id: "script",
     goal: "Write a script",
-    desc: "Turn a topic into an outline and voiceover",
-    icon: FileText,
+    desc: "Outline, hook & voiceover",
     action: "Full Video",
   },
   {
     id: "angle",
     goal: "Find video ideas",
-    desc: "Find questions your viewers ask",
-    icon: Compass,
+    desc: "Viewer questions & angles",
     action: "research",
   },
   {
     id: "package",
     goal: "Titles & thumbnails",
-    desc: "Compare titles and design a cover",
-    icon: Layers,
+    desc: "Title options & cover editor",
     action: "Thumbnail",
   },
   {
     id: "short",
     goal: "Plan a Short",
-    desc: "Get a timed shot list and narration",
-    icon: Clapperboard,
+    desc: "Shot list & timed narration",
     action: "Short",
   },
 ];
@@ -78,6 +73,8 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const { user, state, createProject, updateProject, setCurrentProject } = useStore();
   const [quickType, setQuickType] = useState<ProjectType>();
+  const [idea, setIdea] = useState("");
+  const firstName = user?.name?.trim().split(/\s+/)[0];
   const [modalOpen, setModalOpen] = useState(false);
   const [topicFixProject, setTopicFixProject] = useState<Project | null>(null);
 
@@ -178,23 +175,17 @@ export default function DashboardPage() {
     <div className="page-enter film-home">
       <header className="studio-sunset">
         <Sunset />
-        <div className="film-kicker">{user?.niche || "Creator studio"}</div>
+        <div className="film-kicker">{firstName && firstName.length < 26 ? `${firstName}’s studio` : "Creator studio"}</div>
         <h1>
-          {projects.length ? (
-            <>
-              Your <em>workspace</em>
-            </>
-          ) : (
-            <>
-              What will you <em>create?</em>
-            </>
-          )}
+          What’s your <em>next story?</em>
         </h1>
-        <p>
-          {latestProject
-            ? "Continue your last edit or start a new project."
-            : "Choose a tool below. If you need a topic, start with Find video ideas."}
-        </p>
+        <form className="story-input" onSubmit={e => { e.preventDefault(); handleStartVideo("Full Video"); }}>
+          <PenLine size={18} aria-hidden />
+          <input aria-label="Video idea" maxLength={240} value={idea}
+            placeholder="Your video idea…" onChange={e => setIdea(e.target.value)} />
+          {idea && <button type="button" aria-label="Clear idea" onClick={() => setIdea("")}><X size={16}/></button>}
+          <button type="submit" aria-label="Start a script" title="Start a script"><ArrowRight size={19}/></button>
+        </form>
       </header>
 
       <section className="dashboard-workspace" data-new={!latestProject} aria-label="Studio workspace">
@@ -270,21 +261,24 @@ export default function DashboardPage() {
           </section>
         )}
         <section aria-label="Create" className="dashboard-tools">
-          {latestProject && <h2>Start something new</h2>}
-          <div className="dashboard-tool-grid">
-            {GOAL_ACTIONS.map(({ id, action, icon: Icon, goal, desc }) => (
+          <h2>{idea.trim() ? "Choose where to take your idea" : "Start creating"}</h2>
+          <div className="print-shelf">
+            {GOAL_ACTIONS.map(({ id, action, goal, desc }, index) => (
               <button
                 key={id}
                 type="button"
-                className="studio-action"
-                onClick={() => (action === "research" ? navigate("/research") : handleStartVideo(action))}
+                className={`print-tool print-${id}`}
+                onClick={() => (action === "research" ? navigate("/research", { state: { topic: idea.trim() } }) : handleStartVideo(action))}
               >
-                <Icon size={20} aria-hidden="true" />
-                <span>
+                <span className="print-cover">
+                  <StudioPrint kind={id} />
+                  <span className="print-index" aria-hidden>0{index+1}</span>
+                </span>
+                <span className="print-caption">
                   <strong>{goal}</strong>
                   <small>{desc}</small>
                 </span>
-                <ArrowRight size={16} aria-hidden="true" />
+                <ArrowRight className="print-arrow" size={18} aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -389,7 +383,7 @@ export default function DashboardPage() {
         }
         open={modalOpen}
         existingProject={topicFixProject}
-
+        initialTopic={topicFixProject ? "" : idea.trim()}
         initialType={quickType ?? "Short"}
         defaultTone={user?.tone || "Direct & Punchy"}
         onClose={() => {

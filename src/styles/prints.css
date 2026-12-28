@@ -1,0 +1,308 @@
+.film-home .studio-sunset {
+  padding: clamp(26px, 4.1cqi, 64px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: clamp(242px, 24cqi, 340px);
+  --shade:
+    linear-gradient(90deg, #100b09ed, #190d0875 42%, transparent 70%), linear-gradient(0deg, #13090360, transparent 54%);
+}
+.film-home .studio-sunset .film-kicker {
+  margin-bottom: 15px;
+  max-width: 59%;
+}
+.app-main .film-home .studio-sunset h1 {
+  font-size: clamp(32px, 4.6cqi, 65px);
+  letter-spacing: -0.055em;
+  max-width: 64%;
+  margin: 0;
+  text-wrap: balance;
+}
+.film-home .studio-sunset h1 em {
+  white-space: nowrap;
+}
+.story-input {
+  width: min(54%, 510px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 16px;
+  margin-top: 26px;
+  border-radius: 14px;
+  background: #1a100bba;
+  border: 1px solid #ffdfb854;
+  backdrop-filter: blur(16px);
+  color: #ffbd90;
+  box-shadow: 0 6px 22px #0b06041c;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.story-input:focus-within {
+  border-color: #ffbb86;
+  box-shadow: 0 0 0 4px #ff984627;
+}
+.story-input input {
+  flex: 1;
+  min-width: 0;
+  outline: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: 500 15px/1.45 var(--font-sans, sans-serif);
+  color: #fff;
+}
+.story-input input:focus-visible {
+  outline: none !important;
+  box-shadow: none;
+}
+.story-input input::placeholder {
+  color: #fbe9dccc;
+  opacity: 1;
+}
+.story-input button {
+  border: 0;
+  background: none;
+  color: white;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 38px;
+}
+.story-input button:last-child {
+  color: #24130a;
+  background: #ff985e;
+  width: 38px;
+  border-radius: 9px;
+  transition: background 0.2s;
+}
+.story-input button:last-child:hover {
+  background: #ffcd92;
+}
+.dashboard-tools h2 {
+  font-size: clamp(20px, 2.1cqi, 28px);
+  letter-spacing: -0.04em;
+}
+.dashboard-tools h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  margin-left: 8px;
+}
+.print-shelf {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 1.5cqi, 20px);
+}
+.print-script {
+  --tone: #ff9362;
+  --sky: #d95d39;
+}
+.print-angle {
+  --tone: #93d1be;
+  --sky: #367e7a;
+}
+.print-package {
+  --tone: #c6b2ed;
+  --sky: #8260ae;
+}
+.print-short {
+  --tone: #ffcf68;
+  --sky: #e28832;
+}
+.print-tool {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  border-radius: 17px;
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  box-shadow: 0 6px 16px #0d090608;
+  transition:
+    transform 0.28s,
+    box-shadow 0.28s,
+    border-color 0.25s;
+}
+.print-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.88;
+  overflow: hidden;
+  background: linear-gradient(165deg, var(--sky), var(--tone) 72%);
+}
+.studio-print {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.print-index {
+  position: absolute;
+  inset: 12px auto auto 14px;
+  color: #231615;
+  font: 700 11px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.print-caption {
+  display: grid;
+  gap: 5px;
+  padding: clamp(13px, 1.65cqi, 23px);
+  line-height: 1.35;
+}
+.print-caption strong {
+  font-size: clamp(16px, 1.75cqi, 23px);
+  letter-spacing: -0.036em;
+  font-weight: 650;
+}
+.print-caption small {
+  font-size: clamp(13px, 1.25cqi, 16px);
+  color: var(--text-secondary);
+}
+.print-tool .print-arrow {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  height: 31px;
+  width: 31px;
+  padding: 6px;
+  color: #211513;
+  background: #fff4dba6;
+  border-radius: 50%;
+  transform: rotate(-38deg);
+  transition:
+    transform 0.3s,
+    background 0.3s;
+}
+.print-tool:is(:hover, :focus-visible) {
+  transform: translateY(-4px);
+  border-color: var(--tone);
+  box-shadow: 0 12px 30px #170e0926;
+}
+.print-tool:is(:hover, :focus-visible) .print-arrow {
+  transform: none;
+  background: #fff6de;
+}
+.print-tool:active {
+  transform: scale(0.98);
+}
+.print-object,
+.needle,
+.reel-wheel,
+.sheet,
+.print-front {
+  transform-origin: center;
+  transform-box: fill-box;
+  transition: transform 0.65s cubic-bezier(0.2, 0.85, 0.28, 1.1);
+}
+.print-object {
+  scale: 0.91;
+}
+.print-angle .print-object {
+  translate: 0 4px;
+  scale: 0.87;
+}
+.print-tool:is(:hover, :focus-visible) .print-object {
+  transform: scale(1.06);
+}
+.print-tool:is(:hover, :focus-visible) .needle {
+  transform: rotate(73deg);
+}
+.print-tool:is(:hover, :focus-visible) .reel-wheel {
+  transform: rotate(207deg);
+}
+.print-tool:is(:hover, :focus-visible) .sheet {
+  transform: translateY(-9px);
+}
+.print-tool:is(:hover, :focus-visible) .print-front {
+  transform: translate(8px, -6px) rotate(7deg);
+}
+@container tools (min-width: 55rem) {
+  .print-shelf {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container tools (max-width: 39rem) {
+  .print-caption small {
+    display: none;
+  }
+  .print-caption {
+    padding: 12px;
+  }
+  .print-tool .print-arrow {
+    width: 24px;
+    height: 24px;
+    top: 6px;
+    right: 6px;
+    padding: 4px;
+  }
+  .print-index {
+    top: 10px;
+    left: 10px;
+    font-size: 10px;
+  }
+}
+@container home (max-width: 43rem) {
+  .film-home .studio-sunset {
+    padding: 24px 18px 18px;
+    justify-content: space-between;
+    min-height: 224px;
+  }
+  .film-home .studio-sunset .film-kicker {
+    margin: 0 0 12px;
+    max-width: 82%;
+    font-size: 10px;
+  }
+  .app-main .film-home .studio-sunset h1 {
+    max-width: 65%;
+    margin-bottom: auto;
+    font-size: clamp(27px, 7cqi, 40px);
+  }
+  .film-home .studio-sunset .sunset-toggle {
+    top: 12px;
+    bottom: auto;
+    right: 12px;
+  }
+  .story-input {
+    width: 100%;
+    margin-top: 28px;
+    padding-left: 10px;
+    gap: 6px;
+  }
+  .story-input input {
+    font-size: 16px;
+  }
+  .story-input > svg {
+    display: none;
+  }
+  .print-cover {
+    aspect-ratio: 1.65;
+  }
+  .print-caption strong {
+    font-size: 15px;
+  }
+  .print-tool {
+    border-radius: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .print-tool,
+  .print-tool * {
+    transition: none !important;
+  }
+  .print-tool:is(:hover, :focus-visible),
+  .print-tool:is(:hover, :focus-visible) .print-object,
+  .print-tool:is(:hover, :focus-visible) :is(.needle, .reel-wheel, .sheet, .print-front) {
+    transform: none;
+  }
+}

@@ -464,3 +464,23 @@ html:has(.wl-landing),body:has(.wl-landing){background:#100f0e;color-scheme:dark
 .creator-note svg { flex: none; align-self: flex-start; margin-top: 3px; }
 .creator-note :is(svg, a) { color: var(--select-ink); }
 .creator-note strong { color: var(--text-primary); font-weight: 600; }
+
+/* Shared studio navigation and controls */
+body .app-layout .sidebar-brand-text {font-size:19px;letter-spacing:-.055em}
+body .app-layout .sidebar-brand-sub {font-size:10px;letter-spacing:.1em}
+body .app-layout .sidebar .nav-item {border-radius:10px;min-height:42px;transition:background-color .18s,color .18s}
+body .app-layout .sidebar .nav-item-label {font-size:14px;font-weight:500}
+body .app-layout .sidebar .nav-item.active {
+  background:linear-gradient(103deg,var(--select-dim),transparent 135%);
+  border-color:transparent;
+}
+body .app-layout .sidebar .nav-item.active::before {height:44%;width:3px;top:28%;border-radius:4px}
+body .app-layout .sidebar .nav-item.active .nav-item-label {font-weight:700}
+body .app-layout .sidebar .nav-item-icon {transition:transform .24s}
+body .app-layout .sidebar .nav-item:hover .nav-item-icon {transform:translateY(-1px) rotate(-6deg)}
+body .app-layout .btn.btn-primary {border-radius:11px;box-shadow:inset 0 1px #ffffff45,0 3px 10px #431d080f}
+body .app-layout .topbar {background:color-mix(in srgb,var(--surface-1) 90%,transparent);backdrop-filter:blur(16px)}
+body .app-main .page-enter:not(.film-home)>div:first-child h1 {letter-spacing:-.045em}
+@media(prefers-reduced-motion:reduce) {
+  body .app-layout .sidebar .nav-item:hover .nav-item-icon {transform:none}
+}
