@@ -50,6 +50,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   };
 
   const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (options.signal?.aborted) cancel();
+  else options.signal?.addEventListener("abort", cancel, { once: true });
   const limit = path === "/api/generate/shorts-blueprint" ? 100_000
     : path === "/api/gemini/generate-image" ? 45_000 : DEFAULT_TIMEOUT_MS;
   const timeout = window.setTimeout(() => controller.abort(), limit);
@@ -59,7 +62,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       ...options,
       headers,
       credentials: "include",
-      signal: options.signal ?? controller.signal,
+      signal: controller.signal,
     });
 
     if (res.status === 401 && !AUTH_PUBLIC_PATHS.has(path)) {
@@ -101,15 +104,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       retryable: true,
     });
   } finally {
+    options.signal?.removeEventListener("abort", cancel);
     window.clearTimeout(timeout);
   }
 }
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body?: unknown) =>
+  post: <T>(path: string, body?: unknown, signal?: AbortSignal) =>
     request<T>(path, {
       method: "POST",
+      signal,
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
   put: <T>(path: string, body: unknown) =>

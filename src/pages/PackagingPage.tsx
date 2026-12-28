@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { ErrorBanner } from "../components/SharedUI";
-import { api } from "../lib/client";
+import { ApiError, api } from "../lib/client";
 import { fetchGeneratedImage, type GenerateImageResult } from "../lib/imageGenerator";
 import { useTask } from "../lib/hooks";
 import { useStore } from "../lib/store";
@@ -751,15 +751,33 @@ export default function PackagingPage() {
     if (activeProject) updateProject(activeProject.id, { language: value });
   };
 
+  const titleRequest = useRef<AbortController | null>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
+  useEffect(() => () => titleRequest.current?.abort(), []);
+
+  const editManually = () => {
+    titleRequest.current?.abort();
+    clearTitlesError();
+    requestAnimationFrame(() => titleInput.current?.focus());
+  };
+
   const fetchTitleIntelligence = async (titlesOnly: boolean) => {
     const topic = currentIdea.trim();
     if (isPlaceholderTopic(topic)) return;
+    if (titleRequest.current) return;
+    const controller = new AbortController();
+    titleRequest.current = controller;
     let recommended: string | undefined;
     await runTitles(async () => {
       const data = await api.post<{
         personalization?: TitleIntelligenceState["personalization"];
         titles: Array<{ framework: string; title: string; score: number; whyItWorks?: string }>;
-      }>("/api/generate/title-intelligence", { topic, audience, tone, language });
+      }>("/api/generate/title-intelligence", { topic, audience, tone, language }, controller.signal)
+        .catch(error => {
+          if (!controller.signal.aborted) throw error;
+          return null;
+        });
+      if (!data || controller.signal.aborted) return;
       const first = data.titles?.[0];
       if (!first?.title?.trim()) throw new Error("No titles were returned. Try a more specific topic.");
       recommended = first.title;
@@ -775,10 +793,13 @@ export default function PackagingPage() {
         })),
       });
       setSelectedTitle(recommended);
+      setOverlayText(shortHeadline(recommended));
+      if (badgeText === "TEMPLATE") setBadgeText("");
       if (titlesOnly) reveal.current = "titles";
       setThumbnailData(null);
       setAiHookOptions([]);
     });
+    titleRequest.current = null;
     return recommended;
   };
 
@@ -1086,7 +1107,7 @@ export default function PackagingPage() {
             className="card package-controls"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!busy) void generatePackage();
+              if (!busy) void fetchTitleIntelligence(true);
             }}
           >
             <div className="package-inputs">
@@ -1122,28 +1143,19 @@ export default function PackagingPage() {
             <div className="package-actions">
               <button type="submit" className="btn btn-primary" disabled={busy || isPlaceholderTopic(currentIdea)}>
                 <Sparkles size={16} />
-                {uploadedPhotoUrl
-                  ? "Titles & photo headline"
-                  : imageEnabled
-                    ? "Generate titles & thumbnail"
-                    : "Generate titles & headline"}
+                {titlesLoading ? "Writing titles…" : titleData ? "Get new titles" : "Suggest titles"}
               </button>
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => fetchTitleIntelligence(true)}
+                onClick={generatePackage}
                 disabled={busy || isPlaceholderTopic(currentIdea)}
               >
-                Titles only
+                {imageEnabled && !uploadedPhotoUrl ? "Titles + AI thumbnail" : "Titles + photo headline"}
               </button>
-              {imageEnabled && (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => generateThumbnail(selectedTitle.trim() || currentIdea.trim())}
-                  disabled={busy || isPlaceholderTopic(currentIdea || selectedTitle)}
-                >
-                  <ImageIcon size={15} /> {uploadedPhotoUrl ? "Replace with Gemini" : "Gemini thumbnail"}
+              {titlesLoading && (
+                <button type="button" className="btn btn-secondary" onClick={editManually}>
+                  Stop waiting & edit
                 </button>
               )}
             </div>
@@ -1152,7 +1164,7 @@ export default function PackagingPage() {
                 <>
                   <Loader2 className="spin" size={15} />
                   {titlesLoading
-                    ? "Writing titles…"
+                    ? "Checking your topic and title options…"
                     : thumbLoading
                       ? "Planning your thumbnail…"
                       : headlines.loading
@@ -1168,6 +1180,22 @@ export default function PackagingPage() {
               )}
             </div>
           </form>
+          {titlesError && (
+            <div role="alert" className="card package-controls">
+              <strong>
+                {titlesErrorDetail instanceof ApiError && titlesErrorDetail.status === 429
+                  ? "Too many requests. Try again in a minute."
+                  : titlesErrorDetail instanceof ApiError && titlesErrorDetail.status === 400
+                    ? "Add a specific subject to your video idea."
+                    : "Title suggestions couldn’t finish."}
+              </strong>
+              <span>Your text is still here. Edit it below or try again.</span>
+              <div className="package-actions">
+                <button type="button" className="btn btn-primary" onClick={editManually}>Edit my title</button>
+                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => fetchTitleIntelligence(true)}>Retry titles</button>
+              </div>
+            </div>
+          )}
           {titleData && (
             <section className="card package-titles" ref={titlesRef}>
               <h2>Title ideas</h2>
@@ -1192,7 +1220,7 @@ export default function PackagingPage() {
                       setThumbnailData(null);
                     }}
                   >
-                    <small>{entry.framework}</small>
+                    <small>{index === 0 ? "Suggested pick · " : ""}{entry.framework}</small>
                     <strong>{entry.title}</strong>
                     {selectedTitle === entry.title && entry.trigger !== entry.framework && <small>{entry.trigger}</small>}
                   </button>
@@ -1203,8 +1231,9 @@ export default function PackagingPage() {
 
           <div className="card pack-choice">
             <label className="package-title">
-              Video title
+              Your title · edit before designing
               <input
+                ref={titleInput}
                 className="input"
                 value={selectedTitle}
                 maxLength={240}
@@ -1229,14 +1258,6 @@ export default function PackagingPage() {
             </button>
           </div>
         </>
-      )}
-      {titlesError && (
-        <ErrorBanner
-          detail={titlesErrorDetail}
-          error={titlesError}
-          onRetry={busy ? undefined : () => fetchTitleIntelligence(true)}
-          onDismiss={clearTitlesError}
-        />
       )}
       {thumbError && (
         <ErrorBanner

@@ -104,10 +104,21 @@ export async function performTopicResearch(semantic: SemanticTopic): Promise<{
     };
   }
 
-  const [topVideos, recentVideos] = await Promise.all([
-    searchYouTubeVideos(semantic.cleanSubject, { order: "viewCount", maxResults: 6 }),
-    searchYouTubeVideos(semantic.cleanSubject, { order: "relevance", maxResults: 6 }),
-  ]);
+  // Leave room for the provider budget and network overhead inside the client deadline.
+  const topVideos: YouTubeVideoInfo[] = [];
+  const recentVideos: YouTubeVideoInfo[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.allSettled([
+        searchYouTubeVideos(semantic.cleanSubject, { order: "viewCount", maxResults: 6 }).then(items => topVideos.push(...items)),
+        searchYouTubeVideos(semantic.cleanSubject, { order: "relevance", maxResults: 6 }).then(items => recentVideos.push(...items)),
+      ]),
+      new Promise<void>(resolve => { timer = setTimeout(resolve, 2000); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 
   const seen = new Set<string>();
   const uniqueVideos: YouTubeVideoInfo[] = [];
@@ -130,6 +141,37 @@ export async function performTopicResearch(semantic: SemanticTopic): Promise<{
   };
 }
 
+// If a model stops mid-response, use only fully closed objects from the title list.
+export function parseTitleResponse(text: string): Record<string, unknown> {
+  try {
+    return parseLLMJson<Record<string, unknown>>(text, "Title Intelligence");
+  } catch (error) {
+    const list = /(?:"(?:titles|candidates)"\s*:\s*|^\s*)\[/.exec(text);
+    if (!list) throw error;
+    const items: unknown[] = [];
+    let tail = text.slice(list.index + list[0].length, list.index + 24000).trimStart();
+    while (tail.startsWith("{") && items.length < 10) {
+      let quoted = false;
+      let depth = 0;
+      let end = -1;
+      for (let i = 0; i < tail.length; i++) {
+        if (quoted && tail[i] === "\\") { i++; continue; }
+        if (tail[i] === '"') quoted = !quoted;
+        if (quoted) continue;
+        if (tail[i] === "{") depth++;
+        if (tail[i] === "}" && --depth === 0) { end = i + 1; break; }
+      }
+      if (end < 0) break;
+      try { items.push(JSON.parse(tail.slice(0,end))); } catch { break; }
+      tail = tail.slice(end).trimStart();
+      if (!tail.startsWith(",")) break;
+      tail = tail.slice(1).trimStart();
+    }
+    if (!items.length) throw error;
+    return { titles: items };
+  }
+}
+
 export async function runTitleIntelligencePipeline(input: string, prefs: CreatorPreferences = {}): Promise<TitleIntelligenceResult> {
   const semantic = understandTopicSemantically(input);
   const research = await performTopicResearch(semantic);
@@ -140,7 +182,7 @@ export async function runTitleIntelligencePipeline(input: string, prefs: Creator
         .join("\n")}`
     : "";
 
-  const systemPrompt = `You edit YouTube titles for a real creator. Identify the viewer's immediate question, skill level and reason to care. Write ten natural alternatives a person would say out loud. Use ordinary local vocabulary. Keep specific names, product models and terms viewers search for. Avoid stale formulas such as "ultimate guide", "secret nobody tells you" and "game changer". For a choice show the trade-off, for a tutorial name the task and obstacle, for a story surface the real tension. Front-load the specific subject, then give one honest reason to click. Include both searchable answers and curiosity-led alternatives. Skip marketing filler and generic superlatives.
+  const systemPrompt = `You edit YouTube titles for a real creator. Identify the viewer's immediate question, skill level and reason to care. Write six natural alternatives a person would say out loud. Use ordinary local vocabulary. Keep specific names, product models and terms viewers search for. Avoid stale formulas such as "ultimate guide", "secret nobody tells you" and "game changer". For a choice show the trade-off, for a tutorial name the task and obstacle, for a story surface the real tension. Front-load the specific subject, then give one honest reason to click. Include both searchable answers and curiosity-led alternatives. Skip marketing filler and generic superlatives.
 Only the topic can support a factual promise. No made-up experiments, countdowns, credentials or results. Never copy competitor claims. If the topic is broad, narrow the question instead of inventing detail. Explain the viewer need and what the video must show in whyItWorks. Never predict CTR or reach. Only report observedAngles when competitor examples exist.
 RULES:
 1. Preserve the topic. ${languageDirection(prefs.language)} Localize titles, reasons and angles. Keep JSON keys unchanged.
@@ -155,26 +197,24 @@ RULES:
   "observedAngles": ["string", "string", "string"],
   "titles": [
     {
-      "rank": 1,
       "title": "string",
-      "angle": "string",
-      "whyItWorks": "string",
+      "whyItWorks": "one short sentence",
       "framework": "string"
     }
   ]
 }`;
 
-  const userPrompt = `<topic>${semantic.cleanSubject}</topic>${competitorContext}\n\nGenerate 10 distinct, topic-grounded titles now.`;
+  const userPrompt = `<topic>${semantic.cleanSubject}</topic>${competitorContext}\n\nGenerate 6 distinct, topic-grounded titles now.`;
 
   const aiResult = await generateAICompletion({
     system: systemPrompt,
     prompt: tailorPrompt(userPrompt, prefs, "titles"),
     temperature: 0.7,
-    maxTokens: 3500,
+    maxTokens: 2600,
     jsonMode: true,
   });
 
-  const parsed = parseLLMJson<Record<string, unknown>>(aiResult.text, "Title Intelligence");
+  const parsed = parseTitleResponse(aiResult.text);
   const rawList = Array.isArray(parsed)
     ? parsed
     : Array.isArray(parsed?.titles)
@@ -199,7 +239,7 @@ RULES:
         typeof item === "string"
           ? item
           : String(rec.title || rec.name || rec.text || rec.headline || "");
-      const title = rawTitle.trim();
+      const title = rawTitle.trim().replace(/^[“"](.+)[”"]$/, "$1");
       const score = titleFit(title, input, prefs.signals);
       return {
         rank: idx + 1,
@@ -212,7 +252,7 @@ RULES:
     })
     .filter(({ title }) => {
       const key = title.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
-      if (!key || seen.has(key) || title.length > 100) return false;
+      if (!key || seen.has(key) || title.length > 100 || /^(?:string|title|undefined|null|objectobject)$/.test(key)) return false;
       const devanagari = /[\u0900-\u097f]/.test(title);
       if ((prefs.language === "Hindi" && !devanagari) || (prefs.language === "Hinglish" && devanagari)) return false;
       if (!credibleTitle(title, input) || research.patterns.recentTopTitles.some(t => t.toLowerCase().trim() === title.toLowerCase())) return false;

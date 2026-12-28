@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { learnFromProjects, credibleTitle, titleShape, titleFit } from "../services/creatorBrain.js";
-import { runTitleIntelligencePipeline } from "../services/titleIntelligence.js";
+import { parseTitleResponse, runTitleIntelligencePipeline } from "../services/titleIntelligence.js";
 
 const complete = vi.hoisted(() => vi.fn());
 vi.mock("../services/aiProvider.js", () => ({ generateAICompletion: complete }));
@@ -70,4 +70,14 @@ describe("Creator Brain", () => {
     expect(prompt).toContain("savedTitlePatterns");
     expect(prompt).not.toContain("Camera settings");
   });
+});
+
+it("keeps complete titles if the model cuts off and ignores the broken draft", async () => {
+  const first = { title: 'Camera settings for "sunset"', whyItWorks: "Keep {braces} inside text." };
+  const partial = '{"titles":[' + JSON.stringify(first) + ',{"title":"Camera setup in 30';
+  expect(parseTitleResponse(partial)).toEqual({ titles: [first] });
+  expect(() => parseTitleResponse('{"titles":[{"title":"Incomplete')).toThrow();
+  complete.mockResolvedValueOnce({ text: '{"titles":[{"title":"Camera 100% guaranteed"},{"title":"Camera settings for sunset"},{"title":"Cam' });
+  const result = await runTitleIntelligencePipeline("Camera settings");
+  expect(result.titles.map(t => t.title)).toEqual(["Camera settings for sunset"]);
 });
