@@ -342,7 +342,6 @@
     linear-gradient(90deg, #0d0907ef 0%, #140a04b0 31%, transparent 67%),
     linear-gradient(0deg, var(--wl-bg), transparent 20%);
 }
-.wave-hero .reel {--sunset-anchor:60%}
 .early-pass {
   display: flex;
   justify-content: space-between;
@@ -354,9 +353,6 @@
 .early-pass h2 {font-size:clamp(26px,3vw,40px)}
 .wl-landing .early-pass a {display:inline-flex;align-items:center}
 .wl-landing #faq {margin-block:0 36px}
-@media(max-width:700px){
-  .wave-hero .reel {--sunset-anchor:68%}
-}
 .wave-hero .sunset-toggle {
   right: max(6%, (100% - 1180px)/2);
   bottom: 44px;
@@ -766,9 +762,7 @@
     padding: clamp(205px, 54vw, 330px) 0 16px;
     --shade: linear-gradient(0deg, var(--wl-bg) 0%, transparent 45%);
   }
-  .wave-hero .sunset {
-    height: clamp(258px, 68vw, 415px);
-  }
+
 
   .wave-hero .sunset-toggle {
     top: 16px;
@@ -956,7 +950,6 @@
 }
 .wave-header[data-overlay="true"] nav { color:#fff2df }
 .wl-landing .wave-hero { margin-top:-76px; padding-top:146px; min-height:clamp(625px,82svh,850px) }
-.wave-hero .reel { --sunset-anchor:57% }
 .wave-hero em { position:relative;display:inline-block }
 .wave-hero em svg { position:absolute;left:4%;bottom:-.18em;width:97%;height:.22em;color:#ff874b;transform-origin:left }
 .wave-hero .wave-copy p { margin-top:clamp(28px,3vw,44px);max-width:min(46%,480px);text-wrap:pretty }
@@ -964,38 +957,19 @@
 .wave-hero .wave-actions a { min-height:52px;border-radius:100px;padding-inline:25px }
 .wave-hero .wave-secondary {backdrop-filter:blur(10px);background:#170c0755}
 .wave-hero .sunset-toggle {bottom:30px;height:40px;width:40px}
-.sunset-timeline {
-  display:flex;
-  align-items:center;
-  position:absolute;
-  gap:14px;
-  right:calc(max(6%, (100% - 1180px)/2) + 56px);
-  bottom:40px;
-  height:20px;
-  font: 500 12px/1 var(--font-mono);
-  font-variant-numeric:tabular-nums;
-  color:#ffe4c6;
-}
-.sunset-timeline input {
-  appearance:none;
-  cursor:pointer;
-  width:clamp(110px,13vw,200px);
-  height:24px;
-  border:0;
-  background:linear-gradient(to right,#ff935c var(--film-position,0%),#fff5 0) center / 100% 2px no-repeat;
-}
-.sunset-timeline input::-webkit-slider-thumb {appearance:none;width:9px;height:9px;border-radius:50%;background:#ffae75}
-.sunset-timeline input::-moz-range-thumb {border:none;width:9px;height:9px;border-radius:50%;background:#ffae75}
 @media(min-width:851px) {
+  .wl-landing .wave-hero {min-height:clamp(625px,min(82svh,70vw),850px)}
   .wave-hero h1 { font-size:clamp(58px,6.35vw,100px) }
   .wave-hero .wave-copy {padding-bottom:32px}
 }
+@media (max-width: 370px) {
+  .wave-copy .wave-actions {flex-wrap:wrap}
+  .wave-copy .wave-actions a {justify-content:center}
+}
 @media(max-width:850px) {
-  .wl-landing .wave-hero {min-height:0;margin-top:-66px;padding:clamp(245px,56vw,380px) 0 18px}
-  .wave-hero .reel {--sunset-anchor:69%;height:clamp(310px,74vw,462px)}
-  .wave-hero .wave-copy p {max-width:100%; margin:26px 0 22px}
-  .wave-hero .sunset-toggle {top:81px;width:36px;height:36px;bottom:auto}
-  .sunset-timeline {display:none}
+  .wl-landing .wave-hero {min-height:0;margin-top:-66px;padding:clamp(262px,59vw,382px) 0 18px}
+    .wave-hero .wave-copy p {max-width:100%; margin:26px 0 22px}
+  .wave-hero .sunset-toggle {top:76px;left:5%;right:auto;width:40px;height:40px;bottom:auto}
   .wave-hero .wave-actions a {min-height:47px;padding-inline:15px}
   .wave-header[data-overlay="true"] {background:linear-gradient(#130a06ed,transparent)}
 }

@@ -1,5 +1,5 @@
 import { Creator, Envelope, Lock } from "../lib/studioIcons";
-import Sunset from "../components/Sunset";
+import FilmmakerScene from "../components/FilmmakerScene";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -87,7 +87,7 @@ export default function AuthPage() {
 
   return (
     <main className="entry-scene">
-      <Sunset />
+      <FilmmakerScene />
       <section className="entry-box">
         <Link className="entry-brand" to="/">
           <AudioLines size={26} /> Wavelength <ArrowLeft size={16} /> <span>Home</span>

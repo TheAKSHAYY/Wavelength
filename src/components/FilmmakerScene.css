@@ -1,0 +1,142 @@
+.film-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  background: #101923;
+  container-type: size;
+}
+.film-landscape {
+  position: absolute;
+  top: min(0px, calc(50cqh - 23.25cqw));
+  left: 74%;
+  transform: translateX(-74%);
+  width: max(100%, 215.1cqh);
+  aspect-ratio: 1839 / 855;
+}
+.film-landscape img,
+.film-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.film-view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #090c13db, #090c1380 34%, transparent 58%),
+    linear-gradient(0deg, var(--wl-bg, #100f0e), transparent 24%, transparent 78%, #080b1399);
+}
+.film-glow {
+  position: absolute;
+  left: 57.6%;
+  top: 55%;
+  width: 26%;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, #ffedb4aa, #ff773e44 28%, transparent);
+  transform: translate(-50%, -50%);
+  mix-blend-mode: screen;
+  animation: film-glow 7s ease-in-out infinite alternate;
+}
+.film-tally {
+  position: absolute;
+  left: 71%;
+  top: 44.8%;
+  width: max(3px, 0.32%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ff4131;
+  box-shadow: 0 0 5px #ff3300;
+  animation: film-tally 2.2s steps(1) infinite;
+}
+.film-flock {
+  fill: #211a1b;
+  animation: film-flight 19s linear -6s infinite;
+}
+.film-wings {
+  animation: film-wings ease-in-out infinite;
+}
+.film-light {
+  fill: #ffcd86;
+  animation: film-light 4.8s ease-in-out infinite;
+}
+.film-view[data-paused="true"] * {
+  animation-play-state: paused;
+}
+@keyframes film-flight {
+  0% {
+    transform: translate(710px, 368px);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.74;
+  }
+  55% {
+    transform: translate(1010px, 264px);
+  }
+  81% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate(1290px, 190px);
+    opacity: 0;
+  }
+}
+@keyframes film-wings {
+  0%,
+  48%,
+  100% {
+    transform: scaleY(1);
+  }
+  68% {
+    transform: scaleY(-0.72);
+  }
+}
+@keyframes film-light {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.85;
+  }
+}
+@keyframes film-glow {
+  from {
+    opacity: 0.14;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
+@keyframes film-tally {
+  50% {
+    opacity: 0.16;
+  }
+}
+.entry-scene .film-landscape {
+  left: 83%;
+  transform: translateX(-83%);
+}
+.entry-scene .film-view::after {
+  background: linear-gradient(90deg, #07080bba, transparent 80%);
+}
+@media (max-width: 850px) {
+  .wave-hero .film-view {
+    height: clamp(335px, 77vw, 485px);
+  }
+  .wave-hero .film-landscape {
+    left: 91%;
+    transform: translateX(-91%);
+    top: 42px;
+    width: max(100%, calc(215.1cqh - 90px));
+  }
+  .wave-hero .film-view::after {
+    background:
+      linear-gradient(0deg, var(--wl-bg) 0%, #100f0eda 13%, transparent 42%),
+      linear-gradient(180deg, #09111a 0 42px, transparent 35%);
+  }
+}

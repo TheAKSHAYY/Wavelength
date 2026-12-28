@@ -150,9 +150,22 @@ function AppLayout() {
     return () => document.body.classList.remove("sidebar-open");
   }, [mobileOpen]);
 
-  if (booting) return <Splash />;
+  // A UI hint only. Private routes still wait for the server session and workspace.
+  const [returning] = useState(() => {
+    try { return localStorage.getItem("wl:studio-visit") === "1"; }
+    catch { return false; }
+  });
+  useEffect(() => {
+    if (booting) return;
+    try {
+      if (user) localStorage.setItem("wl:studio-visit", "1");
+      else localStorage.removeItem("wl:studio-visit");
+    } catch { /* Storage is optional. */ }
+  }, [booting, user]);
 
-  if (!user) {
+  if (booting && (returning || location.pathname !== "/")) return <Splash />;
+
+  if (booting || !user) {
     return (
       <Suspense fallback={<Splash />}>
         <Routes>

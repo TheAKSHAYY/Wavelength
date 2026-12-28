@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Menu, X, AudioLines } from "lucide-react";
+import { prepareAuth } from "./prepareAuth";
 
 export function Wordmark() {
   return (
@@ -41,8 +42,8 @@ export default function Navbar() {
           <a href="#faq">FAQ</a>
         </nav>
         <div className="wave-actions">
-          <Link to="/auth?mode=login">Log in</Link>
-          <Link className="wave-small" to="/auth?mode=register">
+          <Link to="/auth?mode=login" onPointerEnter={prepareAuth} onFocus={prepareAuth}>Log in</Link>
+          <Link className="wave-small" to="/auth?mode=register" onPointerEnter={prepareAuth} onFocus={prepareAuth}>
             Start free
           </Link>
           <button

@@ -13,19 +13,8 @@ function shouldStartPlaying() {
   }
 }
 
-export default function Sunset({ timeline = false }: { timeline?: boolean }) {
+export default function Sunset() {
   const video = useRef<HTMLVideoElement>(null);
-  const scrubber = useRef<HTMLInputElement>(null);
-  const clock = useRef<HTMLSpanElement>(null);
-  function syncTime() {
-    const media = video.current;
-    const slider = scrubber.current;
-    if (!media || !slider || !Number.isFinite(media.duration) || !media.duration) return;
-    slider.max = String(media.duration);
-    slider.value = String(media.currentTime);
-    slider.style.setProperty("--film-position", (100 * media.currentTime) / media.duration + "%");
-    if (clock.current) clock.current.textContent = "00:" + String(Math.floor(media.currentTime)).padStart(2, "0");
-  }
   const [playing, setPlaying] = useState(shouldStartPlaying);
   const [fallback, setFallback] = useState(false);
 
@@ -87,26 +76,12 @@ export default function Sunset({ timeline = false }: { timeline?: boolean }) {
                 loop
                 playsInline
                 preload="none"
-                onTimeUpdate={timeline ? syncTime : undefined}
-                onLoadedMetadata={timeline ? syncTime : undefined}
                 onError={() => setFallback(true)}
               />
             )}
           </div>
         </div>
       </div>
-      {timeline && !fallback && (
-        <div className="sunset-timeline">
-          <span aria-hidden="true" ref={clock}>00:00</span>
-          <input aria-label="Background video position in seconds" ref={scrubber} type="range"
-            min="0" max="12" step="0.1" defaultValue="0"
-            onChange={e => {
-              if (!video.current) return;
-              video.current.currentTime = Number(e.target.value);
-              syncTime();
-            }} />
-        </div>
-      )}
       <button className="sunset-toggle" type="button" aria-label={label} title={label} onClick={toggle}>
         {playing ? <Pause size={16} /> : <Play size={16} />}
       </button>

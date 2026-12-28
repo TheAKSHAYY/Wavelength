@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, CirclePlay } from "lucide-react";
-import Sunset from "../Sunset";
+import { ArrowRight, ArrowDown } from "lucide-react";
+import FilmmakerScene from "../FilmmakerScene";
+import { prepareAuth } from "./prepareAuth";
+
 export default function Hero() {
   return (
     <section className="wave-hero" aria-labelledby="wave-title">
-      <Sunset timeline />
+      <FilmmakerScene />
       <div className="wave-width">
         <div className="wave-copy">
           <div className="wave-label">AI studio for YouTube creators</div>
@@ -18,15 +20,13 @@ export default function Hero() {
               </svg>
             </em>
           </h1>
-          <p>
-            Plan your shots, write a script and design a thumbnail in English, हिंदी or Hinglish.
-          </p>
+          <p>Plan your shots, write a script and design a thumbnail in English, हिंदी or Hinglish.</p>
           <div className="wave-actions">
-            <Link className="wave-primary" to="/auth?mode=register">
+            <Link className="wave-primary" to="/auth?mode=register" onPointerEnter={prepareAuth} onFocus={prepareAuth}>
               Plan my video <ArrowRight size={19} />
             </Link>
             <a className="wave-secondary" href="#examples">
-              <CirclePlay size={19} />
+              <ArrowDown size={18} />
               See an example
             </a>
           </div>

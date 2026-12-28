@@ -640,6 +640,7 @@ export default function ProductTour() {
             <figure>
               <img
                 src={choice === 0 ? "/covers/bareilly-phone.webp" : "/covers/bareilly-dusk.webp"}
+                loading="lazy"
                 alt={
                   choice === 0
                     ? "Phone Only — filming a sunlit market street through a phone."
