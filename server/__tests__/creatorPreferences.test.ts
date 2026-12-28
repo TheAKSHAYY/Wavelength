@@ -10,7 +10,8 @@ import { isPlaceholderTopic } from "../../src/lib/project.js";
 
 const { complete, findUser } = vi.hoisted(() => ({ complete: vi.fn(), findUser: vi.fn() }));
 vi.mock("../config.js", () => ({ config: { youtubeApiKey: "", apiToken: "" } }));
-vi.mock("../db.js", () => ({ findUserById: findUser }));
+const history = vi.hoisted(() => vi.fn());
+vi.mock("../db.js", () => ({ findUserById: findUser, getState: history }));
 vi.mock("../auth.js", () => ({ verifyToken: (id: string) => ({ sub: id }) }));
 vi.mock("../services/aiProvider.js", () => ({
   generateAICompletion: complete,
@@ -82,6 +83,7 @@ describe("Authenticated generation with a simulated AI provider", () => {
   });
   afterAll(() => server.close());
   beforeEach(() => {
+    history.mockReset().mockResolvedValue({state:{}});
     findUser.mockReset().mockImplementation((id) => (id === "a" ? creator : { id, tone: "Quiet" }));
     complete.mockReset().mockResolvedValue({ text: "{}", provider: "test" });
   });
@@ -120,6 +122,20 @@ describe("Authenticated generation with a simulated AI provider", () => {
     expect(prompt).not.toContain("Narrative & Case Study");
     expect(prompt).toContain(creator.creator_brief);
     expect(system).toContain("Devanagari");
+  });
+  it("uses the signed-in creator's history and never a client-supplied pattern", async () => {
+    const projects = ["Private phone?", "Private video?", "Private camera?"].map(selectedTitle => ({
+      language: "English", packaging: { selectedTitle },
+    }));
+    history.mockResolvedValueOnce({ state: { projects } });
+    complete.mockResolvedValue({ text: JSON.stringify({ titles: [{ title: topic }] }) });
+    const body = { topic, language: "English", signals: { saved: 999 } };
+    const own = await post("/generate/title-intelligence", body, "a");
+    expect(own.personalization).toMatchObject({ saved: 3, preferred: "question" });
+    expect(complete.mock.calls[0][0].prompt).not.toContain("Private phone");
+    const other = await post("/generate/title-intelligence", body, "b");
+    expect(other.personalization).toBeUndefined();
+    expect(history.mock.calls).toEqual([["a"], ["b"]]);
   });
   it("targets the intended viewers in titles, thumbnail concepts and hooks", async () => {
     complete

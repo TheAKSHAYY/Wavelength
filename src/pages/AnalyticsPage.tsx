@@ -1,3 +1,4 @@
+import CreatorLearning from "../components/CreatorLearning";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -110,6 +111,7 @@ export default function AnalyticsPage() {
         </p>
       </div>
 
+      <CreatorLearning />
       {error && <ErrorBanner message={error} />}
 
       {loading && <Spinner label="Fetching YouTube channel analytics…" />}

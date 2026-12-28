@@ -25,6 +25,7 @@ export type ShortsProductionMethod =
   | "STOCK FOOTAGE";
 
 export interface ShortsInput {
+  signals?: import("./creatorBrain.js").CreatorSignals;
   topic: string;
   niche?: string;
   brief?: string;

@@ -46,6 +46,7 @@ interface TitleFormulaItem {
 }
 
 interface TitleIntelligenceState {
+  personalization?: { saved: number; typicalLength: number; preferred?: string; experiment?: { shape: string; samples: number; otherSamples: number } };
   recommendedTitle: string;
   whyRecommended: string;
   titles: TitleFormulaItem[];
@@ -756,12 +757,14 @@ export default function PackagingPage() {
     let recommended: string | undefined;
     await runTitles(async () => {
       const data = await api.post<{
+        personalization?: TitleIntelligenceState["personalization"];
         titles: Array<{ framework: string; title: string; score: number; whyItWorks?: string }>;
       }>("/api/generate/title-intelligence", { topic, audience, tone, language });
       const first = data.titles?.[0];
       if (!first?.title?.trim()) throw new Error("No titles were returned. Try a more specific topic.");
       recommended = first.title;
       setTitleData({
+        personalization: data.personalization,
         recommendedTitle: recommended,
         whyRecommended: first.whyItWorks || "",
         titles: data.titles.map((t) => ({
@@ -1168,6 +1171,13 @@ export default function PackagingPage() {
           {titleData && (
             <section className="card package-titles" ref={titlesRef}>
               <h2>Title ideas</h2>
+              {titleData.personalization && (
+                <small>
+                  Based on {titleData.personalization.saved} saved titles · typically {titleData.personalization.typicalLength} characters.
+                  {titleData.personalization.preferred && " Your usual style is a " + titleData.personalization.preferred + "."}
+                  {titleData.personalization.experiment && " Try a " + titleData.personalization.experiment.shape + " title. Its median first-week CTR was higher in your entries (" + titleData.personalization.experiment.samples + " vs " + titleData.personalization.experiment.otherSamples + " videos)."}
+                </small>
+              )}
               <div>
                 {titleData.titles.map((entry, index) => (
                   <button
@@ -1184,6 +1194,7 @@ export default function PackagingPage() {
                   >
                     <small>{entry.framework}</small>
                     <strong>{entry.title}</strong>
+                    {selectedTitle === entry.title && entry.trigger !== entry.framework && <small>{entry.trigger}</small>}
                   </button>
                 ))}
               </div>

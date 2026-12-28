@@ -93,7 +93,7 @@ Construct the Stage 2 production blueprint JSON.`;
   const aiResult = await generateAICompletion({
     system: systemPrompt,
     prompt: tailorPrompt(userPrompt, {
-      niche: input.niche, brief: input.brief, tone: strategy.tone, audience: strategy.targetAudience,
+      signals: input.signals, niche: input.niche, brief: input.brief, tone: strategy.tone, audience: strategy.targetAudience,
     }, "shorts"),
     temperature: 0.6,
     maxTokens: 3500,

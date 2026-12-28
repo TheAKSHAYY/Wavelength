@@ -11,8 +11,22 @@ import {
 import { generateShortsBlueprint } from "../services/shortsIntelligence.js";
 import { forProject, languageDirection, tailorPrompt } from "../services/creatorPreferences.js";
 
+import { getState } from "../db.js";
+import { learnFromProjects } from "../services/creatorBrain.js";
+
 const router = Router();
 router.use(aiLimiter, requireAuthOrToken);
+router.use(async (req, _res, next) => {
+  if (req.user?.id && req.creatorPreferences) {
+    try {
+      const { state } = await getState(req.user.id);
+      req.creatorPreferences.signals = learnFromProjects(state, req.body?.language);
+    } catch {
+      // History is optional. A failed read must never prevent profile-only generation.
+    }
+  }
+  next();
+});
 
 const languageEnum = z.enum(["English", "Hindi", "Hinglish"]);
 const projectFields = {
@@ -133,7 +147,7 @@ router.post(
     try {
       const prefs = forProject(req.creatorPreferences, { audience: parsed.data.targetAudience, tone: parsed.data.tone });
       const blueprint = await generateShortsBlueprint({
-        ...parsed.data, niche: prefs.niche, targetAudience: prefs.audience, tone: prefs.tone, brief: prefs.brief,
+        ...parsed.data, niche: prefs.niche, targetAudience: prefs.audience, tone: prefs.tone, brief: prefs.brief, signals: prefs.signals,
       });
       return res.json(blueprint);
     } catch (err) {

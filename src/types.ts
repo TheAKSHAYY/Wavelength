@@ -235,6 +235,7 @@ export interface ProjectLongForm {
 }
 
 export interface Project {
+  firstWeek?: { title: string; language?: string; impressions: number; ctr: number };
   id: string;
   title: string;
   topic: string;
@@ -258,6 +259,7 @@ export interface Project {
 }
 
 export interface AppState {
+  creatorLearning?: boolean;
   niche: string;
   currentProjectId?: string | null;
   projects: Project[];

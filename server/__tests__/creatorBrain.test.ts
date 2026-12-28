@@ -1,0 +1,73 @@
+import { describe, it, expect, vi } from "vitest";
+import { learnFromProjects, credibleTitle, titleShape, titleFit } from "../services/creatorBrain.js";
+import { runTitleIntelligencePipeline } from "../services/titleIntelligence.js";
+
+const complete = vi.hoisted(() => vi.fn());
+vi.mock("../services/aiProvider.js", () => ({ generateAICompletion: complete }));
+vi.mock("../config.js", () => ({ config: { youtubeApiKey: "" } }));
+
+function project(title: string, ctr: number, impressions = 1000, language = "Hinglish") {
+  return { language, packaging: { selectedTitle: title }, firstWeek: { title, ctr, impressions, language } };
+}
+const projects = [
+  project("Phone se shoot kaise karein?", 7),
+  project("Raat mein focus kaise karein?", 6),
+  project("Light kahan rakhein?", 8),
+  project("Camera settings samjho", 4),
+  project("Editing phone par", 3),
+  project("Mobile video tips", 99),
+];
+
+describe("Creator Brain", () => {
+  it("learns only from distinct, matching saved selections and respects opt-out", () => {
+    expect(learnFromProjects({ projects, creatorLearning: false })).toBeUndefined();
+    expect(learnFromProjects({ projects }, "Hindi")).toBeUndefined();
+    expect(learnFromProjects({ projects: [null, {}, projects[0], projects[0], projects[1]] })).toBeUndefined();
+    expect(learnFromProjects({ projects: projects.slice(0, 3) })).toMatchObject({ preferred: "question", saved: 3 });
+    expect(learnFromProjects({ projects: [] })).toBeUndefined();
+  });
+  it("compares medians and excludes views, low samples, invalid and stale data", () => {
+    expect(learnFromProjects({ projects })?.experiment).toEqual({ shape: "question", samples: 3, otherSamples: 3 });
+    for (const bad of [
+      project("Other title", 2, 499),
+      project("Other title", 101),
+      { ...projects[5], firstWeek: projects[0].firstWeek },
+      { ...projects[5], views: 1e6, firstWeek: null },
+    ]) {
+      expect(learnFromProjects({ projects: [...projects.slice(0, 5), bad] })?.experiment).toBeUndefined();
+    }
+  });
+  it("rejects invented facts and applies Hindi and Hinglish patterns", () => {
+    for (const title of ["99% growth", "₹500 setup", "I tried this", "मैंने सीखा", "गारंटी", "10x reach"])
+      expect(credibleTitle(title, "5% growth")).toBe(false);
+    expect(credibleTitle("5% growth", "5% growth")).toBe(true);
+    expect(titleShape("फोन या कैमरा?")).toBe("comparison");
+    expect(titleShape("Python ya Java?")).toBe("comparison");
+    expect(titleShape("वीडियो कैसे बनाएं")).toBe("question");
+    expect(titleFit("Python kaise seekhein?", "Python", learnFromProjects({ projects }))).toBeGreaterThan(
+      titleFit("Python kaise seekhein?", "Python")
+    );
+  });
+  it("ranks a grounded experiment above model guesses without disclosing saved titles", async () => {
+    complete.mockResolvedValueOnce({
+      text: JSON.stringify({
+        titles: [
+          { title: "Python seekhne ka pehla step", score: 99 },
+          { title: "Python 7 din mein seekho" },
+          { title: "Python kaise shuru karein?", score: 0 },
+          { title: "Python kaise shuru karein" },
+          { title: "Python se guaranteed job" },
+        ],
+      }),
+    });
+    const response = await runTitleIntelligencePipeline("Python seekhna", {
+      language: "Hinglish",
+      signals: learnFromProjects({ projects }),
+    });
+    expect(response.titles.map((t) => t.title)).toEqual(["Python kaise shuru karein?", "Python seekhne ka pehla step"]);
+    expect(response.titles[0]).not.toHaveProperty("ctrPotential");
+    const prompt = complete.mock.calls[0][0].prompt;
+    expect(prompt).toContain("savedTitlePatterns");
+    expect(prompt).not.toContain("Camera settings");
+  });
+});

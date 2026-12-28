@@ -383,6 +383,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const now = new Date().toISOString();
       const clone: Project = {
         ...target,
+        firstWeek: undefined,
         id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         title: `${target.title} (Copy)`,
         createdAt: now,

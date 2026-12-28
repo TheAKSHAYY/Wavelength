@@ -100,7 +100,7 @@ Generate the Stage 1 Strategy JSON.`;
 
   const aiResult = await generateAICompletion({
     system: systemPrompt,
-    prompt: tailorPrompt(userPrompt, { niche: input.niche, brief: input.brief, tone, audience: targetAudience }, "shorts"),
+    prompt: tailorPrompt(userPrompt, { signals: input.signals, niche: input.niche, brief: input.brief, tone, audience: targetAudience }, "shorts"),
     temperature: 0.6,
     maxTokens: 2500,
     jsonMode: true,
