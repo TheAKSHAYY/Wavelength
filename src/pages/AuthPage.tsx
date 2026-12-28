@@ -1,3 +1,4 @@
+import { Creator, Envelope, Lock } from "../lib/studioIcons";
 import Sunset from "../components/Sunset";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -91,7 +92,17 @@ export default function AuthPage() {
         <Link className="entry-brand" to="/">
           <AudioLines size={26} /> Wavelength <ArrowLeft size={16} /> <span>Home</span>
         </Link>
-        <h1>{mode === "register" ? <>Create your <em>studio</em></> : <>Welcome <em>back</em></>}</h1>
+        <h1>
+          {mode === "register" ? (
+            <>
+              Create your <em>studio</em>
+            </>
+          ) : (
+            <>
+              Welcome <em>back</em>
+            </>
+          )}
+        </h1>
         {(activeIntent || activePlan || topicParam) && (
           <div
             style={{
@@ -157,14 +168,17 @@ export default function AuthPage() {
                 <label className="field-label" htmlFor="name">
                   Name
                 </label>
-                <input
-                  id="name"
-                  className="input"
-                  placeholder="Your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  autoComplete="name"
-                />
+                <div className="entry-field">
+                  <Creator size={18} aria-hidden="true" />
+                  <input
+                    id="name"
+                    className="input"
+                    placeholder="Your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    autoComplete="name"
+                  />
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
@@ -173,23 +187,27 @@ export default function AuthPage() {
             <label className="field-label" htmlFor="email">
               Email
             </label>
-            <input
-              id="email"
-              className="input"
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-            />
+            <div className="entry-field">
+              <Envelope size={18} aria-hidden="true" />
+              <input
+                id="email"
+                className="input"
+                type="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+              />
+            </div>
           </div>
 
           <div>
             <label className="field-label" htmlFor="password">
               Password
             </label>
-            <div style={{ position: "relative" }}>
+            <div className="entry-field">
+              <Lock size={18} aria-hidden="true" />
               <input
                 id="password"
                 className="input"

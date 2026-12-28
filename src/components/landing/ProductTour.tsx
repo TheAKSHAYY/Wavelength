@@ -1,8 +1,9 @@
-import { Compass, Check } from "lucide-react";
+import { Finder, Cinema, Draft, Frames } from "../../lib/studioIcons";
+import { Check } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Clapperboard, FileText, Layers, Monitor, Smartphone } from "lucide-react";
+import { ArrowRight, Monitor, Smartphone } from "lucide-react";
 import { getBackdropDataUrl, type BackdropPreset } from "../../lib/thumbnailBackdrops";
 
 type StudioTab = "packaging" | "shorts" | "script";
@@ -80,10 +81,10 @@ const DEMO_TOPICS: DemoTopic[] = [
   },
 ];
 
-const STUDIO_TABS: Array<{ id: StudioTab; label: string; icon: typeof Layers; route: string }> = [
-  { id: "packaging", label: "Title & Thumbnail", icon: Layers, route: "packaging" },
-  { id: "shorts", label: "Shorts Studio", icon: Clapperboard, route: "shorts" },
-  { id: "script", label: "Script Studio", icon: FileText, route: "script" },
+const STUDIO_TABS: Array<{ id: StudioTab; label: string; icon: typeof Frames; route: string }> = [
+  { id: "packaging", label: "Title & Thumbnail", icon: Frames, route: "packaging" },
+  { id: "shorts", label: "Shorts Studio", icon: Cinema, route: "shorts" },
+  { id: "script", label: "Script Studio", icon: Draft, route: "script" },
 ];
 
 function InteractiveWorkbench({ onLaunch }: { onLaunch: (intent: StudioTab, topic: string) => void }) {
@@ -521,28 +522,28 @@ function InteractiveWorkbench({ onLaunch }: { onLaunch: (intent: StudioTab, topi
 
 const stages = [
   {
-    icon: Compass,
+    icon: Finder,
     label: "Research",
     title: "Find a question worth filming.",
     description: "Explore what viewers want to know and choose an angle for your video.",
     intent: "research",
   },
   {
-    icon: Layers,
+    icon: Frames,
     label: "Title & thumbnail",
     title: "See what viewers will see.",
     description: "Compare title and cover pairs before you shoot. Try both options below.",
     intent: "packaging",
   },
   {
-    icon: FileText,
+    icon: Draft,
     label: "Script",
     title: "Write an opening that sounds like you.",
     description: "Go from an outline to full narration. Read the same opening in three languages.",
     intent: "script",
   },
   {
-    icon: Clapperboard,
+    icon: Cinema,
     label: "Shorts",
     title: "Know what to film next.",
     description: "Break your idea into timed shots, then rehearse the voiceover with the studio teleprompter.",

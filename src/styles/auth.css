@@ -118,3 +118,16 @@
   border-color:color-mix(in srgb,var(--text-primary) 16%,transparent);
 }
 .entry-box h1 em { font-family:Georgia,serif; font-weight:400;color:var(--select-ink) }
+
+.entry-field { position:relative }
+.entry-field > svg {
+  position:absolute;
+  top:50%;
+  left:14px;
+  transform:translateY(-50%);
+  color:var(--text-secondary);
+  pointer-events:none;
+  transition:color .2s;
+}
+.entry-field:focus-within > svg {color:var(--select-ink)}
+.entry-form .entry-field .input { padding-left:43px }

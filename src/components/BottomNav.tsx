@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { Zap, Clapperboard, Layers, Compass, FolderGit2, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { StudioHome, Cinema, Frames, Finder, Library } from "../lib/studioIcons";
 
 interface BottomNavItem {
   path: string;
@@ -9,11 +10,11 @@ interface BottomNavItem {
 }
 
 const BOTTOM_NAV_ITEMS: BottomNavItem[] = [
-  { path: "/", aliases: ["/app"], label: "Home", icon: Zap },
-  { path: "/shorts", aliases: ["/shorts-studio"], label: "Shorts", icon: Clapperboard },
-  { path: "/packaging", aliases: ["/titles", "/thumbnails"], label: "Thumbnail", icon: Layers },
-  { path: "/research", aliases: ["/ideas", "/trends"], label: "Research", icon: Compass },
-  { path: "/projects", aliases: ["/calendar"], label: "Library", icon: FolderGit2 },
+  { path: "/", aliases: ["/app"], label: "Home", icon: StudioHome },
+  { path: "/shorts", aliases: ["/shorts-studio"], label: "Shorts", icon: Cinema },
+  { path: "/packaging", aliases: ["/titles", "/thumbnails"], label: "Thumbnail", icon: Frames },
+  { path: "/research", aliases: ["/ideas", "/trends"], label: "Research", icon: Finder },
+  { path: "/projects", aliases: ["/calendar"], label: "Library", icon: Library },
 ];
 
 export default function BottomNav() {

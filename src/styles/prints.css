@@ -138,21 +138,40 @@
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 1.88;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   background: linear-gradient(165deg, var(--sky), var(--tone) 72%);
 }
 .studio-print {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.print-index {
   position: absolute;
-  inset: 12px auto auto 14px;
-  color: #231615;
-  font: 700 11px/1 var(--font-mono);
-  letter-spacing: 0.08em;
+  inset: 0;
+  background: url("/covers/studio-objects.webp") no-repeat;
+  background-size: 201% 201%;
+  transition:
+    transform 0.55s cubic-bezier(0.2, 0.8, 0.25, 1),
+    filter 0.45s;
+  transform-origin: center top;
+}
+.print-angle .studio-print {
+  background-position: right top;
+}
+.print-package .studio-print {
+  background-position: left bottom;
+}
+.print-short .studio-print {
+  background-position: right bottom;
+}
+.print-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 31px;
+  height: 31px;
+  padding: 6px;
+  border-radius: 10px;
+  color: #fff6e8;
+  background: #1b120dcc;
+  box-shadow: inset 0 0 0 1px #ffffff40;
 }
 .print-caption {
   display: grid;
@@ -196,36 +215,11 @@
 .print-tool:active {
   transform: scale(0.98);
 }
-.print-object,
-.needle,
-.reel-wheel,
-.sheet,
-.print-front {
-  transform-origin: center;
-  transform-box: fill-box;
-  transition: transform 0.65s cubic-bezier(0.2, 0.85, 0.28, 1.1);
-}
-.print-object {
-  scale: 0.91;
-}
-.print-angle .print-object {
-  translate: 0 4px;
-  scale: 0.87;
-}
-.print-tool:is(:hover, :focus-visible) .print-object {
-  transform: scale(1.06);
-}
-.print-tool:is(:hover, :focus-visible) .needle {
-  transform: rotate(73deg);
-}
-.print-tool:is(:hover, :focus-visible) .reel-wheel {
-  transform: rotate(207deg);
-}
-.print-tool:is(:hover, :focus-visible) .sheet {
-  transform: translateY(-9px);
-}
-.print-tool:is(:hover, :focus-visible) .print-front {
-  transform: translate(8px, -6px) rotate(7deg);
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .print-tool:is(:hover, :focus-visible) .studio-print {
+    transform: scale(1.045);
+    filter: saturate(1.08) brightness(1.06);
+  }
 }
 @container tools (min-width: 55rem) {
   .print-shelf {
@@ -246,10 +240,13 @@
     right: 6px;
     padding: 4px;
   }
-  .print-index {
-    top: 10px;
-    left: 10px;
-    font-size: 10px;
+  .print-badge {
+    width: 24px;
+    height: 24px;
+    top: 6px;
+    left: 6px;
+    padding: 4px;
+    border-radius: 7px;
   }
 }
 @container home (max-width: 43rem) {
@@ -285,9 +282,7 @@
   .story-input > svg {
     display: none;
   }
-  .print-cover {
-    aspect-ratio: 1.65;
-  }
+
   .print-caption strong {
     font-size: 15px;
   }
@@ -300,9 +295,7 @@
   .print-tool * {
     transition: none !important;
   }
-  .print-tool:is(:hover, :focus-visible),
-  .print-tool:is(:hover, :focus-visible) .print-object,
-  .print-tool:is(:hover, :focus-visible) :is(.needle, .reel-wheel, .sheet, .print-front) {
+  .print-tool:is(:hover, :focus-visible) {
     transform: none;
   }
 }

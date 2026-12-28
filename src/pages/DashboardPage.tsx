@@ -263,17 +263,14 @@ export default function DashboardPage() {
         <section aria-label="Create" className="dashboard-tools">
           <h2>{idea.trim() ? "Choose where to take your idea" : "Start creating"}</h2>
           <div className="print-shelf">
-            {GOAL_ACTIONS.map(({ id, action, goal, desc }, index) => (
+            {GOAL_ACTIONS.map(({ id, action, goal, desc }) => (
               <button
                 key={id}
                 type="button"
                 className={`print-tool print-${id}`}
                 onClick={() => (action === "research" ? navigate("/research", { state: { topic: idea.trim() } }) : handleStartVideo(action))}
               >
-                <span className="print-cover">
-                  <StudioPrint kind={id} />
-                  <span className="print-index" aria-hidden>0{index+1}</span>
-                </span>
+                <StudioPrint kind={id} />
                 <span className="print-caption">
                   <strong>{goal}</strong>
                   <small>{desc}</small>
