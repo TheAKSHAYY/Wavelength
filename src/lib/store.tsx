@@ -313,11 +313,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // best-effort flush before logout
       }
     }
-    try {
-      await api.post("/api/auth/logout");
-    } catch {
-      // ignore network error on logout
-    }
+    // Only the server can clear the HttpOnly session cookie.
+    await api.post("/api/auth/logout");
     dirtyRef.current = false;
     versionRef.current = 0;
     setUser(null);

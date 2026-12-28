@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   escapeXml,
   fetchSafeRemoteImage,
@@ -13,6 +13,26 @@ import { evaluateShortsQuality } from "../services/shortsQuality.js";
 import { parseTimeRange } from "../services/shortsValidation.js";
 
 describe("Security hardening helpers", () => {
+  it("stops oversized streamed image downloads without relying on Content-Length", async () => {
+    const cancel = vi.fn();
+    const chunk = new Uint8Array(1024 * 1024);
+    let remaining = 12;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (remaining-- > 0) controller.enqueue(chunk);
+        else controller.close();
+      },
+      cancel,
+    });
+    vi.stubGlobal("fetch", async () => new Response(body, { headers: { "Content-Type": "image/jpeg" } }));
+    try {
+      await expect(fetchSafeRemoteImage("https://1.1.1.1/image.jpg")).rejects.toThrow("8 MB");
+      expect(cancel).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("blocks SSRF private/loopback/metadata/non-HTTPS URLs", async () => {
     await expect(fetchSafeRemoteImage("http://example.com/a.jpg")).rejects.toThrow(/HTTPS/i);
     await expect(fetchSafeRemoteImage("https://localhost/secret")).rejects.toThrow(/Private/i);

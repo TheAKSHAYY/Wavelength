@@ -72,6 +72,7 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>(loadSavedNotifications);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -140,9 +141,13 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
   };
 
   const handleLogout = async () => {
+    setLogoutError(false);
     setLoggingOut(true);
     try {
       await logout();
+    } catch {
+      setProfileOpen(true);
+      setLogoutError(true);
     } finally {
       setLoggingOut(false);
     }
@@ -455,15 +460,17 @@ export default function TopNav({ onMenuClick }: { onMenuClick: () => void }) {
                   </button>
 
                   <button
-                    onClick={() => {
-                      setProfileOpen(false);
-                      handleLogout();
-                    }}
+                    onClick={handleLogout}
                     disabled={loggingOut}
                     className="dropdown-menu-item danger"
                   >
                     {loggingOut ? <Loader2 size={15} className="spin" /> : <LogOut size={15} />} Log Out
                   </button>
+                  {logoutError && (
+                    <p role="alert" style={{ padding: 12, fontSize: 13 }}>
+                      Sign-out could not be confirmed. Check your connection and try again.
+                    </p>
+                  )}
                 </div>
               </div>
             )}

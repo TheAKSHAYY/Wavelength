@@ -25,7 +25,6 @@ interface HealthResponse {
   ok: boolean;
   aiConfigured: boolean;
   preferredProvider: string | null;
-  freellmapiBaseUrl?: string;
   activeModel: string | null;
   imageModel?: string | null;
   persistence: "neon" | "supabase" | "sqlite" | "unavailable";
@@ -53,7 +52,7 @@ export default function SettingsPage() {
   useEffect(() => {
     let active = true;
     api
-      .get<HealthResponse>("/api/health")
+      .get<HealthResponse>("/api/settings/status")
       .then((res) => {
         if (!res?.providers || typeof res.persistence !== "string") throw new Error("Studio status is temporarily unavailable.");
         if (active) setHealth(res);
@@ -215,7 +214,7 @@ export default function SettingsPage() {
               <code style={{ fontFamily: "var(--font-mono)" }}>.env</code> file (template in{" "}
               <code style={{ fontFamily: "var(--font-mono)" }}>.env.example</code>) and restart the backend:{" "}
               <code style={{ fontFamily: "var(--font-mono)", display: "block", marginTop: 6, color: "var(--select-ink)" }}>
-                AI_PROVIDER=freellmapi · FREELLMAPI_BASE_URL={health.freellmapiBaseUrl || "http://localhost:3001/v1"} · FREELLMAPI_MODEL=auto · FREELLMAPI_API_KEY=&lt;your-key&gt;
+                AI_PROVIDER=freellmapi · FREELLMAPI_BASE_URL=&lt;server-url&gt; · FREELLMAPI_MODEL=auto · FREELLMAPI_API_KEY=&lt;your-key&gt;
               </code>
               </details>
             </div>

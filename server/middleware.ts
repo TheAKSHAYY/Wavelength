@@ -41,6 +41,7 @@ export const suggestLimiter = rateLimit({
 });
 
 export function securityHeaders(_req: Request, res: Response, next: NextFunction) {
+  res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -62,13 +63,20 @@ export function csrfOriginCheck(req: Request, res: Response, next: NextFunction)
   }
 
   const origin = req.get("origin");
-  if (!origin) return next();
+  if (!origin) {
+    if (req.get("sec-fetch-site") === "cross-site") {
+      return res.status(403).json({ error: "Cross-origin request denied." });
+    }
+    return next();
+  }
 
   const host = req.get("host");
   const isSameHost = (() => {
     if (!host) return false;
     try {
-      return new URL(origin).host === host;
+      const source = new URL(origin);
+      return source.host === host && source.origin === origin &&
+        (source.protocol === "https:" || (!config.isProduction && source.protocol === "http:"));
     } catch {
       return false;
     }
@@ -132,15 +140,14 @@ export function requireAuthOrToken(req: Request, res: Response, next: NextFuncti
 }
 
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
-  console.error("Unhandled server error:", err instanceof Error ? err.message : err);
   if (res.headersSent) return;
   const status =
     err && typeof err === "object" && "status" in err && typeof err.status === "number"
       ? err.status
       : 500;
-  const message =
-    status < 500 && err instanceof Error
-      ? err.message
-      : "An unexpected server error occurred. Please try again.";
+  if (status >= 500) console.error("Server request failed", status, err instanceof Error ? err.name : "UnknownError");
+  const message = status === 413 ? "Request body is too large."
+    : status < 500 ? "Invalid request."
+    : "An unexpected server error occurred. Please try again.";
   res.status(status).json({ error: message });
 }

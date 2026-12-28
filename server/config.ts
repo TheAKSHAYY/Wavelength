@@ -47,7 +47,7 @@ export const config = {
   openrouterModel: process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free",
   jwtSecret: process.env.JWT_SECRET || DEFAULT_JWT_SECRET,
   jwtExpiresIn: "7d",
-  corsOrigins: parseList(process.env.CORS_ORIGIN, [
+  corsOrigins: parseList(process.env.CORS_ORIGIN, isProduction ? [] : [
     "http://localhost:5173",
     "http://localhost:5174",
     "http://127.0.0.1:5173",
@@ -61,9 +61,7 @@ export const config = {
   supabaseUrl: process.env.SUPABASE_URL || "",
   // Service role key only — backend must never fall back to anon key with hardened RLS.
   supabaseServiceRoleKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "",
-  cookieSecure: process.env.COOKIE_SECURE
-    ? process.env.COOKIE_SECURE === "true"
-    : isProduction,
+  cookieSecure: isProduction || process.env.COOKIE_SECURE === "true",
   isProduction,
   publicAppUrl: process.env.PUBLIC_APP_URL || "",
 };

@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { assertProductionConfig, config } from "./config.js";
-import { csrfOriginCheck, errorHandler, securityHeaders } from "./middleware.js";
+import { csrfOriginCheck, errorHandler, requireAuth, securityHeaders } from "./middleware.js";
 import authRouter from "./routes/auth.js";
 import stateRouter from "./routes/state.js";
 import generateRouter from "./routes/generate.js";
@@ -23,15 +23,19 @@ if (config.isProduction || process.env.VERCEL) {
 
 app.use(securityHeaders);
 app.use(cors({ origin: config.corsOrigins, credentials: true }));
+app.use("/api", csrfOriginCheck);
 app.use("/api/export/thumbnail", express.json({ limit: "8mb" }));
 app.use(express.json({ limit: "4mb" }));
 app.use(cookieParser());
-app.use("/api", csrfOriginCheck);
 
 const persistence = config.neonUrl ? "neon" : config.supabaseUrl && config.supabaseServiceRoleKey
   ? "supabase" : process.env.VERCEL ? "unavailable" : "sqlite";
 
 app.get("/api/health", (_req, res) => {
+  res.json({ ok: persistence !== "unavailable", persistence });
+});
+
+app.get("/api/settings/status", requireAuth, (_req, res) => {
   const freellmapiActive =
     Boolean(config.freellmapiApiKey) || config.preferredProvider === "freellmapi";
   const providers = {
@@ -61,7 +65,6 @@ app.get("/api/health", (_req, res) => {
     ok: persistence !== "unavailable",
     providers,
     preferredProvider: config.preferredProvider || null,
-    freellmapiBaseUrl: config.freellmapiBaseUrl,
     aiConfigured: Boolean(activeModel),
     activeModel,
     imageModel: providers.gemini ? config.geminiImageModel : null,

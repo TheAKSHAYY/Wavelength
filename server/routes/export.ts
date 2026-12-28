@@ -387,9 +387,15 @@ router.post(
       try {
         const fetched = await fetchSafeRemoteImage(imageUrl);
         imageBuffer = fetched.buffer;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Unable to load source image.";
-        return res.status(400).json({ error: msg });
+      } catch {
+        return res.status(400).json({ error: "Unable to load this image. Try uploading a JPG, PNG or WebP." });
+      }
+    }
+
+    if (imageUrl) {
+      const metadata = await sharp(imageBuffer, { limitInputPixels: 40_000_000 }).metadata().catch(() => null);
+      if (!metadata || !["jpeg", "png", "webp", "gif"].includes(metadata.format)) {
+        return res.status(400).json({ error: "Invalid or oversized source image." });
       }
     }
 

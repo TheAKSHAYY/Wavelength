@@ -162,12 +162,26 @@ export async function fetchSafeRemoteImage(
     throw new Error("Remote image exceeds the 8 MB limit.");
   }
 
-  const buf = Buffer.from(await resp.arrayBuffer());
-  if (buf.byteLength === 0 || buf.byteLength > MAX_REMOTE_IMAGE_BYTES) {
-    throw new Error("Remote image size is invalid.");
+  if (!resp.body) throw new Error("Remote image is empty.");
+  const reader = resp.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REMOTE_IMAGE_BYTES) {
+        await reader.cancel();
+        throw new Error("Remote image exceeds the 8 MB limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
   }
-
-  return { buffer: buf, mimeType: rawContentType };
+  if (!total) throw new Error("Remote image is empty.");
+  return { buffer: Buffer.concat(chunks, total), mimeType: rawContentType };
 }
 
 export function isLocalhostOrigin(rawUrl: string): boolean {

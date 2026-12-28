@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 vi.mock("../config.js", async (original) => {
   const module = await original<typeof import("../config.js")>();
-  return { ...module, config: { ...module.config, neonUrl: "postgresql://test.invalid/local", cookieSecure: false } };
+  return { ...module, config: { ...module.config, neonUrl: "postgresql://test.invalid/local", cookieSecure: true } };
 });
 
 // Exercise the application's SQL against isolated PostgreSQL, with no cloud account.
@@ -28,13 +28,27 @@ it("persists authenticated workspaces, rejects stale writes and isolates users o
     });
     const body = await response.text();
     expect(response.status, body).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    if (path === "/auth/register") {
+      const header = response.headers.get("set-cookie");
+      for (const flag of ["HttpOnly", "Secure", "SameSite=Lax"]) expect(header).toContain(flag);
+    }
     cookie = response.headers.get("set-cookie")?.split(";")[0] ?? cookie;
     return body && JSON.parse(body);
   }
   try {
     const account = { email: "studio@example.org", name: "Demo", password: crypto.randomUUID() };
-    expect((await request("/health")).persistence).toBe("neon");
+    expect(await request("/health")).toEqual({ ok: true, persistence: "neon" });
+    await request("/settings/status", undefined, "GET", 401);
+    await request("/state", undefined, "GET", 401);
     await request("/auth/register", account, "POST", 201);
+    const settings = await request("/settings/status");
+    expect(settings.providers).toBeDefined();
+    expect(settings).not.toHaveProperty("freellmapiBaseUrl");
+    for (const headers of [{ origin: "https://other.invalid" }, { "sec-fetch-site": "cross-site" }]) {
+      const blocked = await fetch(base + "/auth/logout", { method: "POST", headers: { ...headers, cookie } });
+      expect(blocked.status).toBe(403);
+    }
     await request("/auth/profile", { creator_brief: "अपनी आवाज़", tone: "story-driven" }, "PUT");
     const state = { projects: [{ title: "मेरी पहली वीडियो" }] };
     expect((await request("/state", { state, version: 0 }, "PUT")).version).toBe(1);
@@ -48,6 +62,11 @@ it("persists authenticated workspaces, rejects stale writes and isolates users o
     await request("/auth/login", account);
     expect((await request("/auth/me")).user.creator_brief).toBe("अपनी आवाज़");
     expect(await request("/state")).toEqual({ state, version: 2 });
+    const previousSession = cookie;
+    await request("/auth/password", { currentPassword: account.password, newPassword: crypto.randomUUID() }, "PUT");
+    await request("/auth/me");
+    cookie = previousSession;
+    await request("/auth/me", undefined, "GET", 401);
   } finally {
     server.close();
     await db.close();
