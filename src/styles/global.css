@@ -438,7 +438,7 @@ html:has(.wl-landing),body:has(.wl-landing){background:#100f0e;color-scheme:dark
   .app-main .studio-sunset p {max-width: 62%}
   .app-main .studio-sunset em {display: block}
 }
-@media(max-width:355px){
+@media(max-width:400px){
  header.topbar .topbar-actions .topbar-create span:last-child {display:none}
  header.topbar .topbar-actions .topbar-create {width:40px;font-size:21px!important;justify-content:center}
 }
