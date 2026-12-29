@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { config } from "./config.js";
+import { windowStore } from "./services/requestWindow.js";
 import { verifyToken } from "./auth.js";
 import { findUserById } from "./db.js";
 import { creatorDefaults, type CreatorPreferences } from "./services/creatorPreferences.js";
@@ -17,6 +18,7 @@ declare global {
 }
 
 export const authLimiter = rateLimit({
+  ...windowStore("auth"),
   windowMs: 60_000,
   max: 20,
   standardHeaders: "draft-7",
@@ -25,6 +27,7 @@ export const authLimiter = rateLimit({
 });
 
 export const aiLimiter = rateLimit({
+  ...windowStore("ai"),
   windowMs: 60_000,
   max: 45,
   standardHeaders: "draft-7",
@@ -33,6 +36,7 @@ export const aiLimiter = rateLimit({
 });
 
 export const suggestLimiter = rateLimit({
+  ...windowStore("suggest"),
   windowMs: 60_000,
   max: 30,
   standardHeaders: "draft-7",
@@ -41,6 +45,7 @@ export const suggestLimiter = rateLimit({
 });
 
 export const imageLimiter = rateLimit({
+  ...windowStore("image"),
   windowMs: 60_000,
   max: 15,
   standardHeaders: "draft-7",
@@ -49,6 +54,7 @@ export const imageLimiter = rateLimit({
 });
 
 export const exportLimiter = rateLimit({
+  ...windowStore("export"),
   windowMs: 60_000,
   max: 30,
   standardHeaders: "draft-7",
@@ -57,6 +63,7 @@ export const exportLimiter = rateLimit({
 });
 
 export const stateLimiter = rateLimit({
+  ...windowStore("state"),
   windowMs: 60_000,
   max: 120,
   standardHeaders: "draft-7",
@@ -65,6 +72,7 @@ export const stateLimiter = rateLimit({
 });
 
 export const analyticsLimiter = rateLimit({
+  ...windowStore("analytics"),
   windowMs: 60_000,
   max: 20,
   standardHeaders: "draft-7",

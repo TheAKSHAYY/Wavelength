@@ -49,7 +49,10 @@ interface HealthResponse {
   };
 }
 
+import { enabled, setDiagnostics } from "../lib/diagnostics";
+
 export default function SettingsPage() {
+  const [diagnostics, setConsent] = useState(enabled);
   const { user, resetWorkspaceState } = useStore();
   const theme = useTheme();
   const [defaultLang, setDefaultLang] = useState(defaultLanguage);
@@ -373,6 +376,20 @@ export default function SettingsPage() {
           })()}
         </div>
       </div>
+
+      <section className="card" style={{ padding: "clamp(16px, 3vw, 24px)", display: "grid", gap: 12 }}>
+        <h2>Feedback &amp; diagnostics</h2>
+        <p style={{ margin: 0 }}>Where did you get stuck? Tell us which step you tried and what you expected.</p>
+        <a className="btn btn-secondary btn-sm" style={{ justifySelf: "start" }}
+          href="https://www.linkedin.com/in/akkshay-sharma/" target="_blank" rel="noopener noreferrer">
+          Give feedback on LinkedIn ↗
+        </a>
+        <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+          <input type="checkbox" checked={diagnostics} onChange={e=>setConsent(setDiagnostics(e.target.checked))} />
+          Share basic usage and error counts from this browser
+        </label>
+        <small>Optional. Includes page speed ranges and plan actions. Excludes your prompts and project content. <Link to="/privacy">Privacy details</Link></small>
+      </section>
 
       {/* Reset server workspace */}
       <div className="card reset-zone" style={{ padding: "clamp(16px, 3vw, 24px)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>

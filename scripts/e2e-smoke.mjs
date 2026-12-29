@@ -130,7 +130,7 @@ function launchChrome(chromePath) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wl-e2e-"));
     const child = spawn(
       chromePath,
-      ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--disable-gpu", "--no-sandbox", "about:blank"],
+      ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--disable-gpu", "about:blank"],
       { stdio: ["ignore", "pipe", "pipe"] }
     );
     let stderr = "";
@@ -228,7 +228,7 @@ async function main() {
     const regB = await api(baseUrl, "/api/auth/register", { method: "POST", body: JSON.stringify({ email: "smoke-b@example.test", password: "Password123!", name: "Rohan" }) }, jarB);
     check("Two test accounts created", regA.status === 201 && regB.status === 201);
 
-    await api(baseUrl, "/api/state", {
+    const seeded = await api(baseUrl, "/api/state", {
       method: "PUT",
       body: JSON.stringify({
         version: 0,
@@ -239,6 +239,29 @@ async function main() {
         },
       }),
     }, jarA);
+    const original = await api(baseUrl, "/api/state", {}, jarA);
+    check("Saved Hindi project can be read back", seeded.status === 200 && original.data.state?.projects?.[0]?.id === "p1");
+    const conflict = await api(baseUrl, "/api/state", {
+      method: "PUT", body: JSON.stringify({ version: 0, state: { projects: [] } }),
+    }, jarA);
+    check("Stale workspace write is rejected", conflict.status === 409);
+    // Only ever back up the disposable smoke-test SQLite database.
+    const { DatabaseSync, backup } = await import("node:sqlite");
+    const restoredPath = dbPath + ".restore";
+    const source = new DatabaseSync(dbPath, { readOnly: true });
+    try {
+      await backup(source, restoredPath);
+    } finally {
+      source.close();
+    }
+    const restored = await startBackend(restoredPath);
+    try {
+      const copy = await api("http://127.0.0.1:" + restored.port, "/api/state", {}, jarA);
+      check("Restored SQLite copy preserves project and version", copy.status === 200 &&
+        copy.data.state?.projects?.[0]?.id === "p1" && JSON.stringify(copy.data) === JSON.stringify(original.data));
+    } finally {
+      restored.child.kill();
+    }
     const bState = await api(baseUrl, "/api/state", {}, jarB);
     check("Account B cannot see Account A projects", (bState.data.state?.projects || []).length === 0);
 
@@ -264,11 +287,6 @@ async function main() {
     const expB = await api(baseUrl, "/api/auth/export", {}, jarB);
     check("Self-serve account export excludes password_hash", expB.status === 200 && !JSON.stringify(expB.data).includes("password_hash"));
 
-    const badDel = await api(baseUrl, "/api/auth/account", { method: "DELETE", body: JSON.stringify({ password: "WrongPassword" }) }, jarB);
-    const goodDel = await api(baseUrl, "/api/auth/account", { method: "DELETE", body: JSON.stringify({ password: "Password123!" }) }, jarB);
-    const afterDelMe = await api(baseUrl, "/api/auth/me", {}, jarB);
-    check("Password-confirmed account deletion revokes access", badDel.status === 400 && goodDel.status === 200 && afterDelMe.status === 401);
-
     // 3. Browser checks (zero console errors on public routes + throttled 3G/4G + studio smoke)
     chrome = await launchChrome(chromePath);
     const cdp = new CDP(chrome.wsUrl);
@@ -279,6 +297,10 @@ async function main() {
     await cdp.send("Log.enable", {}, sid);
     await cdp.send("Network.enable", {}, sid);
 
+    const events = [];
+    cdp.on("Network.responseReceived", p => {
+      if (p.response.url === baseUrl + "/api/diagnostics") events.push(p.response.status);
+    });
     const consoleErrors = [];
     const failedReqs = [];
     const runtimeExceptions = [];
@@ -327,6 +349,14 @@ async function main() {
     }
     await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sid);
 
+    await cdp.send("Page.navigate", { url: baseUrl + "/auth?mode=register" }, sid);
+    await waitReady();
+    const legal = (await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `Boolean(document.querySelector('form input[type=checkbox]:required') &&
+        document.querySelector('form a[href="/privacy"]') && document.querySelector('form a[href="/terms"]'))`,
+    }, sid)).result?.value;
+    check("Signup has a required age acknowledgement and both policy links", legal);
     // Login in browser and sweep core studio routes + 320px overflow
     await cdp.send("Page.navigate", { url: baseUrl + "/auth" }, sid);
     await waitReady();
@@ -336,13 +366,61 @@ async function main() {
       expression: `fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({email:'smoke-a@example.test',password:'Password123!'})}).then(r=>r.status)`,
     }, sid)).result?.value;
     check("Browser login succeeds", loginStatus === 200);
+    const setupPage = async (selector) => {
+      await cdp.send("Page.navigate", { url: baseUrl + "/" }, sid);
+      const until = Date.now() + 15000;
+      while (Date.now() < until) {
+        const result = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `location.pathname === "/" && Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+        }, sid).catch(() => null);
+        if (result?.result?.value) return true;
+        await sleep(150);
+      }
+      return false;
+    };
+    const freshLogin = await cdp.send("Runtime.evaluate", {
+      awaitPromise: true, returnByValue: true,
+      expression: `fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'smoke-b@example.test',password:'Password123!'})}).then(r=>r.status)`,
+    }, sid);
+    check("New account sees channel setup", freshLogin.result?.value === 200 && await setupPage("#setup-question"));
+    const skip = await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {const b = [...document.querySelectorAll('button')].find(x=>x.innerText.trim()==='Skip setup'); b?.click();return !!b;})()`,
+    }, sid);
+    let stored;
+    for(let i=0;i<24;i++){
+      await sleep(150);
+      stored = (await api(baseUrl, "/api/state", {}, jarB)).data.state;
+      if(stored?.channelSetupDone) break;
+    }
+    check("Skip setup persists without inventing projects", skip.result?.value && stored?.channelSetupDone &&
+      !stored?.projects?.length && await setupPage(".studio-home"));
+    await cdp.send("Runtime.evaluate", {
+      awaitPromise: true,
+      expression: `fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'smoke-a@example.test',password:'Password123!'})}).then(r=>r.status)`,
+    }, sid);
+
+    const badDel = await api(baseUrl, "/api/auth/account", { method: "DELETE", body: JSON.stringify({ password: "WrongPassword" }) }, jarB);
+    const goodDel = await api(baseUrl, "/api/auth/account", { method: "DELETE", body: JSON.stringify({ password: "Password123!" }) }, jarB);
+    const afterDelMe = await api(baseUrl, "/api/auth/me", {}, jarB);
+    check("Password-confirmed account deletion revokes access", badDel.status === 400 && goodDel.status === 200 && afterDelMe.status === 401);
 
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 720, deviceScaleFactor: 1, mobile: true }, sid);
     const overflows = [];
     for (const r of ["/", "/workflow", "/packaging", "/script", "/shorts", "/analytics", "/chat"]) {
       await cdp.send("Page.navigate", { url: baseUrl + r }, sid);
-      await waitReady();
+      const loaded = await waitReady();
       await sleep(250);
+      if (r === "/workflow") {
+        const planner = (await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: "Array.from(document.querySelectorAll('.video-plan nav button'), b => b.innerText)",
+        }, sid)).result?.value || [];
+        check("Five stage planner opens after login", loaded && planner.length === 5 &&
+          ["Discover", "Package", "Write", "Produce", "Publish"].every((label, i) => planner[i].includes(label)));
+      }
+      if (!loaded) overflows.push(r + ": failed to load");
       const ov = (await cdp.send("Runtime.evaluate", {
         returnByValue: true,
         expression: `({ over: document.documentElement.scrollWidth > window.innerWidth + 1, sw: document.documentElement.scrollWidth, iw: window.innerWidth })`,
@@ -350,6 +428,22 @@ async function main() {
       if (ov?.over) overflows.push(`${r}:${ov.sw}>${ov.iw}`);
     }
     check("Core studio routes have zero horizontal overflow at 320px", overflows.length === 0, overflows.join(", "));
+    check("No diagnostics without consent", events.length === 0);
+    await cdp.send("Page.navigate", { url: baseUrl + "/settings" }, sid);
+    await waitReady();
+    const toggleDiagnostics = async () => (await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const label = [...document.querySelectorAll("label")].find(el => el.innerText.includes("Share basic usage"));
+        const toggle = label?.querySelector("input");
+        toggle?.click();
+        return toggle?.checked;
+      })()`,
+    }, sid)).result?.value;
+    const optedIn = await toggleDiagnostics();
+    for (let i=0; i<20 && !events.length; i++) await sleep(100);
+    check("Settings opt-in sends one accepted event", optedIn && events.length === 1 && events[0] === 204);
+    check("Diagnostics can be switched off", (await toggleDiagnostics()) === false);
     check("Zero uncaught browser runtime exceptions", runtimeExceptions.length === 0, runtimeExceptions.join(" | "));
 
     console.log(`\nE2E Smoke Summary: ${passed}/${passed + failed} passed`);
@@ -358,7 +452,7 @@ async function main() {
     chrome?.child?.kill();
     proxy.server.close();
     backend.child.kill();
-    for (const f of [dbPath, dbPath + "-wal", dbPath + "-shm"]) {
+    for (const f of [dbPath, dbPath + ".restore"].flatMap(file => [file, file + "-wal", file + "-shm"])) {
       try { fs.rmSync(f, { force: true }); } catch { /* temp db cleanup */ }
     }
   }

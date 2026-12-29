@@ -8,6 +8,7 @@ import {
   formatChaptersFromKnownTimings,
 } from "../lib/creativeTools";
 import { LANGUAGE_OPTIONS, type OutputLanguage } from "../lib/language";
+import { report } from "../lib/diagnostics";
 import { appendSnapshot, createProjectSnapshot, hasScriptContent, isPlaceholderTopic } from "../lib/project";
 import { projectPreferences } from "../lib/creator";
 import { formatScriptMarkdown, resumeStage, scriptText, stages, type Choice, type Stage } from "../lib/videoPlan";
@@ -49,6 +50,7 @@ export default function WorkflowPage() {
             },
           });
           setTopic("");
+          report("plan_started");
           setStarting(false);
         }}
       >
@@ -242,6 +244,7 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
     a.download = `${(proj.title || "video-plan").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")}-plan.md`;
     document.body.appendChild(a);
     a.click();
+    report("plan_export_clicked");
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };

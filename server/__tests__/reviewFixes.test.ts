@@ -109,15 +109,15 @@ describe("Thumbnail Compositor (1280x720 Sharp Export)", () => {
     expect(lines[0]).toBe("HOW INDIA");
   });
 
-  it("escapes XML and composites a valid 1280x720 JPEG for all 4 templates", async () => {
-    const templates = ["split-left", "impact-corner", "top-banner", "pill-pop"] as const;
-    const base = await sharp({
-      create: { width: 1280, height: 720, channels: 3, background: { r: 20, g: 24, b: 34 } },
-    })
-      .jpeg()
-      .toBuffer();
+  it.each(["split-left", "impact-corner", "top-banner", "pill-pop"] as const)(
+    "escapes XML and composites a 1280x720 JPEG for %s",
+    async (template) => {
+      const base = await sharp({
+        create: { width: 1280, height: 720, channels: 3, background: { r: 20, g: 24, b: 34 } },
+      })
+        .jpeg()
+        .toBuffer();
 
-    for (const template of templates) {
       const svg = buildThumbnailOverlaySvg({
         text: "STOP <DOING> THIS & SAVE",
         badgeText: "2026",
@@ -135,9 +135,11 @@ describe("Thumbnail Compositor (1280x720 Sharp Export)", () => {
       expect(meta.width).toBe(1280);
       expect(meta.height).toBe(720);
       expect(meta.format).toBe("jpeg");
-    }
+    },
+    20_000
+  );
 
-    // Light editorial theme uses dark ink on bright background (no dark scrim covering it)
+  it("uses dark ink for the light editorial theme", () => {
     const lightSvg = buildThumbnailOverlaySvg({
       text: "3X BETTER CTR",
       badgeText: "CASE STUDY",
@@ -148,7 +150,7 @@ describe("Thumbnail Compositor (1280x720 Sharp Export)", () => {
     });
     expect(lightSvg).toContain("#0B0B0F");
     expect(lightSvg).toContain("#FFFFFF");
-  }, 20_000);
+  });
 });
 
 describe("Placeholder Topic Guard & Deterministic Progress", () => {

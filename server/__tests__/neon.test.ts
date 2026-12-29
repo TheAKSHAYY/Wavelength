@@ -64,6 +64,29 @@ it("persists authenticated workspaces, rejects stale writes and isolates users o
     expect(meData.user.creator_brief).toBe("अपनी आवाज़");
     expect(await request("/state")).toEqual({ state, version: 2 });
 
+    const dump = await db.dumpDataDir();
+    const restored = new PGlite({ loadDataDir: dump });
+    try {
+      const copy = await restored.query("SELECT value, version FROM wavelength.workspaces WHERE user_id=$1", [meData.user.id]);
+      expect(copy.rows).toEqual([{ value: state, version: 2 }]);
+    } finally {
+      await restored.close();
+    }
+
+    const { requestWindowDDL, sharedWindow } = await import("../services/requestWindow.js");
+    await db.exec(requestWindowDDL);
+    const execute = async (sql: string, args: unknown[]) => (await db.query(sql, args)).rows;
+    const one = sharedWindow("login", execute, "test");
+    const two = sharedWindow("login", execute, "test");
+    const other = sharedWindow("ai", execute, "test");
+    const hits = await Promise.all([one.increment("a"), two.increment("a"), one.increment("a")]);
+    expect(hits.map(r => r.totalHits).sort()).toEqual([1, 2, 3]);
+    expect((await other.increment("a")).totalHits).toBe(1);
+    expect((await two.increment("b")).totalHits).toBe(1);
+    await db.exec("UPDATE wavelength.request_windows SET expires_at=now()-interval '10 minutes'");
+    expect((await two.increment("a")).totalHits).toBe(1);
+    expect((await db.query("SELECT bucket FROM wavelength.request_windows")).rows).toHaveLength(1);
+
     // Exercise persistent atomic per-user daily AI quota on Neon Postgres schema
     const { incrementAIUsageRequest, addAIUsageTokens, getAIUsageRow } = await import("../db.js");
     const day = new Date().toISOString().slice(0, 10);
@@ -93,4 +116,4 @@ it("persists authenticated workspaces, rejects stale writes and isolates users o
     server.close();
     await db.close();
   }
-}, 45000);
+}, 90000);

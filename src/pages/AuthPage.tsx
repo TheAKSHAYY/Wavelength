@@ -255,6 +255,14 @@ export default function AuthPage() {
             </div>
           )}
 
+          {mode === "register" && (
+            <label style={{ display: "flex", gap: 8, fontSize: 13, lineHeight: 1.45, alignItems: "flex-start" }}>
+              <input type="checkbox" required style={{ width: 18, height: 18, flexShrink: 0 }} />
+              <span>I’m 18 or older and accept the <Link to="/terms" target="_blank">Terms</Link>.
+                I’ve read the <Link to="/privacy" target="_blank">Privacy Policy</Link>.</span>
+            </label>
+          )}
+
           <button
             className="btn btn-primary w-full"
             type="submit"

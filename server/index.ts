@@ -3,6 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import { assertProductionConfig, config } from "./config.js";
 import { asyncHandler, csrfOriginCheck, errorHandler, requireAuth, securityHeaders } from "./middleware.js";
+import diagnosticsRouter from "./routes/diagnostics.js";
 import authRouter from "./routes/auth.js";
 import stateRouter from "./routes/state.js";
 import generateRouter from "./routes/generate.js";
@@ -87,6 +88,7 @@ app.use("/api", (req, res, next) => {
   }
   next();
 });
+app.use("/api/diagnostics", diagnosticsRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/state", stateRouter);
 app.use("/api/generate", generateRouter);

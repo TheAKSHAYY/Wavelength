@@ -65,7 +65,9 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
                 or image provider configured in this deployment (such as Google Gemini, FreeLLMAPI, Groq,
                 OpenRouter, or OpenAI). For personalized suggestions, the text model also receives
                 relevant settings such as your niche, target audience, tone and optional creator brief.
-                Planning requests can include your upload goal. You can change or clear these defaults
+                Planning requests can include your upload goal. When creator learning is enabled,
+                suggestions may use your wording preferences and summaries of title choices and
+                first-week performance you enter. You can change or clear these defaults
                 in Creator Profile. Keep sensitive information out of prompts and channel preferences.
               </p>
             </section>
@@ -80,10 +82,24 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
               </p>
             </section>
             <section>
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Optional diagnostics</h2>
+              <p>
+                Diagnostics are off by default. Enable or disable them in Settings on this browser.
+                When enabled, Wavelength receives fixed event names for enabling diagnostics, starting a
+                plan, clicking export, browser errors and page speed ranges. These requests omit cookies,
+                page addresses, error messages and project content. The hosting service can process
+                network metadata such as IP addresses and retains logs according to its retention settings.
+                Disabling diagnostics stops future reports from this browser.
+              </p>
+            </section>
+            <section>
               <h2 style={{ fontSize: 18, marginBottom: 8 }}>Operator contact</h2>
               <p>
-                Publish your real legal entity name, postal/jurisdiction notice, and privacy contact
-                email on this page before opening public registration.
+                For privacy requests, support or product feedback, contact{" "}
+                <a href="https://www.linkedin.com/in/akkshay-sharma/" target="_blank" rel="noopener noreferrer">
+                  Akshay Sharma on LinkedIn
+                </a>{" "}
+                by private message. Please do not share passwords, API keys or private project files.
               </p>
             </section>
           </div>
@@ -102,7 +118,7 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
               <h2 style={{ fontSize: 18, marginBottom: 8 }}>External API availability & usage limits</h2>
               <p>
                 Generation features depend on configured third-party AI and YouTube API keys and their
-                respective quotas. Wavelength enforces per-account daily safety limits and reports
+                respective quotas. Wavelength applies usage limits and reports
                 explicit errors when a provider is unavailable or rate-limited instead of substituting
                 fabricated results.
               </p>
@@ -115,10 +131,14 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
               </p>
             </section>
             <section>
-              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Operator terms review</h2>
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Beta eligibility and contact</h2>
               <p>
-                Prior to public commercial launch, add operator identity, governing law, age eligibility
-                notice, and support contact details reviewed by qualified counsel.
+                The Wavelength beta is for people aged 18 or older. These terms are governed by the
+                laws of India, subject to any mandatory protections that apply where you live. For
+                support, contact{" "}
+                <a href="https://www.linkedin.com/in/akkshay-sharma/" target="_blank" rel="noopener noreferrer">
+                  Akshay Sharma on LinkedIn
+                </a>.
               </p>
             </section>
           </div>

@@ -1,7 +1,7 @@
 {
   "project": "Wavelength Creator Studio",
-  "updatedAt": "2026-12-29T08:41:00.000Z",
-  "auditScope": "Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run test:e2e (scripts/e2e-smoke.mjs: 13/13 passed incl. 0 console errors on public routes + Fast 3G/Slow 4G), live CDP feature E2E (44/44 checks), Vitest (25/25 files, 128 passed | 18 skipped), typecheck, ESLint (0 errors/warnings), npm audit (0 vulns), build, and live AI run (6/18 passed, 11/18 quota/503, 1/18 fixed).",
+  "updatedAt": "2026-12-29T09:33:10.501Z",
+  "auditScope": "Candidate based on a645576. Only staged application changes were included in the isolated build. See [audit report](docs/LAUNCH_AUDIT.md). Earlier evidence retains its original date.",
   "categories": [
     "Design & UI/UX",
     "Core functionality",
@@ -36,20 +36,20 @@
       "category": "Design & UI/UX",
       "title": "Intuitive navigation",
       "status": "PASS",
-      "evidence": "Sidebar, TopNav (Ctrl+K), BottomNav, ProjectWorkflowBar, and /workflow 8-step plan verified via verify-flows.mjs (21/21) and master-audit.mjs (18/18 CLEAN).",
-      "notes": "None.",
+      "evidence": "Local E2E confirmed the five-stage planner after login. The 320px smoke sweep opened seven studio routes. Previous navigation review covered the sidebar, keyboard search and bottom navigation.",
+      "notes": "",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T09:10:52.366Z"
     },
     {
       "id": "design-mobile",
       "category": "Design & UI/UX",
       "title": "Mobile responsiveness",
       "status": "PARTIAL",
-      "evidence": "9-viewport Chromium sweep (320, 375, 390, 430, 768, 1024, 1280, 1440, 1920px) + 720px 200% zoom recorded 0 horizontal overflows and 0 <24x24px WCAG 2.2 AA 2.5.8 targets across all 18 routes.",
-      "notes": "Physical iOS Safari and Android Chrome testing still pending.",
+      "evidence": "Chromium 320px smoke checked seven studio routes with no horizontal overflow. Previous desktop and tablet sweep remains on file.",
+      "notes": "Physical iOS Safari and Android Chrome verification outstanding.",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T09:10:52.366Z"
     },
     {
       "id": "design-animations",
@@ -85,11 +85,11 @@
       "id": "core-titles",
       "category": "Core functionality",
       "title": "Title Generator",
-      "status": "PARTIAL",
-      "evidence": "6 distinct framework angles + editorial comparison + headlineManuallyEdited protection verified in unit tests & live Chrome E2E. Stale '10 titles' copy aligned to 6 in TopNav.tsx, landingData.ts, and intelligence.test.ts.",
-      "notes": "Re-run live AI title & thumbnail tests once provider quota resets.",
+      "status": "PASS",
+      "evidence": "Local authenticated free Gemini test returned three distinct Hinglish title and cover pairs. The separate title-intelligence endpoint returned ranked suggestions tied to Bareilly and filming without extra gear.",
+      "notes": "One representative topic. No predictions of CTR or uptime.",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "core-scripts",
@@ -106,20 +106,20 @@
       "category": "Core functionality",
       "title": "Thumbnail tools",
       "status": "PARTIAL",
-      "evidence": "Sharp 1280x720 JPEG export with Devanagari shaping, per-account IndexedDB reload persistence, local Thumbnail Feedback, aria-label on AI variant pickers, and 1/4 live AI thumbnail tests passed.",
-      "notes": "3/4 live AI thumbnail tests hit provider 429 quota; generated images stay local/stripped from /api/state (no object storage yet).",
+      "evidence": "Text-only Gemini thumbnail brief succeeded. Four JPEG layouts and Hindi export passed offline.",
+      "notes": "No paid image requests. Actual image generation and cross-device photo recovery remain unverified.",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "core-strategist",
       "category": "Core functionality",
       "title": "Content Strategist",
-      "status": "PARTIAL",
-      "evidence": "EvidenceGapPanel verified in P3 (3/3); 2 live AI strategy/topic-isolation tests passed (4-domain + visual medium inference). Chat history stays React-state only.",
-      "notes": "Re-run remaining live AI research/Shorts tests once quota resets; decide if chat history should persist.",
+      "status": "PASS",
+      "evidence": "Authenticated local planner returned three distinct angles with takeaways. Chosen angle and takeaway were supplied to packaging, and chosen title to writing.",
+      "notes": "Narrow smoke test of the guided strategy path.",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "core-history",
@@ -156,10 +156,10 @@
       "category": "AI infrastructure",
       "title": "AI response quality",
       "status": "PARTIAL",
-      "evidence": "17/18 RUN_LIVE_AI_TESTS passed across 2026-12-28/29 runs (incl. natural Hinglish & Hindi Devanagari Shorts, Stage 1/2 pipeline, 2-topic isolation, prompt injection defense, repair engine, title 6-angle test, 5-topic thumbnail test, and live Gemini 503->OpenAI failover). Fixed shortsStrategy.ts alternate hook key handling and stale focalSubject/visualRelevanceScore assertions in intelligence.test.ts. Remaining 1 test (12 sequential cross-domain thumbnail calls) hit 1 transient malformed JSON reply from Gemini.",
-      "notes": "Keep monitoring malformed JSON rate in live logs; retry cleanly on transient parse failure via user Retry button.",
+      "evidence": "Six authenticated local text requests with Gemini 3.1 Flash Lite returned 200. Four planner outputs parsed and both specialist endpoints succeeded.",
+      "notes": "One Hinglish topic does not clear earlier 503s or prove live quality for every model and language.",
       "owner": "Audit",
-      "updatedAt": "2026-12-29T08:41:00.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "ai-fallback",
@@ -176,10 +176,10 @@
       "category": "AI infrastructure",
       "title": "Timeout and retry",
       "status": "PASS",
-      "evidence": "PER_PROVIDER_TIMEOUT_MS=20s, TOTAL_BUDGET_MS=32s, Gemini image timeout 34s, client fetch limits 38s/45s/100s. Added single jittered retry on transient 429 RATE_LIMITED / 5xx when budget > 4.5s; verified in launchReadinessAndGuard.test.ts.",
-      "notes": "None for single-node; monitor p95 latency in production once live.",
+      "evidence": "Source limits are 18 seconds per provider and 28 seconds default total. Unit tests cover fallback time reservation, cancellation, transient 429 and quota exhaustion.",
+      "notes": "Controlled tests do not establish production latency.",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T08:30:00.000Z"
+      "updatedAt": "2026-12-29T09:10:52.366Z"
     },
     {
       "id": "ai-tokens",
@@ -236,10 +236,10 @@
       "category": "Security",
       "title": "Secure API keys",
       "status": "PASS",
-      "evidence": "Header-only provider keys, secret redaction, 0 npm audit (--omit=dev) moderate+ vulnerabilities, 0 dist/assets/ dev/localhost leaks, and 0 env key leaks in live 503/429 responses.",
-      "notes": "Rotate production env vars on deployment and never commit .env.",
+      "evidence": "Verified zero matches for four configured local credential values across 57 built JavaScript files. npm audit reported zero known dependency vulnerabilities.",
+      "notes": "Limited bundle comparison only. Replace any credentials previously shared in chat before wider release.",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T09:10:52.366Z"
     },
     {
       "id": "sec-db-perms",
@@ -266,20 +266,20 @@
       "category": "Security",
       "title": "Rate limiting",
       "status": "PARTIAL",
-      "evidence": "Route-specific express-rate-limit guards configured across auth, AI, image, export, state, suggest, and analytics routes.",
-      "notes": "In-memory store only; switch to Redis/Upstash store before multi-instance scaling.",
+      "evidence": "Tested an opt-in SQL store with concurrent increments from two instances, route isolation, expiry and cleanup on PGlite.",
+      "notes": "Production activation requires a separate database change and is off by default.",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "perf-loading",
       "category": "Performance",
       "title": "Fast page loading",
       "status": "PARTIAL",
-      "evidence": "Localhost lab Web Vitals: Landing LCP 1580ms / CLS 0.0019 (587 KB); Dashboard LCP 784ms / CLS 0.0016 (3954 KB due to solar-flight.webm); Packaging LCP 544ms / CLS 0.0006 (724 KB).",
-      "notes": "Measure real-user field Core Web Vitals and compress solar-flight.webm.",
+      "evidence": "Opt-in, coarse LCP measurement and feedback controls added. Fast 3G and Slow 4G landing lab checks passed.",
+      "notes": "Production field measurements still needed.",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "perf-assets",
@@ -296,50 +296,50 @@
       "category": "Performance",
       "title": "No console errors",
       "status": "PASS",
-      "evidence": "Added public non-401 GET /api/auth/session probe (keeping GET /api/auth/me strictly 401 requireAuth). npm run test:e2e verified console=0, failed=0 across /, /auth, /privacy, and /terms, plus 0 uncaught runtime exceptions.",
-      "notes": "None.",
+      "evidence": "No browser console errors or failed requests observed on four local public routes. No uncaught exceptions in the E2E run.",
+      "notes": "",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T18:05:10.000Z"
+      "updatedAt": "2026-12-29T09:10:52.366Z"
     },
     {
       "id": "perf-slow-network",
       "category": "Performance",
       "title": "Slow network testing",
       "status": "PASS",
-      "evidence": "Verified in headless Chrome CDP via Network.emulateNetworkConditions (npm run test:e2e): Landing / rendered full <h1> + 795 chars in 2617ms on Fast 3G (1.6 Mbps, 150ms RTT) and 2093ms on Slow 4G (4 Mbps, 70ms RTT).",
-      "notes": "Re-test Dashboard after compressing solar-flight.webm on a physical mobile connection.",
+      "evidence": "Landing smoke in isolated Chromium passed on Fast 3G (3275 ms) and Slow 4G (1548 ms). This includes the test readiness wait.",
+      "notes": "",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T18:05:10.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "perf-build",
       "category": "Performance",
       "title": "Production build",
       "status": "PASS",
-      "evidence": "Exit 0 across npm run typecheck (3 tsconfigs), npm run lint (0 errors/warnings), npm test (25/25 files, 129 passed | 18 skipped), npm run build (33.28s), and npm run test:e2e (13/13 passed).",
-      "notes": "Monitor charts (381.93 kB raw / 105.57 kB gzip, lazy-loaded) and ResearchPage (116.77 kB raw / 33.52 kB gzip).",
+      "evidence": "Isolated candidate passed typecheck, lint, build, 149 Vitest tests in 29 files and 23 browser/API checks. 18 opt-in live tests skipped. Six separate Gemini text checks ran with a hard provider-call ceiling.",
+      "notes": "",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T18:18:11.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "launch-onboarding",
       "category": "Launch readiness",
       "title": "User onboarding",
-      "status": "PARTIAL",
-      "evidence": "Guided channel setup (only missing questions, Skip writes zero invented prefs), Dashboard 4 tool cards, and /workflow 8-step plan verified live.",
-      "notes": "Consider adding onboarding completion analytics once telemetry is chosen.",
+      "status": "PASS",
+      "evidence": "New test account saw setup. Skip persisted after reload without creating fake projects. Existing fixture opened Discover, Package, Write, Produce and Publish.",
+      "notes": "No claim about conversion or usability with real creators.",
       "owner": "Product / UI",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T09:10:52.366Z"
     },
     {
       "id": "launch-legal",
       "category": "Launch readiness",
       "title": "Privacy and terms",
       "status": "PARTIAL",
-      "evidence": "Implemented GET /api/auth/export (excludes password_hash) and password-confirmed DELETE /api/auth/account (verified live HTTP smoke test) + Profile Security UI. LegalPage updated.",
-      "notes": "Replace operator placeholders in src/pages/LegalPage.tsx (entity name, privacy/support email, governing law, age eligibility) before public launch.",
+      "evidence": "Signup requires an age and terms acknowledgement in the UI. Both policy links, operator contact, Indian law wording and optional browser diagnostics disclosure are present.",
+      "notes": "Self-attestation only. Direct privacy mailbox, owner confirmation and qualified review outstanding.",
       "owner": "Founder / Legal",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "launch-seo",
@@ -355,51 +355,51 @@
       "id": "launch-domain-https",
       "category": "Launch readiness",
       "title": "Domain and HTTPS",
-      "status": "PENDING",
-      "evidence": "HSTS (max-age=63072000; includeSubDomains; preload) is in vercel.json. Wavelength uses Neon Postgres (DATABASE_URL) in priority order before Supabase/SQLite; local .env uses SQLite (DB_PATH) and does not have DATABASE_URL set.",
-      "notes": "Verify DATABASE_URL (Neon), CORS_ORIGIN, PUBLIC_APP_URL, COOKIE_SECURE=true, and HTTPS on Vercel deployment.",
+      "status": "PASS",
+      "evidence": "Nine public read-only checks passed on https://wavelenngth.vercel.app. HSTS enabled, JSON health reported Neon, public session was logged out, state required authentication and robots/sitemap matched.",
+      "notes": "Public route check only. No production login, database mutation or inspection of private Vercel settings.",
       "owner": "Ops / Founder",
-      "updatedAt": "2026-12-28T18:07:00.000Z"
+      "updatedAt": "2026-12-29T09:10:52.366Z"
     },
     {
       "id": "launch-analytics",
       "category": "Launch readiness",
       "title": "Analytics",
-      "status": "PENDING",
-      "evidence": "No product analytics or crash reporting SDK (e.g. Sentry, Plausible, PostHog) configured; only creator YouTube Data API stats exist in /analytics.",
-      "notes": "Select privacy-respecting telemetry and error monitoring before launch and update Privacy Policy accordingly.",
+      "status": "PARTIAL",
+      "evidence": "Implemented fixed-name, opt-in diagnostics and a GitHub public health checker. Rejected free text, verified consent on/off and 204 in Chrome. Simulated outage produced a failing exit status.",
+      "notes": "Check scheduled operation and delivery of owner alerts. No third-party tracking or error payloads.",
       "owner": "Founder / Ops",
-      "updatedAt": "2026-12-28T08:30:00.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "launch-backup-rollback",
       "category": "Launch readiness",
       "title": "Backup and rollback",
-      "status": "PENDING",
-      "evidence": "No automated backup schedule, PITR verification, migration rollback script, or tested restore drill documented in repo.",
-      "notes": "Configure Neon/Supabase PITR or scheduled pg_dump backups and document/test a rollback drill before launch.",
+      "status": "PARTIAL",
+      "evidence": "Verified isolated SQLite restore and PostgreSQL PGlite dump/reload with the original Hindi project and version.",
+      "notes": "No access to a production recovery point. Verify Neon retention and recover into an isolated branch before a broad launch.",
       "owner": "Ops",
-      "updatedAt": "2026-12-28T08:30:00.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "launch-e2e",
       "category": "Launch readiness",
       "title": "End-to-end testing",
       "status": "PASS",
-      "evidence": "Added permanent zero-dependency scripts/e2e-smoke.mjs wired to `npm run test:e2e` in package.json (13/13 passed: session/me auth split, multi-user isolation, Sharp Hindi JPEG export, export/delete account, 0 public console errors, Fast 3G/Slow 4G, login, 320px sweep, 0 runtime exceptions).",
-      "notes": "Optional: add GitHub Actions CI step installing Chrome/Chromium to run npm run test:e2e on PRs.",
+      "evidence": "23/23 isolated smoke tests including first-use setup, policy links, restore, stale writes, user isolation, JPEG export, 320px layout and diagnostics consent.",
+      "notes": "",
       "owner": "Audit / QA",
-      "updatedAt": "2026-12-28T18:05:10.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     },
     {
       "id": "launch-user-feedback",
       "category": "Launch readiness",
       "title": "Real user feedback",
-      "status": "PENDING",
-      "evidence": "No beta creator feedback records, usability test notes, or in-app feedback mechanism present in repository.",
-      "notes": "Run beta creator sessions (EN/HI/Hinglish) and add a lightweight feedback channel before public launch.",
+      "status": "BLOCKED",
+      "evidence": "Added a feedback invitation in Studio Settings with a direct LinkedIn contact.",
+      "notes": "Awaiting actual first-use sessions. Do not infer feedback from clicks.",
       "owner": "Founder / Product",
-      "updatedAt": "2026-12-28T08:30:00.000Z"
+      "updatedAt": "2026-12-29T09:33:10.501Z"
     }
   ]
 }

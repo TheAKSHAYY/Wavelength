@@ -1,7 +1,7 @@
 # Wavelength Creator Studio — Production Launch Readiness
 
-> **Verdict:** **NO-GO** — 14 items still partial or pending verification.
-> **Last updated:** 2026-12-29T08:41:00.000Z
+> **Verdict:** **NO-GO** — 1 item blocked by external prerequisites.
+> **Last updated:** 2026-12-29T09:33:10.501Z
 > **Source of truth:** `docs/launch-readiness.json` (synced by dev dashboard `/dev/readiness`)
 > **Agent coordination:** See [AGENTS.md](./AGENTS.md)
 
@@ -11,25 +11,25 @@
 | --- | --- |
 | GO / NO-GO | **NO-GO** |
 | Total Items | 39 |
-| PASS | 25 |
-| PARTIAL | 10 |
+| PASS | 29 |
+| PARTIAL | 9 |
 | FAIL | 0 |
-| BLOCKED | 0 |
-| PENDING | 4 |
-| Full Pass Rate | 64% |
+| BLOCKED | 1 |
+| PENDING | 0 |
+| Full Pass Rate | 74% |
 
-_Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run test:e2e (scripts/e2e-smoke.mjs: 13/13 passed incl. 0 console errors on public routes + Fast 3G/Slow 4G), live CDP feature E2E (44/44 checks), Vitest (25/25 files, 128 passed | 18 skipped), typecheck, ESLint (0 errors/warnings), npm audit (0 vulns), build, and live AI run (6/18 passed, 11/18 quota/503, 1/18 fixed)._
+_Candidate based on a645576. Only staged application changes were included in the isolated build. See [audit report](docs/LAUNCH_AUDIT.md). Earlier evidence retains its original date._
 
 ## Category Progress
 
 | Category | Pass | Partial | Fail | Blocked | Pending | Progress |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | Design & UI/UX | 5/7 | 2 | 0 | 0 | 0 | 71% |
-| Core functionality | 4/7 | 3 | 0 | 0 | 0 | 57% |
+| Core functionality | 6/7 | 1 | 0 | 0 | 0 | 86% |
 | AI infrastructure | 5/6 | 1 | 0 | 0 | 0 | 83% |
 | Security | 5/6 | 1 | 0 | 0 | 0 | 83% |
 | Performance | 4/5 | 1 | 0 | 0 | 0 | 80% |
-| Launch readiness | 2/8 | 2 | 0 | 0 | 4 | 25% |
+| Launch readiness | 4/8 | 3 | 0 | 1 | 0 | 50% |
 
 ## Checklist & Evidence
 
@@ -39,8 +39,8 @@ _Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run tes
 | :---: | --- | --- | --- | --- |
 | **PASS** | Premium visual appearance | Obsidian Graphite (#111110 / #F3EFE8 / #E89B6D) dark theme + preserved 3D illustrated sidebar squircle icons + light cream landing page verified in live headless Chrome screenshots (desktop, tablet, mobile). | Re-verify on physical OLED/LCD phone before public launch. | 2026-12-28 |
 | **PASS** | Consistent design system | tokens.css is the single semantic source; competing dark overrides stripped from global.css & studio-night.css; uniform .btn/.writing-textarea/8px pill scrollbars and heading hierarchy verified across all 18 routes. | None. | 2026-12-28 |
-| **PASS** | Intuitive navigation | Sidebar, TopNav (Ctrl+K), BottomNav, ProjectWorkflowBar, and /workflow 8-step plan verified via verify-flows.mjs (21/21) and master-audit.mjs (18/18 CLEAN). | None. | 2026-12-28 |
-| **PARTIAL** | Mobile responsiveness | 9-viewport Chromium sweep (320, 375, 390, 430, 768, 1024, 1280, 1440, 1920px) + 720px 200% zoom recorded 0 horizontal overflows and 0 <24x24px WCAG 2.2 AA 2.5.8 targets across all 18 routes. | Physical iOS Safari and Android Chrome testing still pending. | 2026-12-28 |
+| **PASS** | Intuitive navigation | Local E2E confirmed the five-stage planner after login. The 320px smoke sweep opened seven studio routes. Previous navigation review covered the sidebar, keyboard search and bottom navigation. | — | 2026-12-29 |
+| **PARTIAL** | Mobile responsiveness | Chromium 320px smoke checked seven studio routes with no horizontal overflow. Previous desktop and tablet sweep remains on file. | Physical iOS Safari and Android Chrome verification outstanding. | 2026-12-29 |
 | **PASS** | Smooth animations | prefers-reduced-motion verified live in Chrome; Sunset.tsx also skips 2.91 MB autoplay on Save-Data / 2g / slow-2g while preserving poster + Play button; lab CLS <= 0.0019 across measured routes. | None. | 2026-12-28 |
 | **PASS** | Loading and empty states | Empty states, AI unavailable 503 error hygiene, non-destructive 409 conflict banner, VersionHistoryDrawer, and loading transitions verified live in Chrome. | None. | 2026-12-28 |
 | **PARTIAL** | Accessible text and controls | Automated WCAG 2.2 AA lab checks pass on all 18 routes: H1=1 (/chat fixed), 0 heading skips (/projects & /script fixed), 0 duplicate IDs, 0 unlabeled/unnamed controls, 0 <24x24px targets (/privacy, /terms, /shorts, /analytics fixed), 0 sampled contrast failures, keyboard Tab focus & .sr-only verified. | Manual screen-reader walkthrough (VoiceOver / NVDA) still pending. | 2026-12-28 |
@@ -49,10 +49,10 @@ _Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run tes
 
 | Status | Item | Evidence | Notes | Updated |
 | :---: | --- | --- | --- | --- |
-| **PARTIAL** | Title Generator | 6 distinct framework angles + editorial comparison + headlineManuallyEdited protection verified in unit tests & live Chrome E2E. Stale '10 titles' copy aligned to 6 in TopNav.tsx, landingData.ts, and intelligence.test.ts. | Re-run live AI title & thumbnail tests once provider quota resets. | 2026-12-28 |
+| **PASS** | Title Generator | Local authenticated free Gemini test returned three distinct Hinglish title and cover pairs. The separate title-intelligence endpoint returned ranked suggestions tied to Bareilly and filming without extra gear. | One representative topic. No predictions of CTR or uptime. | 2026-12-29 |
 | **PASS** | Script Generator | Live AI Script Assistant passed 2/2 tests (English topics, failover worked on Gemini 503). ScriptPage retry merge, Focus mode (Esc), and local Humanizer (Accept/Reject/Undo) verified in P0 (8/8) & P2 (7/7) live Chrome E2E. | Hindi/Hinglish live AI script smoke check pending funded quota. | 2026-12-28 |
-| **PARTIAL** | Thumbnail tools | Sharp 1280x720 JPEG export with Devanagari shaping, per-account IndexedDB reload persistence, local Thumbnail Feedback, aria-label on AI variant pickers, and 1/4 live AI thumbnail tests passed. | 3/4 live AI thumbnail tests hit provider 429 quota; generated images stay local/stripped from /api/state (no object storage yet). | 2026-12-28 |
-| **PARTIAL** | Content Strategist | EvidenceGapPanel verified in P3 (3/3); 2 live AI strategy/topic-isolation tests passed (4-domain + visual medium inference). Chat history stays React-state only. | Re-run remaining live AI research/Shorts tests once quota resets; decide if chat history should persist. | 2026-12-28 |
+| **PARTIAL** | Thumbnail tools | Text-only Gemini thumbnail brief succeeded. Four JPEG layouts and Hindi export passed offline. | No paid image requests. Actual image generation and cross-device photo recovery remain unverified. | 2026-12-29 |
+| **PASS** | Content Strategist | Authenticated local planner returned three distinct angles with takeaways. Chosen angle and takeaway were supplied to packaging, and chosen title to writing. | Narrow smoke test of the guided strategy path. | 2026-12-29 |
 | **PASS** | Project history | Non-destructive 409 conflict resolution (Download/Save/Switch), VersionHistoryDrawer with reversible 'Before restore' snapshots, and PGlite isolation verified in unit + live Chrome E2E (P0 #4, P1). | None. | 2026-12-28 |
 | **PASS** | Copy and export | Real 1280x720 JPEG download via Sharp (Hindi Devanagari), Shorts .md export, honest clipboard handling, and GET /api/auth/export JSON verified live. | None. | 2026-12-28 |
 | **PASS** | All buttons and forms | 44/44 live Chrome CDP E2E assertions passed across verify-flows (21/21), P0 (8/8), P1 (5/5), P2 (7/7), P3 (3/3) + 18/18 master-audit routes clean. | Initial back-to-back P0/P1 cold-start run showed one timing race; clean reruns passed 8/8 and 5/5. | 2026-12-28 |
@@ -61,9 +61,9 @@ _Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run tes
 
 | Status | Item | Evidence | Notes | Updated |
 | :---: | --- | --- | --- | --- |
-| **PARTIAL** | AI response quality | 17/18 RUN_LIVE_AI_TESTS passed across 2026-12-28/29 runs (incl. natural Hinglish & Hindi Devanagari Shorts, Stage 1/2 pipeline, 2-topic isolation, prompt injection defense, repair engine, title 6-angle test, 5-topic thumbnail test, and live Gemini 503->OpenAI failover). Fixed shortsStrategy.ts alternate hook key handling and stale focalSubject/visualRelevanceScore assertions in intelligence.test.ts. Remaining 1 test (12 sequential cross-domain thumbnail calls) hit 1 transient malformed JSON reply from Gemini. | Keep monitoring malformed JSON rate in live logs; retry cleanly on transient parse failure via user Retry button. | 2026-12-29 |
+| **PARTIAL** | AI response quality | Six authenticated local text requests with Gemini 3.1 Flash Lite returned 200. Four planner outputs parsed and both specialist endpoints succeeded. | One Hinglish topic does not clear earlier 503s or prove live quality for every model and language. | 2026-12-29 |
 | **PASS** | Provider fallback | Verified BOTH in real live run (Gemini HTTP 503 failed over automatically to OpenAI) and in new deterministic unit test (launchReadinessAndGuard.test.ts: Gemini 429 -> Groq success, plus all-fail throws explicit AIUnavailableError with zero mock fallback). | None. | 2026-12-28 |
-| **PASS** | Timeout and retry | PER_PROVIDER_TIMEOUT_MS=20s, TOTAL_BUDGET_MS=32s, Gemini image timeout 34s, client fetch limits 38s/45s/100s. Added single jittered retry on transient 429 RATE_LIMITED / 5xx when budget > 4.5s; verified in launchReadinessAndGuard.test.ts. | None for single-node; monitor p95 latency in production once live. | 2026-12-28 |
+| **PASS** | Timeout and retry | Source limits are 18 seconds per provider and 28 seconds default total. Unit tests cover fallback time reservation, cancellation, transient 429 and quota exhaustion. | Controlled tests do not establish production latency. | 2026-12-29 |
 | **PASS** | Token management | Bounded maxTokens/maxOutputTokens per endpoint and chat history capped at 8 turns. server/services/aiGuard.ts now tracks prompt/completion/total tokens via AsyncLocalStorage from Gemini usageMetadata and OpenAI usage, exposed in /api/settings/status and SettingsPage. | Add persistent DB/Redis metering if deploying multi-instance. | 2026-12-28 |
 | **PASS** | Generation cost control | Persistent atomic per-user daily AI quotas added to Neon Postgres (wavelength.ai_usage) and SQLite (ai_usage) with ON DELETE CASCADE, Balanced SaaS defaults (30 text / 5 images / 150,000 tokens per day, 00:00 UTC reset, env-configurable), same-tick dedup safety, and SettingsPage accessible progress bars. Verified against real Postgres (PGlite) in neon.test.ts and unit tests in launchReadinessAndGuard.test.ts (9/9) + geminiImage.test.ts (11/11). | Supabase deployments fall back to in-memory until an ai_usage table is migrated; Neon Postgres & SQLite are fully persistent. | 2026-12-28 |
 | **PASS** | Duplicate request prevention | Added withInFlightDedup coalescing keyed by user + route + SHA-256 payload (sets X-Wavelength-Deduped: 1) across /api/generate/*, /api/chat, and /api/gemini/generate-image, plus client Enter-while-loading guards. Verified in launchReadinessAndGuard.test.ts. | Single-instance in-flight coalescing; pair with client button disable states. | 2026-12-28 |
@@ -74,33 +74,33 @@ _Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run tes
 | :---: | --- | --- | --- | --- |
 | **PASS** | Authentication | Async scrypt hashing, timing-safe comparison, dummy hash for unknown emails, HS256 JWT in httpOnly/sameSite=lax cookie (secure in prod), token_version revocation on password change. Verified in server/__tests__/auth.test.ts and neon.test.ts. | None. | 2026-12-28 |
 | **PASS** | Protected routes | All private API routes enforce requireAuth or requireAuthOrToken; /api/dev/launch-readiness is unmounted in prod/Vercel and restricted to loopback IPs; App.tsx gates studio routes on authenticated user. Verified in neon.test.ts and launchReadinessAndGuard.test.ts. | None. | 2026-12-28 |
-| **PASS** | Secure API keys | Header-only provider keys, secret redaction, 0 npm audit (--omit=dev) moderate+ vulnerabilities, 0 dist/assets/ dev/localhost leaks, and 0 env key leaks in live 503/429 responses. | Rotate production env vars on deployment and never commit .env. | 2026-12-28 |
+| **PASS** | Secure API keys | Verified zero matches for four configured local credential values across 57 built JavaScript files. npm audit reported zero known dependency vulnerabilities. | Limited bundle comparison only. Replace any credentials previously shared in chat before wider release. | 2026-12-29 |
 | **PASS** | Database permissions | supabase_schema.sql and migrations enable RLS, revoke PUBLIC/anon/authenticated, and grant service_role only (no anon fallback). server/neon.ts revokes PUBLIC on wavelength schema. SQLite enables PRAGMA foreign_keys = ON. | Re-verify grants if self-serve account deletion (DELETE) is added to Supabase. | 2026-12-28 |
 | **PASS** | User data isolation | Account-scoped APIs verified across PGlite (neon.test.ts) and live Chrome E2E (Account B isolated from Account A profile/projects) plus per-account IndexedDB cache cleared on logout. | None. | 2026-12-28 |
-| **PARTIAL** | Rate limiting | Route-specific express-rate-limit guards configured across auth, AI, image, export, state, suggest, and analytics routes. | In-memory store only; switch to Redis/Upstash store before multi-instance scaling. | 2026-12-28 |
+| **PARTIAL** | Rate limiting | Tested an opt-in SQL store with concurrent increments from two instances, route isolation, expiry and cleanup on PGlite. | Production activation requires a separate database change and is off by default. | 2026-12-29 |
 
 ### Performance
 
 | Status | Item | Evidence | Notes | Updated |
 | :---: | --- | --- | --- | --- |
-| **PARTIAL** | Fast page loading | Localhost lab Web Vitals: Landing LCP 1580ms / CLS 0.0019 (587 KB); Dashboard LCP 784ms / CLS 0.0016 (3954 KB due to solar-flight.webm); Packaging LCP 544ms / CLS 0.0006 (724 KB). | Measure real-user field Core Web Vitals and compress solar-flight.webm. | 2026-12-28 |
+| **PARTIAL** | Fast page loading | Opt-in, coarse LCP measurement and feedback controls added. Fast 3G and Slow 4G landing lab checks passed. | Production field measurements still needed. | 2026-12-29 |
 | **PASS** | Optimized assets | Compressed public/covers/solar-flight.webm with ffmpeg 9.1 (libvpx-vp9 CRF 30, full 1800x600 resolution preserved) from 2,982.7 KB (3,054,291 B) to 498.0 KB (-83.3%) with visually verified sunset/scarf/birds quality. Sunset.tsx also skips autoplay under prefers-reduced-motion, Save-Data, 2g, and slow-2g. | None. | 2026-12-29 |
-| **PASS** | No console errors | Added public non-401 GET /api/auth/session probe (keeping GET /api/auth/me strictly 401 requireAuth). npm run test:e2e verified console=0, failed=0 across /, /auth, /privacy, and /terms, plus 0 uncaught runtime exceptions. | None. | 2026-12-28 |
-| **PASS** | Slow network testing | Verified in headless Chrome CDP via Network.emulateNetworkConditions (npm run test:e2e): Landing / rendered full <h1> + 795 chars in 2617ms on Fast 3G (1.6 Mbps, 150ms RTT) and 2093ms on Slow 4G (4 Mbps, 70ms RTT). | Re-test Dashboard after compressing solar-flight.webm on a physical mobile connection. | 2026-12-28 |
-| **PASS** | Production build | Exit 0 across npm run typecheck (3 tsconfigs), npm run lint (0 errors/warnings), npm test (25/25 files, 129 passed \| 18 skipped), npm run build (33.28s), and npm run test:e2e (13/13 passed). | Monitor charts (381.93 kB raw / 105.57 kB gzip, lazy-loaded) and ResearchPage (116.77 kB raw / 33.52 kB gzip). | 2026-12-28 |
+| **PASS** | No console errors | No browser console errors or failed requests observed on four local public routes. No uncaught exceptions in the E2E run. | — | 2026-12-29 |
+| **PASS** | Slow network testing | Landing smoke in isolated Chromium passed on Fast 3G (3275 ms) and Slow 4G (1548 ms). This includes the test readiness wait. | — | 2026-12-29 |
+| **PASS** | Production build | Isolated candidate passed typecheck, lint, build, 149 Vitest tests in 29 files and 23 browser/API checks. 18 opt-in live tests skipped. Six separate Gemini text checks ran with a hard provider-call ceiling. | — | 2026-12-29 |
 
 ### Launch readiness
 
 | Status | Item | Evidence | Notes | Updated |
 | :---: | --- | --- | --- | --- |
-| **PARTIAL** | User onboarding | Guided channel setup (only missing questions, Skip writes zero invented prefs), Dashboard 4 tool cards, and /workflow 8-step plan verified live. | Consider adding onboarding completion analytics once telemetry is chosen. | 2026-12-28 |
-| **PARTIAL** | Privacy and terms | Implemented GET /api/auth/export (excludes password_hash) and password-confirmed DELETE /api/auth/account (verified live HTTP smoke test) + Profile Security UI. LegalPage updated. | Replace operator placeholders in src/pages/LegalPage.tsx (entity name, privacy/support email, governing law, age eligibility) before public launch. | 2026-12-28 |
+| **PASS** | User onboarding | New test account saw setup. Skip persisted after reload without creating fake projects. Existing fixture opened Discover, Package, Write, Produce and Publish. | No claim about conversion or usability with real creators. | 2026-12-29 |
+| **PARTIAL** | Privacy and terms | Signup requires an age and terms acknowledgement in the UI. Both policy links, operator contact, Indian law wording and optional browser diagnostics disclosure are present. | Self-attestation only. Direct privacy mailbox, owner confirmation and qualified review outstanding. | 2026-12-29 |
 | **PASS** | SEO and metadata | OpenGraph & Twitter Card tags in index.html, public/robots.txt with Sitemap link, and public/sitemap.xml verified. | Update canonical/sitemap domain if custom production domain changes from wavelenngth.vercel.app. | 2026-12-28 |
-| **PENDING** | Domain and HTTPS | HSTS (max-age=63072000; includeSubDomains; preload) is in vercel.json. Wavelength uses Neon Postgres (DATABASE_URL) in priority order before Supabase/SQLite; local .env uses SQLite (DB_PATH) and does not have DATABASE_URL set. | Verify DATABASE_URL (Neon), CORS_ORIGIN, PUBLIC_APP_URL, COOKIE_SECURE=true, and HTTPS on Vercel deployment. | 2026-12-28 |
-| **PENDING** | Analytics | No product analytics or crash reporting SDK (e.g. Sentry, Plausible, PostHog) configured; only creator YouTube Data API stats exist in /analytics. | Select privacy-respecting telemetry and error monitoring before launch and update Privacy Policy accordingly. | 2026-12-28 |
-| **PENDING** | Backup and rollback | No automated backup schedule, PITR verification, migration rollback script, or tested restore drill documented in repo. | Configure Neon/Supabase PITR or scheduled pg_dump backups and document/test a rollback drill before launch. | 2026-12-28 |
-| **PASS** | End-to-end testing | Added permanent zero-dependency scripts/e2e-smoke.mjs wired to `npm run test:e2e` in package.json (13/13 passed: session/me auth split, multi-user isolation, Sharp Hindi JPEG export, export/delete account, 0 public console errors, Fast 3G/Slow 4G, login, 320px sweep, 0 runtime exceptions). | Optional: add GitHub Actions CI step installing Chrome/Chromium to run npm run test:e2e on PRs. | 2026-12-28 |
-| **PENDING** | Real user feedback | No beta creator feedback records, usability test notes, or in-app feedback mechanism present in repository. | Run beta creator sessions (EN/HI/Hinglish) and add a lightweight feedback channel before public launch. | 2026-12-28 |
+| **PASS** | Domain and HTTPS | Nine public read-only checks passed on https://wavelenngth.vercel.app. HSTS enabled, JSON health reported Neon, public session was logged out, state required authentication and robots/sitemap matched. | Public route check only. No production login, database mutation or inspection of private Vercel settings. | 2026-12-29 |
+| **PARTIAL** | Analytics | Implemented fixed-name, opt-in diagnostics and a GitHub public health checker. Rejected free text, verified consent on/off and 204 in Chrome. Simulated outage produced a failing exit status. | Check scheduled operation and delivery of owner alerts. No third-party tracking or error payloads. | 2026-12-29 |
+| **PARTIAL** | Backup and rollback | Verified isolated SQLite restore and PostgreSQL PGlite dump/reload with the original Hindi project and version. | No access to a production recovery point. Verify Neon retention and recover into an isolated branch before a broad launch. | 2026-12-29 |
+| **PASS** | End-to-end testing | 23/23 isolated smoke tests including first-use setup, policy links, restore, stale writes, user isolation, JPEG export, 320px layout and diagnostics consent. | — | 2026-12-29 |
+| **BLOCKED** | Real user feedback | Added a feedback invitation in Studio Settings with a direct LinkedIn contact. | Awaiting actual first-use sessions. Do not infer feedback from clicks. | 2026-12-29 |
 
 ## Policy
 
