@@ -1,0 +1,126 @@
+/* Studio Home only. A single warm accent keeps the artwork in focus. */
+.studio-home .studio-sunset .film-kicker {
+  max-width: calc(100% - 48px);
+  overflow-wrap: anywhere;
+  text-transform: none;
+  font-family: inherit;
+  font-size: 15px;
+  letter-spacing: .015em;
+  font-weight: 550;
+}
+.app-main .studio-home .studio-sunset h1 {
+  font-size: clamp(32px, 5cqi, 58px);
+  font-weight: 620;
+  letter-spacing: -.045em;
+}
+.studio-home .home-options button span { margin-left: -4px }
+.studio-home .home-composer:focus-within {
+  border-color: #ffc595;
+  box-shadow: 0 0 0 3px #ffb87530, 0 12px 28px #17091040;
+}
+.app-main .studio-home .tool-heading h2 {
+  color: var(--text-primary);
+  font-size: clamp(21px, 2.4cqi, 28px);
+  letter-spacing: -.035em;
+  font-weight: 650;
+}
+.studio-home .home-resume { display: grid; gap: 12px; min-width: 0 }
+.studio-home .home-resume .film-current {
+  display: grid;
+  grid-template-columns: clamp(122px, 15cqi, 188px) minmax(0,1fr) minmax(112px,16%) auto;
+  grid-template-areas:
+    "art meta progress action"
+    "art title progress action"
+    "art steps steps steps";
+  gap: 4px 18px;
+  padding: 14px;
+  align-items: center;
+  background: var(--surface-1);
+}
+.studio-home .resume-art {
+  grid-area: art;
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  border: 0;
+  border-radius: 11px;
+  overflow: hidden;
+  padding: 0;
+  width: 100%;
+  aspect-ratio: 16/10;
+  background: #342733 url('/covers/blue-hour.webp') center/cover;
+  color: white;
+  cursor: pointer;
+}
+.resume-art img { position: absolute; width: 100%; height: 100%; object-fit: cover }
+.resume-art svg {
+  position: relative;
+  box-sizing: content-box;
+  padding: 10px;
+  border-radius: 50%;
+  background: #18151cad;
+  border: 1px solid #ffffff61;
+}
+.studio-home .home-resume .dashboard-project-meta { grid-area: meta; gap: 6px 12px; min-width: 0; flex-wrap: wrap }
+.studio-home .home-resume .dashboard-project-meta time { margin: 0; font-size: 12px }
+.home-resume select {
+  min-height: 32px;
+  width: min(154px,100%);
+  padding: 3px 10px;
+  font-size: 13px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+.studio-home .home-resume .film-current > h2 {
+  grid-area: title;
+  overflow-wrap: anywhere;
+  font-size: clamp(16px,1.8cqi,20px);
+  letter-spacing: -.02em;
+}
+.studio-home .home-resume .dashboard-progress { grid-area: progress }
+.studio-home .home-resume .dashboard-actions { grid-area: action }
+.studio-home .home-resume .project-shortcuts { grid-area: steps; min-width: 0 }
+.studio-home .home-resume summary { line-height: 30px; margin: 0 }
+.studio-home .print-cover { aspect-ratio: 2.12 }
+.app-main .studio-home .print-caption strong { color: var(--text-primary); font-weight: 630 }
+.studio-home .print-caption { padding: clamp(12px,1.3cqi,16px) }
+@container home (max-width: 58rem) {
+  .studio-home .home-resume .film-current {
+    grid-template-columns: 120px minmax(0,1fr) auto;
+    grid-template-areas: "art meta action" "art title action" "steps progress progress";
+  }
+  .studio-home .home-resume .dashboard-progress {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 12px;
+    align-items: center;
+  }
+}
+@container home (max-width: 43rem) {
+  .app-main .studio-home .studio-sunset h1 { font-size: clamp(29px,9cqi,42px) }
+  .studio-home .home-options button span { display: none }
+  .studio-home .home-resume .film-current {
+    grid-template-columns: min(29%,108px) minmax(0,1fr);
+    grid-template-areas: "art meta" "art title" "progress progress" "action action" "steps steps";
+    gap: 8px 12px;
+    padding: 12px 12px 4px;
+  }
+  .studio-home .resume-art { align-self: center; aspect-ratio: 1.22 }
+  .studio-home .home-resume summary { margin-inline: auto }
+  .studio-home .home-resume .dashboard-project-meta time { font-size: 11px }
+  .studio-home .home-resume .dashboard-project-meta select { order: 1 }
+  .studio-home .tool-heading { flex-wrap: wrap; gap: 6px }
+  .studio-home .print-cover { aspect-ratio: 1.85 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio-home .resume-art svg, .studio-home .home-composer { transition: scale .2s ease, box-shadow .2s ease, border-color .2s ease }
+  .studio-home .resume-art:is(:hover,:focus-visible) svg { scale: 1.12 }
+  .studio-home .home-resume, .studio-home .print-tool { animation: home-in .36s ease-out backwards }
+  .studio-home .print-tool:nth-child(2) { animation-delay: 55ms }
+  .studio-home .print-tool:nth-child(3) { animation-delay: 110ms }
+  .studio-home .print-tool:nth-child(4) { animation-delay: 165ms }
+  @keyframes home-in { from { opacity: 0; translate: 0 7px } }
+}

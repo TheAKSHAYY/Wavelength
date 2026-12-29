@@ -1,6 +1,7 @@
 import "../styles/dashboard.css";
 import "../styles/prints.css";
 import "../styles/studio-home.css";
+import "../styles/home-focus.css";
 import Sunset from "../components/Sunset";
 import StudioPrint from "../components/StudioPrint";
 import { useState, useMemo, useRef } from "react";
@@ -79,6 +80,8 @@ export default function DashboardPage() {
     : language === "Hinglish" ? "Phone se cinematic video kaise banaye"
     : "How to film a cinematic video on your phone";
   const firstName = user?.name?.trim().split(/\s+/)[0];
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const [modalOpen, setModalOpen] = useState(false);
   const [topicFixProject, setTopicFixProject] = useState<Project | null>(null);
 
@@ -182,6 +185,8 @@ export default function DashboardPage() {
 
   const progress = latestProject && calculateProjectProgress(latestProject);
   const nextRoute = latestProject && nextRouteForProject(latestProject);
+  const cover = latestProject?.packaging?.renderedImageUrl;
+  const localCover = cover && /^(?:data:image\/(?:png|jpeg|webp|avif);|\/covers\/)/i.test(cover) ? cover : undefined;
 
   function fillTopic(topic: string) {
     setIdea(topic);
@@ -193,9 +198,9 @@ export default function DashboardPage() {
     <div className="page-enter film-home studio-home">
       <header className="studio-sunset">
         <Sunset />
-        <div className="film-kicker">{firstName && firstName.length < 26 ? `${firstName}’s studio` : "Creator studio"}</div>
+        <div className="film-kicker">{firstName && firstName.length < 26 ? `${greeting}, ${firstName}` : "Creator studio"}</div>
         <h1>
-          What are we <em>filming?</em>
+          What are we <em>creating?</em>
         </h1>
         <form className="home-composer" onSubmit={e => {
           e.preventDefault();
@@ -229,7 +234,7 @@ export default function DashboardPage() {
             ))}
           </select>
           <button type="submit">
-            Start
+            Start<span>{destination === "script" ? "script" : destination === "shorts" ? "Short" : "titles"}</span>
             <ArrowRight size={17}/>
           </button>
           </div>
@@ -238,9 +243,19 @@ export default function DashboardPage() {
 
       <section className="dashboard-workspace" data-new={!latestProject} aria-label="Studio workspace">
         {latestProject && progress && (
-          <section aria-label="Active project" className="studio-hero-card film-current">
+          <section aria-label="Active project" className="home-resume">
+            <div className="tool-heading">
+              <h2>Continue working</h2>
+              <button type="button" className="guided-link" onClick={() => navigate("/projects")}>
+                All projects <ArrowRight size={16} aria-hidden />
+              </button>
+            </div>
+            <div className="studio-hero-card film-current">
+            <button className="resume-art" type="button" aria-label={`Open ${latestProject.title}`} onClick={() => handleContinueProject(latestProject)}>
+              {localCover && <img key={latestProject.id + localCover.slice(-24)} src={localCover} alt="" onError={e => { e.currentTarget.hidden = true; }} />}
+              <Play size={16} fill="currentColor" aria-hidden />
+            </button>
             <div className="dashboard-project-meta">
-              <strong>Current project</strong>
               <span>
                 {latestProject.contentType === "Short"
                   ? "9:16 Short"
@@ -251,31 +266,21 @@ export default function DashboardPage() {
               {projects.length > 1 && (
                 <select
                   aria-label="Switch active project"
-                  value={latestProject.id}
+                  value=""
                   onChange={(e) => setCurrentProject(e.target.value)}
-                  style={{
-                    minHeight: 32,
-                    maxWidth: 230,
-                    fontSize: 12,
-                    padding: "2px 24px 2px 10px",
-                    borderRadius: 7,
-                    background: "var(--surface-2)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text-primary)",
-                  }}
                 >
-                  {projects.slice(0, 12).map((proj) => (
-                    <option key={proj.id} value={proj.id}>
-                      {proj.title.length > 34 ? proj.title.slice(0, 34) + "…" : proj.title}
+                <option value="" disabled>Switch project</option>
+                  {projects.map((proj) => (
+                    <option key={proj.id} value={proj.id} disabled={proj.id === latestProject.id}>
+                      {proj.title}
                     </option>
                   ))}
                 </select>
               )}
               <time dateTime={latestProject.updatedAt}>
-                Last edited{" "}
+                Edited{" "}
                 {new Date(latestProject.updatedAt).toLocaleString(undefined, {
                   dateStyle: "medium",
-                  timeStyle: "short",
                 })}
               </time>
             </div>
@@ -335,6 +340,7 @@ export default function DashboardPage() {
               <button type="button" onClick={() => openProjectStep(latestProject, "shorts")}>Shorts</button>
               </div>
             </details>
+            </div>
           </section>
         )}
         <section aria-label="Create" className="dashboard-tools">

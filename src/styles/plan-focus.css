@@ -1,0 +1,39 @@
+.video-plan .plan-identity { display:flex; align-items:center; gap:14px; --crop:86% top }
+.plan-identity > div { min-width:0 }
+.video-plan .plan-welcome {
+  padding:clamp(22px,5cqi,54px);
+  background:linear-gradient(90deg,#11111be8,#15131d9c 62%,#17141e14),url("/covers/blue-hour.webp") center 54%/cover;
+  border-radius:20px;
+}
+.app-main .video-plan .plan-welcome h1 { color:#fff9ef }
+.video-plan .plan-welcome p { color:#fff1dd; margin-top:8px; max-width:32ch }
+.video-plan nav button { border-radius:14px; text-align:left; padding:14px 6px; gap:10px; background:var(--surface-1) }
+.video-plan nav button strong { font-weight:620; font-size:15px }
+.video-plan nav strong small { display:block; font-size:12px; font-weight:450; margin-top:1px }
+.video-plan nav span { flex:none; width:30px; height:30px; background:var(--surface-2) }
+.video-plan nav [aria-current] span { background:var(--tool-ink); color:var(--surface-1) }
+.video-plan nav span:has(svg) { color:var(--accent-mint) }
+.video-plan .plan-desk { border-radius:20px; gap:18px }
+.video-plan .plan-question > small { font-weight:650; color:var(--tool-ink); letter-spacing:.04em; font-size:13px }
+.app-main .video-plan .plan-question h2 { font-size:clamp(22px,3.1cqi,31px); letter-spacing:-.035em; color:var(--text-primary); margin-block:5px }
+.video-plan .plan-assistant { border:1px solid color-mix(in srgb,var(--tool-ink) 22%,transparent); border-radius:14px }
+.video-plan .plan-desk .input:focus { border-color:var(--tool-ink); box-shadow:0 0 0 3px var(--tool-wash) }
+.video-plan .plan-desk footer .btn-primary { min-height:46px; text-align:center }
+@container plan (max-width: 46rem) {
+  .video-plan nav button { flex-direction:column; text-align:center; gap:5px; padding:10px 0 }
+  .video-plan nav button strong { font-size:clamp(10px,3.1cqi,14px) }
+  .video-plan nav strong small { display:none }
+  .video-plan nav span { width:24px; height:24px }
+}
+@container plan (max-width: 28rem) {
+  .video-plan .plan-desk { gap:14px }
+  .video-plan nav button { border-radius:10px }
+  .video-plan .plan-identity { flex-basis:100% }
+  .video-plan .plan-desk .input { font-size:16px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .video-plan .plan-question { animation:plan-intro .22s ease-out }
+  .video-plan nav button { transition:translate .2s,background-color .2s,border-color .2s }
+  .video-plan nav button:hover { translate:0 -2px }
+  @keyframes plan-intro { from { opacity:0; translate:0 5px } }
+}

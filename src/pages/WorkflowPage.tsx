@@ -15,6 +15,15 @@ import { formatScriptMarkdown, resumeStage, scriptText, stages, type Choice, typ
 import PlanAssistant from "../components/PlanAssistant";
 import type { Project, ProjectLongForm, ProjectWorkflow } from "../types";
 import "../styles/video-plan.css";
+import "../styles/plan-focus.css";
+
+const steps: Record<Stage, {task: string; hint: string; missing: string}> = {
+  discover: {task: "Video idea", hint: "Start with a topic. Add an audience to tailor the suggestions.", missing: "Enter a video idea to continue."},
+  package: {task: "Title & cover", hint: "Choose a title and a short phrase for the thumbnail.", missing: "Enter a title or pick a suggestion."},
+  write: {task: "Script", hint: "Write your opening line first, then build the story around it.", missing: "Add a script or use a draft to continue."},
+  produce: {task: "Shot list", hint: "Turn your script into shots or add them one at a time.", missing: "Add a shot or build the list from your script."},
+  publish: {task: "Upload prep", hint: "Review the description and checklist. Exporting downloads a plan without publishing anything.", missing: ""},
+};
 
 const CHECKLIST_ITEMS = [
   { id: "title_cover", label: "Reviewed title and thumbnail together at small phone size" },
@@ -32,7 +41,10 @@ export default function WorkflowPage() {
     return <Plan key={activeProject.id} proj={activeProject} onNew={() => setStarting(true)} />;
   return (
     <div className="page-enter work-page plan-work video-plan">
-      <h1>Idea to Video</h1>
+      <div className="plan-welcome">
+        <h1>Idea to Video</h1>
+        <p>From your first idea to a script, shot list and upload checklist.</p>
+      </div>
       <form
         className="card"
         onSubmit={(e) => {
@@ -64,7 +76,7 @@ export default function WorkflowPage() {
             maxLength={240}
           />
         </label>
-        <small>Start with a rough idea. Choose a title, write your script and plan your shots.</small>
+        <small>You can change the topic later or jump straight to any step.</small>
         <div className="plan-row">
           <button className="btn btn-primary" disabled={isPlaceholderTopic(newTopic)}>
             Start video plan <ArrowRight size={16} />
@@ -86,6 +98,7 @@ function Plan({ proj, onNew }: { proj: Project; onNew: () => void }) {
   const [copiedDesc, setCopiedDesc] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const prefs = projectPreferences(user, proj);
+  const profile = [user?.niche, prefs.tone].filter(Boolean).join(" · ");
   const wf = proj.workflow || {};
   const step = resumeStage(proj);
   const currentIdx = stages.findIndex((s) => s.id === step);
@@ -252,9 +265,12 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
   return (
     <div className="page-enter work-page plan-work video-plan">
       <header className="plan-row" id="plan-start" tabIndex={-1}>
-        <div>
+        <div className="plan-identity">
+          <span className="work-art" aria-hidden="true" />
+          <div>
           <h1>Idea to Video</h1>
-          <p>{currentTitle || currentTopic}</p>
+          <p title={currentTitle || currentTopic}>{currentTitle || currentTopic}</p>
+          </div>
         </div>
         <button className="btn btn-secondary btn-sm" onClick={onNew}>
           <Plus size={15} /> New plan
@@ -267,7 +283,7 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
         {stages.map((s, i) => (
           <button key={s.id} aria-current={step === s.id ? "step" : undefined} onClick={() => go(s.id)}>
             <span>{approved.includes(s.id) && hasStageContent(s.id) ? <Check size={15} aria-label="Approved" /> : i + 1}</span>
-            {s.label}
+            <strong>{s.label}<small>{steps[s.id].task}</small></strong>
           </button>
         ))}
       </nav>
@@ -284,12 +300,11 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
           </button>
         </div>
       )}
-      <section className="card">
-        <div>
-          <small>
-            Step {currentIdx + 1} of 5 · {stage.label}
-          </small>
+      <section className="card plan-desk">
+        <div className="plan-question" key={step}>
+          <small>Step {currentIdx + 1} of {stages.length} · {steps[step].task}</small>
           <h2>{stage.question}</h2>
+          <p>{steps[step].hint}</p>
         </div>
         {step === "discover" ? (
           <>
@@ -334,7 +349,7 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
               </label>
             </div>
             <small>
-              {[user?.niche, prefs.tone].filter(Boolean).join(" · ") ||
+              {profile ? `Creator profile · ${profile}` :
                 "Add your niche and tone in Creator Profile for more personal suggestions."}
             </small>
           </>
@@ -688,6 +703,7 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
             </div>
           </>
         )}
+        {next && !hasStageContent(step) && <small role="status">{steps[step].missing} You can also skip this step.</small>}
         <footer className="plan-row">
           {currentIdx > 0 && (
             <button className="btn btn-ghost btn-sm" onClick={() => go(stages[currentIdx - 1].id)}>
@@ -704,7 +720,7 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
                 disabled={!hasStageContent(step)}
                 onClick={() => go(next.id, true)}
               >
-                Approve & continue to {next.label} <ArrowRight size={15} />
+                Approve &amp; continue · {steps[next.id].task} <ArrowRight size={15} />
               </button>
             </>
           ) : (

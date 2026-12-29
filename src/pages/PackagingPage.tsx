@@ -28,6 +28,7 @@ import { useStore } from "../lib/store";
 import { projectPreferences } from "../lib/creator";
 import { defaultLanguage, LANGUAGE_OPTIONS, type OutputLanguage } from "../lib/language";
 import "../styles/packaging.css";
+import "../styles/cover-focus.css";
 import CreatorNote from "../components/CreatorNote";
 import { initials } from "../lib/format";
 import { CANONICAL_LABELS, appendSnapshot, compareTitleEditorial, createProjectSnapshot, isPlaceholderTopic, knownDurationLabel } from "../lib/project";
@@ -1192,7 +1193,7 @@ export default function PackagingPage() {
         <div className="work-intro">
           <span className="work-art" aria-hidden="true" />
           <div><h1>{CANONICAL_LABELS.packaging}</h1>
-          <p>Choose a title, design the cover and export your thumbnail.</p></div>
+          <p>Thumbnail Studio · 16:9 · 1280 × 720</p></div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <VersionHistoryDrawer
@@ -1285,16 +1286,16 @@ export default function PackagingPage() {
         <div>
           <h2 tabIndex={-1} ref={stepHeading}>
             {step === "title"
-              ? "Choose a video title"
+              ? "What’s your video about?"
               : step === "design"
                 ? "Build your thumbnail"
                 : "Check the final cover"}
           </h2>
           <p>
             {step === "title"
-              ? "Write your own title or enter a topic for suggestions."
+              ? "Start with a topic for suggestions, or go straight to your own title."
               : step === "design"
-                ? "Choose a photo or backdrop, then edit the headline and layout."
+                ? "Pick a photo, edit the text and check the layout."
                 : "Check the mobile preview before downloading your JPEG."}
           </p>
         </div>
@@ -1312,10 +1313,20 @@ export default function PackagingPage() {
             </button>
           </div>
         ) : step === "export" ? (
+          <div className="cover-actions">
           <button type="button" className="btn btn-secondary" onClick={() => openStep("design")}>
             Edit design
           </button>
-        ) : null}
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={handleDownloadBakedThumbnail}>
+            <Download size={16} /> {jpeg.loading ? "Preparing…" : "Export JPEG"}
+          </button>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => {
+            titleInput.current?.focus({preventScroll: true});
+            titleInput.current?.scrollIntoView({block: "center"});
+          }}>Use my own title <ArrowRight size={16} /></button>
+        )}
       </div>
       {step === "title" && (
         <>
@@ -1499,9 +1510,19 @@ export default function PackagingPage() {
           )}
 
           <div className="card pack-choice">
+            <div className="cover-mini" aria-hidden="true">
+              <ThumbnailFrame
+                backgroundUrl={activeBackgroundUrl} backdropPreset={backdropPreset} objectPosition={objectPosition}
+                template={template} theme={theme} headline={overlayText} badge={badgeText}
+                fontFamily={selectedFont} scrimOpacity={scrimOpacity} textSize={textSize}
+                layoutZone={thumbnailData?.textStrategy?.layoutZone} showHeadline={showHeadline}
+                showBadge={showBadge} showSafeZone={false} durationLabel={durationLabel}
+              />
+            </div>
             <div className="package-title">
               <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                <label htmlFor="package-final-title">Final title · edit before designing</label>
+                <label htmlFor="package-final-title">Your video title</label>
+                <small className="cover-length">{Array.from(selectedTitle).length} characters</small>
                 {titleManuallyEdited && (
                   <span style={{ fontSize: 11.5, color: "var(--accent-mint)", fontFamily: "var(--font-mono)", fontWeight: 500 }}>
                     Custom edit kept safe
@@ -1553,7 +1574,7 @@ export default function PackagingPage() {
 
           <details className="card package-controls" style={{ padding: 16 }}>
             <summary style={{ cursor: "pointer", fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
-              Compare two titles side-by-side (editorial check — not CTR data)
+              Compare two titles · preview only
             </summary>
             {(() => {
               const options = titleData?.titles?.map((t) => t.title) || [];
@@ -1915,12 +1936,22 @@ export default function PackagingPage() {
                       {selectedTitle || "Your video title"}
                     </div>
                     <div style={{ fontSize: 12, color: "#A8A8B8", marginTop: 2 }}>
-                      {user?.channel_name || user?.name || "Your Channel"} · Preview{durationLabel ? "" : " · Duration unknown"}
+                      {user?.channel_name || user?.name || "Your Channel"} · Preview
                     </div>
                   </div>
                 </div>
               </div>
 
+              {step === "design" && showHeadline && layerTab !== "text" && (
+                <label className="cover-quick">
+                  <span>Thumbnail text <small>Try 2–4 words</small></span>
+                  <input className="input" value={overlayText} maxLength={64} disabled={busy}
+                    placeholder="Add a short headline" onChange={e => {
+                      setOverlayText(e.target.value);
+                      setHeadlineManuallyEdited(true);
+                    }} />
+                </label>
+              )}
               {(() => {
                 const fb = analyzeThumbnailFeedback({
                   title: selectedTitle,

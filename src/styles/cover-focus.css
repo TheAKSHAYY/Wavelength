@@ -1,0 +1,41 @@
+.package-page .pack-steps { border-radius:16px; padding:5px; gap:4px }
+.package-page .pack-steps button { border-radius:11px; min-height:46px; font-weight:620 }
+.package-page .pack-steps button[aria-current] span { background:var(--tool-ink); color:var(--surface-1) }
+.app-main .package-page .pack-guide h2 { color:var(--text-primary); font-size:clamp(21px,2.5cqi,27px); letter-spacing:-.035em }
+.package-page .cover-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.package-page .pack-choice {
+  background:linear-gradient(115deg,var(--tool-wash),transparent 70%),var(--surface-1);
+  align-items:center;
+  border-color:color-mix(in srgb,var(--tool-ink) 32%,var(--border));
+}
+.package-page .cover-mini { flex:0 0 clamp(128px,17cqi,202px); overflow:hidden; border-radius:10px; box-shadow:0 4px 14px #0002 }
+.package-page .cover-length,.cover-quick small { font-size:12px; font-weight:450; color:var(--text-secondary) }
+.package-page .pack-choice > button { align-self:flex-end }
+.package-page .cover-quick { display:grid; gap:7px; font-size:14px; font-weight:600 }
+.package-page .cover-quick span { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px }
+.package-page .cover-quick .input { font-size:16px; width:100%; min-width:0 }
+.package-page .pack-design .yt-mockup-container { border:1px solid var(--border); padding:14px; border-radius:14px }
+.package-page .pack-design .tabs .tab { min-height:40px }
+.package-page .pack-design .tab[aria-selected=true] { color:var(--tool-ink); background:var(--tool-wash); border-color:var(--tool-ink) }
+.package-page :is(.pack-choice,.package-controls,.pack-design,.pack-export) .input:focus { border-color:var(--tool-ink); box-shadow:0 0 0 3px var(--tool-wash) }
+@media (min-width:1120px) {
+  .package-page.film-editor .film-columns.pack-design { grid-template-columns:minmax(330px,36%) minmax(0,1fr) }
+}
+@container packaging (max-width: 48rem) {
+  .package-page .pack-choice { display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px }
+  .package-page .pack-choice .package-title { grid-column:1/-1; grid-row:1 }
+  .package-page .cover-mini { width:min(100%,146px); min-width:0 }
+  .package-page .pack-choice > button { align-self:center; width:auto; padding-inline:12px }
+}
+@container packaging (max-width: 30rem) {
+  .package-page .pack-guide { gap:10px }
+  .package-page .pack-steps button { padding:4px; min-height:42px }
+  .package-page .cover-actions { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .package-page .cover-actions .btn { padding-inline:6px; font-size:13px; white-space:normal }
+  .package-page :is(.package-title,.package-inputs) .input { font-size:16px }
+  .package-page .pack-choice > button { font-size:13px; padding-inline:8px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .package-page .cover-mini { animation:cover-arrive .24s ease-out backwards }
+  @keyframes cover-arrive { from { opacity:0; translate:0 4px } }
+}
