@@ -1,0 +1,30 @@
+name: Public launch health
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17,47 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/launch-health.yml"
+      - "scripts/launch-public.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  public-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check public routes without credentials
+        run: node scripts/launch-public.mjs
+      - name: Flag an outage in the Actions run
+        if: failure()
+        run: echo "::error title=Wavelength health check failed::Check the failed route in this run before releasing."
