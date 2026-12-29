@@ -278,6 +278,7 @@ export interface ProjectWorkflow {
   takeaway?: string;
   descriptionDraft?: string;
   descriptionLinks?: string;
+  targetMinutes?: number;
   shotList?: WorkflowShotItem[];
   checklist?: Record<string, boolean>;
   skippedSteps?: string[];
@@ -365,7 +366,7 @@ export type ShortsCreatorMode =
   | "Faceless Creator"
   | "Tutorial";
 
-export type ShortsDuration = "15s" | "30s" | "45s" | "60s";
+export type ShortsDuration = "15s" | "30s" | "45s" | "60s" | "90s" | "120s" | "180s";
 
 export type ShortsProductionMethod =
   | "SHOOT YOURSELF"

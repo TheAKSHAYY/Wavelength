@@ -35,7 +35,7 @@ RULES:
 2. No AI clichés ("In today's world", "Unlock your potential", "Game changer").
 3. ${languageDirection(strategy.language)} Apply this to captions and spoken lines. Keep production method codes unchanged.
 4. Align visual direction & productionMethod directly with the topic (do not show coding desks for non-coding topics).
-5. Allocate 3-6 sequential scenes covering 0s to ${seconds}s.
+5. Allocate ${seconds > 60 ? "5-8" : "3-6"} sequential scenes covering 0s to ${seconds}s.
 6. Output ONLY valid JSON matching:
 {
   "fullVoiceover": "string",

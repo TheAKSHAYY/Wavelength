@@ -49,7 +49,20 @@ export default function ScriptPage() {
   const [language, setLanguage] = useState<"English" | "Hindi" | "Hinglish">(
     activeProject?.language || defaultLanguage()
   );
-  const [duration, setDuration] = useState<"5-8 minutes" | "8-12 minutes" | "12-15 minutes">("8-12 minutes");
+  const [durationPreset, setDurationPreset] = useState<string>("8-12 minutes");
+  const [customMinutes, setCustomMinutes] = useState<string>("10");
+  const parsedCustomMin = Math.max(1, Math.min(60, Math.round(Number(customMinutes) || 1)));
+  const duration = durationPreset === "custom" ? `${parsedCustomMin} minutes` : durationPreset;
+  const durationWordHint = (() => {
+    const range = duration.match(/^(\d{1,2})\s*-\s*(\d{1,2})/);
+    if (range) {
+      const a = Number(range[1]) * 140;
+      const b = Number(range[2]) * 140;
+      return `~${a.toLocaleString()}–${b.toLocaleString()} words`;
+    }
+    const exact = Number(duration.match(/^\d{1,2}/)?.[0] || 10);
+    return `~${(exact * 140).toLocaleString()} words${exact > 20 ? " (expand sections individually if long)" : ""}`;
+  })();
   const [mode, setMode] = useState<"outline" | "full">("full");
   const [copied, setCopied] = useState(false);
   const [copiedPart, setCopiedPart] = useState<string | null>(null);
@@ -723,8 +736,8 @@ export default function ScriptPage() {
             </label>
             <select
               id="script-duration"
-              value={duration}
-              onChange={(e) => setDuration(e.target.value as "5-8 minutes" | "8-12 minutes" | "12-15 minutes")}
+              value={durationPreset}
+              onChange={(e) => setDurationPreset(e.target.value)}
               style={{
                 width: "100%",
                 height: 38,
@@ -736,10 +749,31 @@ export default function ScriptPage() {
                 fontSize: 13,
               }}
             >
+              <option value="1-2 minutes">1–2 minutes</option>
+              <option value="3-5 minutes">3–5 minutes</option>
               <option value="5-8 minutes">5–8 minutes</option>
               <option value="8-12 minutes">8–12 minutes</option>
               <option value="12-15 minutes">12–15 minutes</option>
+              <option value="20 minutes">20 minutes</option>
+              <option value="30 minutes">30 minutes</option>
+              <option value="custom">Custom (1–60 min)…</option>
             </select>
+            {durationPreset === "custom" && (
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={customMinutes}
+                onChange={(e) => setCustomMinutes(e.target.value)}
+                aria-label="Custom script length in minutes"
+                className="input"
+                placeholder="Minutes (1–60)"
+                style={{ width: "100%", height: 36, marginTop: 6, padding: "0 10px", fontSize: 13 }}
+              />
+            )}
+            <small style={{ display: "block", marginTop: 4, fontSize: 11, color: "var(--text-muted)" }}>
+              {durationWordHint} at ~140 wpm
+            </small>
           </div>
 
           <div>

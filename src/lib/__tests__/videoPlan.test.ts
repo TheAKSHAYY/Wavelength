@@ -136,4 +136,14 @@ describe("guided video plan", () => {
     expect(md).toContain("_Visual cue:_ Side angle pan");
     expect(md).toContain("### Closing line\nAapka favourite spot comment mein likho.");
   });
+
+  it("forwards targetMinutes and targetWords in write-stage planRequest", () => {
+    const req = planRequest(
+      { ...project, workflow: { targetMinutes: 15 } },
+      "write"
+    );
+    const parsed = JSON.parse(req.prompt);
+    expect(parsed.targetMinutes).toBe(15);
+    expect(parsed.targetWords).toBe(2100);
+  });
 });

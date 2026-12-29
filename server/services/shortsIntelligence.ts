@@ -17,7 +17,7 @@ export type ShortsCreatorMode =
   | "Faceless Creator"
   | "Tutorial";
 
-export type ShortsDuration = "15s" | "30s" | "45s" | "60s";
+export type ShortsDuration = "15s" | "30s" | "45s" | "60s" | "90s" | "120s" | "180s";
 
 export type ShortsProductionMethod =
   | "SHOOT YOURSELF"
@@ -157,6 +157,12 @@ export function getDurationWordLimits(duration: ShortsDuration): { targetWords: 
       return { targetWords: 75, minWords: 65, maxWords: 88, seconds: 30 };
     case "45s":
       return { targetWords: 115, minWords: 100, maxWords: 130, seconds: 45 };
+    case "90s":
+      return { targetWords: 225, minWords: 200, maxWords: 255, seconds: 90 };
+    case "120s":
+      return { targetWords: 300, minWords: 265, maxWords: 340, seconds: 120 };
+    case "180s":
+      return { targetWords: 450, minWords: 400, maxWords: 505, seconds: 180 };
     case "60s":
     default:
       return { targetWords: 150, minWords: 135, maxWords: 170, seconds: 60 };

@@ -24,6 +24,10 @@ describe("Shorts Studio Intelligence Engine", () => {
     const d60 = getDurationWordLimits("60s");
     expect(d60.targetWords).toBe(150);
     expect(d60.seconds).toBe(60);
+
+    expect(getDurationWordLimits("90s")).toMatchObject({ targetWords: 225, seconds: 90 });
+    expect(getDurationWordLimits("120s")).toMatchObject({ targetWords: 300, seconds: 120 });
+    expect(getDurationWordLimits("180s")).toMatchObject({ targetWords: 450, seconds: 180 });
   });
 
   it.skipIf(!runLive)("generates a human-first, production-ready Shorts blueprint with scene timeline and hooks", async () => {

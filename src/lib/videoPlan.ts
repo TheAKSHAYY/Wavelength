@@ -59,12 +59,17 @@ const prompts = {
   package:
     'Give three distinct, honest titles with complementary 2–5 word thumbnail headlines. Avoid repeating the title. Return {"options":[{"text":"title","detail":"headline"}]}.',
   write:
-    'Write a natural spoken draft. Start with the title promise. Give 2–4 specific beats, each with a visual cue. Return {"hook":"opening","sections":[{"heading":"beat","line":"spoken lines","visual":"shot"}],"cta":"ending"}.',
+    'Write a natural spoken draft matching targetMinutes/targetWords (~140 words/min). Start with the title promise. Give 2–6 specific beats scaled to the duration, each with a visual cue. Return {"hook":"opening","sections":[{"heading":"beat","line":"spoken lines","visual":"shot"}],"cta":"ending"}.',
   publish:
     'Summarize only the supplied material in two engaging sentences. No links, hashtags or timestamps. Return {"description":"summary"}.',
 };
 
 export function planRequest(p: Project, stage: Exclude<Stage, "produce">, dismissed: string[] = []) {
+  const rawMins = p.workflow?.targetMinutes;
+  const targetMinutes =
+    stage === "write" && typeof rawMins === "number" && Number.isFinite(rawMins)
+      ? Math.max(1, Math.min(60, Math.round(rawMins)))
+      : undefined;
   const details = {
     avoidRepeating: dismissed.length ? dismissed.slice(-4).map((text) => text.slice(0, 100)) : undefined,
     format: p.contentType,
@@ -72,6 +77,8 @@ export function planRequest(p: Project, stage: Exclude<Stage, "produce">, dismis
     takeaway: p.workflow?.takeaway?.slice(0, 300),
     angle: p.research?.angle?.slice(0, 250),
     title: stage === "write" || stage === "publish" ? (p.packaging?.selectedTitle || p.title).slice(0, 200) : undefined,
+    targetMinutes,
+    targetWords: targetMinutes ? targetMinutes * 140 : undefined,
     script: stage === "publish" ? scriptText(p).slice(0, 1600) : undefined,
   };
   return {

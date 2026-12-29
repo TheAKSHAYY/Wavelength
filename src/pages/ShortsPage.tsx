@@ -73,6 +73,9 @@ const DURATIONS: Array<{ duration: ShortsDuration; label: string; words: string;
   { duration: "30s", label: "30 Seconds", words: "~70-85 words", seconds: 30 },
   { duration: "45s", label: "45 Seconds", words: "~105-125 words", seconds: 45 },
   { duration: "60s", label: "60 Seconds", words: "~140-165 words", seconds: 60 },
+  { duration: "90s", label: "90 Seconds", words: "~200-255 words", seconds: 90 },
+  { duration: "120s", label: "2 Minutes", words: "~265-340 words", seconds: 120 },
+  { duration: "180s", label: "3 Minutes", words: "~400-505 words", seconds: 180 },
 ];
 
 interface QuickTemplate {

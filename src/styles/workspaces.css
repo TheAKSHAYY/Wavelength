@@ -169,7 +169,7 @@ body.script-focus-mode .script-work :is(.workflow-bar, .script-brief) { display:
   font-weight: 600 !important; color: var(--text-secondary) !important; text-transform: none !important;
 }
 .short-duration { min-width: 0; border: 0; padding: 0; margin: 0 }
-.short-duration > div { display: grid; grid-template-columns: repeat(4,1fr); gap: 7px; margin-block: 8px }
+.short-duration > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 7px; margin-block: 8px }
 .short-duration button {
   min-height: 44px; font: 650 15px var(--font-body); color: var(--text-secondary);
   border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer;

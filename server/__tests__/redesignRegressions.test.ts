@@ -13,6 +13,7 @@ import {
   providerDeadline,
 } from "../services/aiProvider.js";
 import { parseTitleResponse } from "../services/titleIntelligence.js";
+import { parseScriptDurationBudget } from "../services/scriptIntelligence.js";
 
 afterEach(() => {
   _resetAIGuardForTests();
@@ -223,6 +224,24 @@ describe("AI interruption hardening — Retry-After, cancellation, and error hyg
     expect(soloEnd).toBe(totalEnd);
     expect(totalEnd - primaryEnd).toBeGreaterThanOrEqual(4_000);
     expect(primaryEnd - now).toBeGreaterThan(15_000);
+  });
+
+  it("scales script word, section, and token budgets to any requested duration (1-60 min)", () => {
+    const short = parseScriptDurationBudget("2 minutes", "full");
+    expect(short.targetWords).toBe(280);
+    expect(short.maxSections).toBeLessThanOrEqual(3);
+
+    const range = parseScriptDurationBudget("5-8 minutes", "full");
+    expect(range.minWords).toBe(700);
+    expect(range.maxWords).toBe(1120);
+
+    const long = parseScriptDurationBudget("30 minutes", "full");
+    expect(long.targetWords).toBe(4200);
+    expect(long.maxTokens).toBe(8192);
+    expect(long.minSections).toBeGreaterThanOrEqual(8);
+
+    const clamped = parseScriptDurationBudget("999 minutes", "full");
+    expect(clamped.targetMinutes).toBe(60);
   });
 });
 

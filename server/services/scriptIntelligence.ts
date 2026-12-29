@@ -32,10 +32,97 @@ export interface CleanScriptContext extends CreatorPreferences {
   angle?: string;
   researchContext?: string;
   language?: "English" | "Hindi" | "Hinglish";
-  duration?: "5-8 minutes" | "8-12 minutes" | "12-15 minutes";
+  duration?: string;
   mode?: "outline" | "full";
   signal?: AbortSignal;
   deadline?: number;
+}
+
+export interface ScriptDurationBudget {
+  label: string;
+  minMinutes: number;
+  maxMinutes: number;
+  targetMinutes: number;
+  targetWords: number;
+  minWords: number;
+  maxWords: number;
+  minSections: number;
+  maxSections: number;
+  maxTokens: number;
+}
+
+const WORDS_PER_MINUTE = 140;
+
+/**
+ * Parses a preset range ("5-8 minutes") or custom single duration ("2 minutes", "25 min")
+ * into a concrete word, section, and token budget clamped to 1–60 minutes.
+ */
+export function parseScriptDurationBudget(
+  rawDuration: string | undefined,
+  mode: "outline" | "full" = "full"
+): ScriptDurationBudget {
+  const input = (rawDuration || "8-12 minutes").trim();
+  const rangeMatch = input.match(/^(\d{1,2})\s*[-–]\s*(\d{1,2})/);
+  const singleMatch = input.match(/^(\d{1,3})/);
+
+  let minMinutes = 8;
+  let maxMinutes = 12;
+  if (rangeMatch) {
+    const a = Math.max(1, Math.min(60, Number(rangeMatch[1])));
+    const b = Math.max(1, Math.min(60, Number(rangeMatch[2])));
+    minMinutes = Math.min(a, b);
+    maxMinutes = Math.max(a, b);
+  } else if (singleMatch) {
+    const exact = Math.max(1, Math.min(60, Number(singleMatch[1])));
+    minMinutes = exact;
+    maxMinutes = exact;
+  }
+
+  const targetMinutes = Number(((minMinutes + maxMinutes) / 2).toFixed(1));
+  const targetWords = Math.round(targetMinutes * WORDS_PER_MINUTE);
+  const minWords = Math.round(
+    (minMinutes === maxMinutes ? targetMinutes * 0.85 : minMinutes) * WORDS_PER_MINUTE
+  );
+  const maxWords = Math.round(
+    (minMinutes === maxMinutes ? targetMinutes * 1.15 : maxMinutes) * WORDS_PER_MINUTE
+  );
+
+  let minSections = 4;
+  let maxSections = 6;
+  if (targetMinutes <= 3) {
+    minSections = 2;
+    maxSections = 3;
+  } else if (targetMinutes <= 7) {
+    minSections = 3;
+    maxSections = 5;
+  } else if (targetMinutes <= 12) {
+    minSections = 4;
+    maxSections = 6;
+  } else if (targetMinutes <= 20) {
+    minSections = 6;
+    maxSections = 8;
+  } else {
+    minSections = 8;
+    maxSections = 12;
+  }
+
+  const maxTokens =
+    mode === "outline"
+      ? Math.min(4500, Math.max(1800, Math.round(maxSections * 320 + 900)))
+      : Math.min(8192, Math.max(2500, Math.round(targetWords * 2.4 + 1200)));
+
+  return {
+    label: input,
+    minMinutes,
+    maxMinutes,
+    targetMinutes,
+    targetWords,
+    minWords,
+    maxWords,
+    minSections,
+    maxSections,
+    maxTokens,
+  };
 }
 
 export function normalizeScriptContext(
@@ -115,15 +202,21 @@ export async function generateDynamicScript(context: CleanScriptContext): Promis
   const subject = semantic.cleanSubject;
   const audience = context.audience?.trim() || semantic.targetAudience;
   const language = context.language || "English";
-  const duration = context.duration || "8-12 minutes";
+  const duration = context.duration?.trim() || "8-12 minutes";
   const mode = context.mode || "full";
+  const budget = parseScriptDurationBudget(duration, mode);
   const { format, structureRationale } = detectVideoFormat(cleanTitle, subject);
 
   const languageDirective = languageDirection(language) + " Apply this to narration, headings, chapter names and calls to action.";
+  const lengthDirective =
+    mode === "outline"
+      ? `TARGET LENGTH: ${duration} outline (${budget.minSections}-${budget.maxSections} sections planned for ~${budget.targetWords} spoken words total at ~${WORDS_PER_MINUTE} words/minute).`
+      : `TARGET LENGTH: ${duration} FULL SPOKEN SCRIPT — aim for ~${budget.targetWords} spoken words total (${budget.minWords}-${budget.maxWords} words across hook + intro + ${budget.minSections}-${budget.maxSections} sections + cta at ~${WORDS_PER_MINUTE} words/minute). Match this exact pacing honestly: do NOT pad short scripts with filler, and do NOT summarize or rush long scripts.${budget.targetMinutes > 20 ? " For very long videos, write complete, well-paced JSON sections that finish cleanly within the output limit without truncating." : ""}`;
 
   const systemPrompt = `You are an elite YouTube scriptwriter focused on retention, authentic delivery, and zero robotic filler.
 Write a YouTube script in ${mode === "outline" ? "STRUCTURED OUTLINE" : "FULL SPOKEN NARRATION"} mode.
 Suggested format: ${format} (${structureRationale}).
+${lengthDirective}
 ${languageDirective}
 
 RULES:
@@ -146,6 +239,8 @@ Title: ${cleanTitle}
 Angle: ${context.angle || "Clear practical value"}
 Language: ${language}
 Duration: ${duration}
+Target Spoken Words: ${budget.targetWords} (${budget.minWords}-${budget.maxWords})
+Target Sections: ${budget.minSections}-${budget.maxSections}
 Mode: ${mode}
 </input>`;
 
@@ -153,7 +248,7 @@ Mode: ${mode}
     system: systemPrompt,
     prompt: tailorPrompt(userPrompt, { ...context, audience }, "script"),
     temperature: 0.7,
-    maxTokens: 5000,
+    maxTokens: budget.maxTokens,
     jsonMode: true,
     signal: context.signal,
     deadline: context.deadline,

@@ -404,6 +404,26 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
         )}
         {step === "write" && (
           <>
+            <label style={{ maxWidth: 260 }}>
+              Target video length
+              <select
+                className="input"
+                aria-label="Target video length in minutes"
+                value={wf.targetMinutes ? String(wf.targetMinutes) : ""}
+                onChange={(e) =>
+                  updateWf({
+                    targetMinutes: e.target.value ? Number(e.target.value) : undefined,
+                  })
+                }
+              >
+                <option value="">Default pacing</option>
+                {[1, 2, 3, 5, 8, 10, 12, 15, 20, 30].map((m) => (
+                  <option key={m} value={m}>
+                    {m} min (~{(m * 140).toLocaleString()} words)
+                  </option>
+                ))}
+              </select>
+            </label>
             {short && !script && (
               <details>
                 <summary>Saved Short script</summary>

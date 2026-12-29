@@ -52,7 +52,7 @@ const shortsBlueprintSchema = z.object({
       "Tutorial",
     ])
     .optional(),
-  duration: z.enum(["15s", "30s", "45s", "60s"]).optional(),
+  duration: z.enum(["15s", "30s", "45s", "60s", "90s", "120s", "180s"]).optional(),
   language: languageEnum.optional(),
   tone: z.string().trim().max(120).optional(),
   targetAudience: z.string().trim().max(200).optional(),
@@ -87,7 +87,17 @@ const scriptSchema = z
     title: z.string().trim().max(240).optional(),
     ...projectFields,
     angle: z.string().trim().max(240).optional(),
-    duration: z.enum(["5-8 minutes", "8-12 minutes", "12-15 minutes"]).optional(),
+    duration: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*(?:min|mins|minute|minutes)$/i, "Use a duration like '3 minutes' or '8-12 minutes'.")
+      .refine((val) => {
+        const nums = val.match(/\d{1,2}/g)?.map(Number) || [];
+        return nums.length > 0 && nums.every((n) => n >= 1 && n <= 60);
+      }, "Script duration must be between 1 and 60 minutes.")
+      .optional(),
     mode: z.enum(["outline", "full"]).optional(),
   })
   .refine((v) => Boolean((v.topic && v.topic.length > 0) || (v.title && v.title.length > 0)), {
