@@ -8,9 +8,9 @@ import {
   formatChaptersFromKnownTimings,
 } from "../lib/creativeTools";
 import { LANGUAGE_OPTIONS, type OutputLanguage } from "../lib/language";
-import { appendSnapshot, createProjectSnapshot, isPlaceholderTopic } from "../lib/project";
+import { appendSnapshot, createProjectSnapshot, hasScriptContent, isPlaceholderTopic } from "../lib/project";
 import { projectPreferences } from "../lib/creator";
-import { resumeStage, scriptText, stages, type Choice, type Stage } from "../lib/videoPlan";
+import { formatScriptMarkdown, resumeStage, scriptText, stages, type Choice, type Stage } from "../lib/videoPlan";
 import PlanAssistant from "../components/PlanAssistant";
 import type { Project, ProjectLongForm, ProjectWorkflow } from "../types";
 import "../styles/video-plan.css";
@@ -163,8 +163,10 @@ function Plan({ proj, onNew }: { proj: Project; onNew: () => void }) {
   }
   function buildShots() {
     if (shots.length && !window.confirm("Replace the current shot list, including manual edits?")) return;
-    const shotList = script
-      ? deriveShotsFromScript(script)
+    // Empty long-form drafts must never mask a valid saved Short timeline.
+    const longFormShots = script ? deriveShotsFromScript(script) : [];
+    const shotList = longFormShots.length
+      ? longFormShots
       : (short?.timeline || []).map((scene, i) => ({
           id: "short_" + i,
           sectionHeading: "Scene " + (i + 1),
@@ -190,6 +192,13 @@ function Plan({ proj, onNew }: { proj: Project; onNew: () => void }) {
   ]
     .filter(Boolean)
     .join("\n");
+  const hasStageContent = (id: Stage): boolean => {
+    if (id === "discover") return !topicMissing;
+    if (id === "package") return Boolean(currentTitle.trim());
+    if (id === "write") return hasScriptContent(proj);
+    if (id === "produce") return shots.length > 0;
+    return Boolean(fullDescription.trim());
+  };
 
   const copyDescription = async () => {
     try {
@@ -214,8 +223,8 @@ Takeaway: ${wf.takeaway || "(not set)"}
 Angle: ${proj.research?.angle || "(not set)"}
 Thumbnail text: ${proj.packaging?.overlayText || "(not set)"}
 
-## Hook & Script
-${scriptText(proj) || "(Not written yet)"}
+## Script
+${formatScriptMarkdown(proj)}
 
 ## Shot List
 ${shots.length ? shots.map((s, i) => `${i + 1}. **${s.sectionHeading}** (${s.estimatedSeconds ? `${s.estimatedSeconds}s` : "timing TBD"}) — ${s.framing} | B-roll: ${s.bRoll}`).join("\n") : "(Not generated yet)"}
@@ -254,7 +263,7 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
       <nav aria-label="Video plan stages">
         {stages.map((s, i) => (
           <button key={s.id} aria-current={step === s.id ? "step" : undefined} onClick={() => go(s.id)}>
-            <span>{approved.includes(s.id) ? <Check size={15} aria-label="Approved" /> : i + 1}</span>
+            <span>{approved.includes(s.id) && hasStageContent(s.id) ? <Check size={15} aria-label="Approved" /> : i + 1}</span>
             {s.label}
           </button>
         ))}
@@ -333,7 +342,7 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
         )}
         {step !== "produce" && (
           <PlanAssistant
-            key={step + proj.updatedAt}
+            key={`${proj.id}:${step}`}
             project={proj}
             stage={step}
             action={stage.action}
@@ -669,7 +678,7 @@ ${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + 
               </button>
               <button
                 className="btn btn-primary"
-                disabled={topicMissing || (step === "package" && !currentTitle.trim())}
+                disabled={!hasStageContent(step)}
                 onClick={() => go(next.id, true)}
               >
                 Approve & continue to {next.label} <ArrowRight size={15} />

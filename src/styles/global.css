@@ -246,25 +246,31 @@
 }
 
 @media (max-width: 1024px) {
+
   header.topbar .topbar-search,
   header.topbar .hide-on-mobile {
     display: none;
   }
+
   header.topbar .show-on-mobile {
     display: inline-flex;
   }
+
   header.topbar {
     padding: 0 10px;
     gap: 6px;
   }
+
   header.topbar .topbar-actions {
     gap: 6px;
     min-width: 0;
   }
+
   header.topbar .icon-btn {
     width: 40px;
     height: 40px;
   }
+
   header.topbar .topbar-create {
     min-height: 40px;
     padding: 6px 12px;
@@ -276,6 +282,7 @@
   header.topbar .topbar-actions .topbar-create span:last-child {
     display: none;
   }
+
   header.topbar .topbar-actions .topbar-create {
     width: 40px;
     height: 40px;
@@ -400,7 +407,7 @@ select:focus-visible {
   border-radius: var(--radius-md);
 }
 
-.error-banner > div:first-child > svg {
+.error-banner>div:first-child>svg {
   color: var(--accent-red);
 }
 
@@ -451,14 +458,17 @@ body.script-focus-mode .bottom-nav,
 body.script-focus-mode .project-workflow-bar {
   display: none !important;
 }
+
 body.script-focus-mode .app-main {
   margin-left: 0 !important;
 }
+
 body.script-focus-mode .app-content {
   max-width: 820px;
   margin-inline: auto;
   padding-top: 68px !important;
 }
+
 .focus-mode-bar {
   position: fixed;
   top: 0;
@@ -481,22 +491,27 @@ body.script-focus-mode .app-content {
   --scroll-thumb-strong: rgba(203, 196, 185, 0.42);
   --scroll-thumb-hover: rgba(232, 155, 109, 0.72);
 }
+
 [data-theme="light"] {
   --scroll-thumb: rgba(43, 33, 30, 0.24);
   --scroll-thumb-strong: rgba(43, 33, 30, 0.38);
   --scroll-thumb-hover: rgba(180, 92, 46, 0.65);
 }
+
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) transparent;
 }
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   background: var(--scroll-thumb);
   border-radius: 999px;
@@ -504,11 +519,13 @@ body.script-focus-mode .app-content {
   background-clip: content-box;
   transition: background-color 140ms ease;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover);
   border: 2px solid transparent;
   background-clip: content-box;
 }
+
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
@@ -521,6 +538,7 @@ body.script-focus-mode .app-content {
   justify-content: center;
   gap: 7px;
 }
+
 .btn svg,
 .icon-btn svg,
 .topbar-save-pill svg {
@@ -607,7 +625,7 @@ body.script-focus-mode .app-content {
 }
 
 .project-track,
-.project-track > div {
+.project-track>div {
   display: flex;
   align-items: center;
   gap: 3px;
@@ -618,7 +636,7 @@ body.script-focus-mode .app-content {
   gap: 8px;
 }
 
-.project-track > div {
+.project-track>div {
   flex: 1;
   min-width: 0;
 }
@@ -633,7 +651,7 @@ body.script-focus-mode .app-content {
   background: var(--accent);
 }
 
-.film-editor .film-columns > div > .card {
+.film-editor .film-columns>div>.card {
   border-radius: var(--radius-md);
   box-shadow: none;
 }
@@ -642,7 +660,8 @@ body.script-focus-mode .app-content {
   .film-editor .film-columns {
     grid-template-columns: minmax(340px, 0.96fr) minmax(0, 1.34fr);
   }
-  .film-editor .film-columns > div:first-child {
+
+  .film-editor .film-columns>div:first-child {
     grid-area: 1 / 2;
   }
 }
@@ -976,30 +995,37 @@ body.script-focus-mode .app-content {
   .chat-container {
     height: calc(100dvh - 152px);
   }
+
   .chat-prompts {
     flex-wrap: nowrap;
     overflow: auto;
     padding-bottom: 6px;
   }
+
   .chat-prompts button {
     white-space: nowrap;
     min-height: 40px;
   }
+
   .chat-input-area,
   .chat-messages {
     padding: 12px;
   }
+
   .chat-message-bubble {
     padding: 12px;
   }
+
   .studio-dialog .cmd-palette {
     padding: 16px;
   }
+
   .studio-dialog .btn,
   .app-layout .btn:not(.btn-sm) {
     min-height: 42px;
     white-space: normal;
   }
+
   .input,
   .chat-input,
   .writing-textarea {
@@ -1008,10 +1034,12 @@ body.script-focus-mode .app-content {
 }
 
 @media (max-width: 640px) {
+
   .research-actions,
   .research-tabs {
     width: 100%;
   }
+
   .research-actions button,
   .research-tabs [role="tab"] {
     flex: auto;
@@ -1020,25 +1048,31 @@ body.script-focus-mode .app-content {
 }
 
 @media (max-width: 560px) {
-  .error-banner > div:first-child {
+  .error-banner>div:first-child {
     flex-wrap: wrap;
   }
-  .error-banner > div:first-child > div:last-child {
+
+  .error-banner>div:first-child>div:last-child {
     width: 100%;
     justify-content: flex-end;
   }
+
   .error-banner .btn {
     min-height: 40px;
   }
+
   .film-home .film-current {
     padding: 16px;
   }
-  .project-track > div {
+
+  .project-track>div {
     gap: 1px;
   }
+
   .short-phases {
     gap: 4px;
   }
+
   .short-phases button {
     padding: 4px 2px;
     font-size: 12.5px;
@@ -1050,10 +1084,12 @@ body.script-focus-mode .app-content {
     --shade: linear-gradient(90deg, rgba(17, 17, 16, 0.94) 0%, rgba(17, 17, 16, 0.72) 52%, rgba(17, 17, 16, 0.14) 86%),
       linear-gradient(0deg, rgba(17, 17, 16, 0.56), transparent 60%);
   }
+
   .app-main .studio-sunset h1,
   .app-main .studio-sunset p {
     max-width: 68%;
   }
+
   .app-main .studio-sunset em {
     display: block;
   }
@@ -1065,6 +1101,7 @@ body.script-focus-mode .app-content {
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1076,6 +1113,7 @@ body.script-focus-mode .app-content {
     opacity: 0;
     transform: translateY(-50%) scaleY(0.35);
   }
+
   to {
     opacity: 1;
     transform: translateY(-50%) scaleY(1);
@@ -1087,6 +1125,7 @@ body.script-focus-mode .app-content {
     opacity: 0;
     transform: translateY(10px) scale(0.98);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -1097,6 +1136,7 @@ body.script-focus-mode .app-content {
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -1107,6 +1147,7 @@ body.script-focus-mode .app-content {
     opacity: 0;
     transform: translateY(-6px) scale(0.98);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -1117,6 +1158,7 @@ body.script-focus-mode .app-content {
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -1128,7 +1170,7 @@ body.script-focus-mode .app-content {
   }
 
   /* Route view entrance without remounting or shifting layout */
-  .app-content > * {
+  .app-content>* {
     animation: studioFadeUp 220ms var(--ease-studio) both;
   }
 
@@ -1137,12 +1179,15 @@ body.script-focus-mode .app-content {
   .sidebar .nav-item .nav-item-label {
     transition: transform 160ms var(--ease-studio), color 140ms ease;
   }
+
   .sidebar .nav-item:not(.active):hover .nav-item-icon {
     transform: scale(1.05);
   }
+
   .sidebar .nav-item:not(.active):hover .nav-item-label {
     transform: translateX(2px);
   }
+
   .sidebar .nav-item.active::before {
     animation: studioPillIn 190ms var(--ease-studio) both;
   }
@@ -1157,13 +1202,16 @@ body.script-focus-mode .app-content {
       box-shadow 160ms ease,
       transform 140ms var(--ease-studio);
   }
+
   .btn-primary:not(:disabled):hover {
     transform: translateY(-1px);
   }
+
   .btn:not(:disabled):active {
     transform: scale(0.98);
     transition-duration: 75ms;
   }
+
   .icon-btn:not(:disabled):active {
     transform: scale(0.92);
     transition-duration: 75ms;
@@ -1180,6 +1228,7 @@ body.script-focus-mode .app-content {
       background-color 180ms ease,
       box-shadow 200ms var(--ease-studio);
   }
+
   .print-tool:is(:hover, :focus-visible),
   .library-card:hover {
     transform: translateY(-2px);
@@ -1189,9 +1238,11 @@ body.script-focus-mode .app-content {
   .studio-dialog[open] {
     animation: studioDialogIn 200ms var(--ease-studio) both;
   }
+
   .studio-dialog[open]::backdrop {
     animation: studioBackdropIn 180ms ease both;
   }
+
   .dropdown-popover {
     transform-origin: top right;
     animation: studioPopoverIn 160ms var(--ease-studio) both;
@@ -1202,17 +1253,20 @@ body.script-focus-mode .app-content {
   .notif-item {
     animation: studioFadeUp 180ms var(--ease-studio) both;
   }
-  details[open] > :not(summary) {
+
+  details[open]> :not(summary) {
     animation: studioSoftFade 180ms ease both;
   }
+
   .project-track i,
   .library-progress-track span,
-  [role="progressbar"] > div {
+  [role="progressbar"]>div {
     transition: width 380ms var(--ease-studio), background-color 200ms ease;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .app-layout *,
   .app-layout *::before,
   .app-layout *::after,

@@ -137,10 +137,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const stateRef = useRef(state);
   const versionRef = useRef<number>(0);
+  const editRevRef = useRef(0);
+  const savedRevRef = useRef(0);
+  const sessionEpochRef = useRef(0);
   const dirtyRef = useRef(false);
   const conflictRef = useRef<SaveConflict | null>(null);
   const inFlightSaveRef = useRef(false);
   const saveTimer = useRef<number | null>(null);
+  const persistStateRef = useRef<((snapshot: AppState, versionOverride?: number) => Promise<void>) | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
@@ -153,8 +157,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const persistState = useCallback(async (snapshot: AppState, versionOverride?: number) => {
     if (inFlightSaveRef.current) return;
     inFlightSaveRef.current = true;
+    const epoch = sessionEpochRef.current;
+    const sentRev = editRevRef.current;
     const payload = stripOversizedInlineMedia(snapshot);
     const attemptVersion = versionOverride ?? versionRef.current;
+    let shouldFlushAgain = false;
     setSaveStatus("saving");
     setSaveError(null);
     try {
@@ -162,12 +169,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         state: payload,
         version: attemptVersion,
       });
+      if (epoch !== sessionEpochRef.current) return;
       versionRef.current = res.version;
-      dirtyRef.current = false;
+      savedRevRef.current = Math.max(savedRevRef.current, sentRev);
       conflictRef.current = null;
       setSaveConflict(null);
-      setSaveStatus("saved");
+      // If newer edits arrived while this request was in flight, keep dirty=true and flush them next.
+      if (editRevRef.current > sentRev) {
+        dirtyRef.current = true;
+        shouldFlushAgain = true;
+        setSaveStatus("saving");
+      } else {
+        dirtyRef.current = false;
+        setSaveStatus("saved");
+      }
     } catch (err) {
+      if (epoch !== sessionEpochRef.current) return;
       setSaveStatus("error");
       if (err instanceof ApiError && err.status === 409) {
         // Fetch server draft without overwriting local state so BOTH drafts stay safe.
@@ -175,11 +192,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         let serverState: AppState | null = null;
         try {
           const latest = await api.get<{ state: Partial<AppState>; version?: number }>("/api/state");
+          if (epoch !== sessionEpochRef.current) return;
           if (typeof latest.version === "number") serverVersion = latest.version;
           serverState = mergeState(latest.state, user);
         } catch {
           /* Keep local draft and message even if reading the newer server copy fails. */
         }
+        if (epoch !== sessionEpochRef.current) return;
         const message =
           "Another tab saved a newer version. Both your local draft and the server draft are kept safe.";
         const conflict: SaveConflict = { serverVersion, serverState, message };
@@ -193,8 +212,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       inFlightSaveRef.current = false;
+      if (shouldFlushAgain && epoch === sessionEpochRef.current && !conflictRef.current) {
+        void persistStateRef.current?.(stateRef.current);
+      }
     }
   }, [user]);
+
+  useEffect(() => {
+    persistStateRef.current = persistState;
+  }, [persistState]);
 
   useEffect(() => {
     if (!user || !ready || !dirtyRef.current || conflictRef.current) return;
@@ -240,6 +266,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [user, ready]);
 
   const setState = useCallback((patch: StatePatch) => {
+    editRevRef.current += 1;
     dirtyRef.current = true;
     setStateState((prev) =>
       typeof patch === "function" ? patch(prev) : { ...prev, ...patch }
@@ -247,16 +274,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadUserState = useCallback(async () => {
+    sessionEpochRef.current += 1;
+    const epoch = sessionEpochRef.current;
     const session = await api.get<{ authenticated: boolean; user: User | null }>("/api/auth/session");
+    if (epoch !== sessionEpochRef.current) return;
     if (!session.authenticated || !session.user) {
       dirtyRef.current = false;
+      editRevRef.current = 0;
+      savedRevRef.current = 0;
+      conflictRef.current = null;
+      setSaveConflict(null);
       setUser(null);
       setReady(false);
       return;
     }
     const res = await api.get<{ state: Partial<AppState>; version?: number }>("/api/state");
+    if (epoch !== sessionEpochRef.current) return;
     versionRef.current = typeof res.version === "number" ? res.version : 0;
     dirtyRef.current = false;
+    editRevRef.current = 0;
+    savedRevRef.current = 0;
+    conflictRef.current = null;
+    setSaveConflict(null);
     setUser(session.user);
     setStateState(mergeState(res.state, session.user));
     setSaveStatus("idle");
@@ -265,9 +304,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reloadState = useCallback(async () => {
+    sessionEpochRef.current += 1;
     const res = await api.get<{ state: Partial<AppState>; version?: number }>("/api/state");
     versionRef.current = typeof res.version === "number" ? res.version : 0;
     dirtyRef.current = false;
+    editRevRef.current = 0;
+    savedRevRef.current = 0;
     conflictRef.current = null;
     setSaveConflict(null);
     setStateState(mergeState(res.state, user));
@@ -295,8 +337,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       void reloadState();
       return;
     }
+    sessionEpochRef.current += 1;
     versionRef.current = conflict.serverVersion;
     dirtyRef.current = false;
+    editRevRef.current = 0;
+    savedRevRef.current = 0;
     conflictRef.current = null;
     setSaveConflict(null);
     setStateState(conflict.serverState);
@@ -311,6 +356,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     const fresh: AppState = { ...DEFAULT_STATE, niche: user?.niche || "" };
     stateRef.current = fresh;
+    editRevRef.current += 1;
     setStateState(fresh);
     dirtyRef.current = true;
     await persistState(fresh);
@@ -330,11 +376,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onExpired = () => {
+      sessionEpochRef.current += 1;
       if (saveTimer.current) {
         window.clearTimeout(saveTimer.current);
         saveTimer.current = null;
       }
       dirtyRef.current = false;
+      editRevRef.current = 0;
+      savedRevRef.current = 0;
       setUser(null);
       setReady(false);
       setStateState(DEFAULT_STATE);
@@ -390,7 +439,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(saveTimer.current);
       saveTimer.current = null;
     }
-    if (dirtyRef.current) {
+    // Only flush directly if no save is already in flight and there is no unresolved conflict.
+    if (dirtyRef.current && !conflictRef.current && !inFlightSaveRef.current) {
       try {
         await api.put("/api/state", {
           state: stripOversizedInlineMedia(stateRef.current),
@@ -401,10 +451,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     }
     // Only the server can clear the HttpOnly session cookie; also clear account-scoped local photo cache.
+    sessionEpochRef.current += 1;
     await clearUserLocalPhotos(user?.id);
     await api.post("/api/auth/logout");
     dirtyRef.current = false;
+    editRevRef.current = 0;
+    savedRevRef.current = 0;
     versionRef.current = 0;
+    conflictRef.current = null;
+    setSaveConflict(null);
     setUser(null);
     setReady(false);
     setSaveStatus("idle");

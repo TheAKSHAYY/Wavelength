@@ -23,9 +23,34 @@ export function resumeStage(project: Project): Stage {
 
 export function scriptText(p: Project) {
   const s = p.longFormScript;
-  return s
-    ? [s.hook, s.intro, ...s.sections.map((x) => x.spokenVoiceover), s.cta].filter(Boolean).join("\n\n")
-    : p.shorts?.[0]?.script?.fullVoiceover || "";
+  if (s) {
+    const joined = [s.hook, s.intro, ...s.sections.map((x) => x.spokenVoiceover), s.cta].filter(Boolean).join("\n\n");
+    if (joined.trim()) return joined;
+  }
+  return p.shorts?.[0]?.script?.fullVoiceover || "";
+}
+
+export function formatScriptMarkdown(p: Project): string {
+  const s = p.longFormScript;
+  if (s) {
+    const parts: string[] = [];
+    if (s.hook?.trim()) parts.push(`### Hook\n${s.hook.trim()}`);
+    if (s.intro?.trim()) parts.push(`### Intro\n${s.intro.trim()}`);
+    s.sections.forEach((sec, idx) => {
+      if (!sec.spokenVoiceover?.trim() && !sec.visualCue?.trim()) return;
+      const body = [
+        sec.spokenVoiceover?.trim() || "",
+        sec.visualCue?.trim() ? `_Visual cue:_ ${sec.visualCue.trim()}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      parts.push(`### ${sec.heading?.trim() || `Scene ${idx + 1}`}\n${body}`);
+    });
+    if (s.cta?.trim()) parts.push(`### Closing line\n${s.cta.trim()}`);
+    if (parts.length > 0) return parts.join("\n\n");
+  }
+  const shortText = p.shorts?.[0]?.script?.fullVoiceover?.trim();
+  return shortText ? `### Short script\n${shortText}` : "(Not written yet)";
 }
 
 const prompts = {

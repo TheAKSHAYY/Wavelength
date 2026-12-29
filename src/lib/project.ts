@@ -52,6 +52,21 @@ export interface ProjectProgress {
   summary: string;
 }
 
+export function hasScriptContent(project: Project): boolean {
+  if (project.shorts && project.shorts.length > 0) {
+    const s = project.shorts[0];
+    if (s.script?.fullVoiceover?.trim() || (s.timeline && s.timeline.length > 0)) return true;
+  }
+  const lf = project.longFormScript;
+  if (!lf) return false;
+  return Boolean(
+    lf.hook?.trim() ||
+      lf.intro?.trim() ||
+      lf.cta?.trim() ||
+      lf.sections.some((sec) => sec.spokenVoiceover?.trim() || sec.visualCue?.trim())
+  );
+}
+
 /**
  * Deterministic 4-step progress calculation (25% per real milestone).
  * Eliminates arbitrary hardcoded percentages across pages.
@@ -63,9 +78,7 @@ export function calculateProjectProgress(project: Project): ProjectProgress {
       project.packaging?.recommendedTitle ||
       project.packaging?.visualBlueprint
   );
-  const hasScriptOrShort = Boolean(
-    (project.shorts && project.shorts.length > 0) || project.longFormScript
-  );
+  const hasScriptOrShort = hasScriptContent(project);
   const isReady = project.status === "Ready to Record" || project.status === "Published";
 
   const steps: ProgressStep[] = [

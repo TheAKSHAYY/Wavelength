@@ -419,15 +419,19 @@ router.post(
     const sharpPos =
       objectPosition === "left" ? "west" : objectPosition === "right" ? "east" : "center";
 
-    const base = sharp(imageBuffer, { limitInputPixels: 40_000_000 }).resize(1280, 720, {
-      fit: "cover",
-      position: sharpPos,
-    });
-
-    const compositeBuffer =
-      overlays.length > 0
-        ? await base.composite(overlays).jpeg({ quality: 93 }).toBuffer()
-        : await base.jpeg({ quality: 93 }).toBuffer();
+    let compositeBuffer: Buffer;
+    try {
+      const base = sharp(imageBuffer, { limitInputPixels: 40_000_000 }).resize(1280, 720, {
+        fit: "cover",
+        position: sharpPos,
+      });
+      compositeBuffer =
+        overlays.length > 0
+          ? await base.composite(overlays).jpeg({ quality: 93 }).toBuffer()
+          : await base.jpeg({ quality: 93 }).toBuffer();
+    } catch {
+      return res.status(400).json({ error: "Unable to decode this image. Try another JPG, PNG or WebP." });
+    }
 
     const acceptHeader = req.headers.accept || "";
     if (acceptHeader.includes("image/") || req.query.format === "binary") {

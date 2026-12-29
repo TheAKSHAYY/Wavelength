@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { learnFromProjects, credibleTitle, titleShape, titleFit } from "../services/creatorBrain.js";
+import { creatorDefaults, forProject, languageDirection, tailorPrompt, voiceRulesFromState } from "../services/creatorPreferences.js";
 import { parseTitleResponse, runTitleIntelligencePipeline } from "../services/titleIntelligence.js";
 
 const complete = vi.hoisted(() => vi.fn());
@@ -80,4 +81,61 @@ it("keeps complete titles if the model cuts off and ignores the broken draft", a
   complete.mockResolvedValueOnce({ text: '{"titles":[{"title":"Camera 100% guaranteed"},{"title":"Camera settings for sunset"},{"title":"Cam' });
   const result = await runTitleIntelligencePipeline("Camera settings");
   expect(result.titles.map(t => t.title)).toEqual(["Camera settings for sunset"]);
+});
+
+it("keeps two creator profiles distinct on the same topic without leaking IDs, emails, or cleared history", () => {
+  const topic = "Phone se Bareilly ko cinematic kaise dikhaun?";
+  const profileA = {
+    id: "user-secret-a",
+    email: "alice@example.test",
+    niche: "Mobile filmmaking",
+    target_audience: "Complete beginners",
+    tone: "casual-friendly",
+    upload_goal: "Weekly",
+    creator_brief: "Use everyday street spots.",
+  };
+  const profileB = {
+    id: "user-secret-b",
+    email: "bob@example.test",
+    niche: "Travel vlogs",
+    target_audience: "Weekend travellers",
+    tone: "story-driven",
+    upload_goal: "Monthly",
+    creator_brief: "Focus on sunset silhouettes.",
+  };
+  const clearedState = {
+    creatorLearning: true,
+    creatorDna: { preferredVocab: "real talk", avoidPhrases: "guaranteed, viral hack", clearedAt: "2026-12-28T00:00:00.000Z" },
+    projects: [
+      { ...projects[0], updatedAt: "2026-12-20T00:00:00.000Z" },
+      { ...projects[1], updatedAt: "2026-12-20T00:00:00.000Z" },
+      { ...projects[2], updatedAt: "2026-12-20T00:00:00.000Z" },
+    ],
+  };
+  expect(learnFromProjects(clearedState, "Hinglish")).toBeUndefined();
+  expect(voiceRulesFromState({ ...clearedState, creatorLearning: false })).toBeUndefined();
+
+  const prefsA = forProject(
+    { ...creatorDefaults(profileA), voiceRules: voiceRulesFromState(clearedState) },
+    { language: "Hinglish", audience: "College beginners" }
+  );
+  const prefsB = forProject(creatorDefaults(profileB), { language: "Hindi" });
+  const promptA = tailorPrompt(topic, prefsA, "titles");
+  const promptB = tailorPrompt(topic, prefsB, "titles");
+
+  expect(promptA).toContain("College beginners");
+  expect(promptA).toContain("real talk");
+  expect(promptA).toContain("guaranteed, viral hack");
+  expect(promptA).not.toContain("alice@example.test");
+  expect(promptA).not.toContain("user-secret-a");
+  expect(promptA).not.toContain("Phone se shoot");
+  expect(promptB).toContain("Weekend travellers");
+  expect(promptB).toContain("Narrative & Case Study");
+  expect(promptB).not.toContain("real talk");
+  expect(promptB).not.toContain("bob@example.test");
+  expect(promptB).not.toContain("user-secret-b");
+
+  expect(languageDirection("English")).toContain("English");
+  expect(languageDirection("Hindi")).toContain("Devanagari");
+  expect(languageDirection("Hinglish")).toContain("Roman letters");
 });

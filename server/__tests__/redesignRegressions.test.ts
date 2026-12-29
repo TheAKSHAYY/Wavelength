@@ -10,6 +10,7 @@ import {
   classifyHttpFailure,
   classifyNetworkFailure,
   parseRetryAfterMs,
+  providerDeadline,
 } from "../services/aiProvider.js";
 import { parseTitleResponse } from "../services/titleIntelligence.js";
 
@@ -212,6 +213,16 @@ describe("AI interruption hardening — Retry-After, cancellation, and error hyg
     expect(classifyParseFailure(new Error("AI returned an incomplete script."))).toBe(
       "INCOMPLETE_RESPONSE"
     );
+  });
+
+  it("reserves deadline budget for a backup provider so primary retries cannot starve fallback", () => {
+    const now = 1_000;
+    const totalEnd = now + 28_000;
+    const primaryEnd = providerDeadline(totalEnd, true, now);
+    const soloEnd = providerDeadline(totalEnd, false, now);
+    expect(soloEnd).toBe(totalEnd);
+    expect(totalEnd - primaryEnd).toBeGreaterThanOrEqual(4_000);
+    expect(primaryEnd - now).toBeGreaterThan(15_000);
   });
 });
 

@@ -735,6 +735,9 @@ export default function PackagingPage() {
       if (cancelled || !cached) return;
       setUploadedPhotoUrl((cur) => cur || cached);
       setPhotoCachedLocally(true);
+      setLocalPhotoNotice(
+        "Photo restored from this browser for this account (device-local only — export JPEG before switching devices)."
+      );
     });
     return () => {
       cancelled = true;
