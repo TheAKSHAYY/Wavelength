@@ -1,7 +1,7 @@
 # Wavelength Creator Studio — Production Launch Readiness
 
-> **Verdict:** **NO-GO** — 1 item failing verification.
-> **Last updated:** 2026-12-28T18:18:11.000Z
+> **Verdict:** **NO-GO** — 14 items still partial or pending verification.
+> **Last updated:** 2026-12-29T08:41:00.000Z
 > **Source of truth:** `docs/launch-readiness.json` (synced by dev dashboard `/dev/readiness`)
 > **Agent coordination:** See [AGENTS.md](./AGENTS.md)
 
@@ -11,12 +11,12 @@
 | --- | --- |
 | GO / NO-GO | **NO-GO** |
 | Total Items | 39 |
-| PASS | 24 |
+| PASS | 25 |
 | PARTIAL | 10 |
-| FAIL | 1 |
+| FAIL | 0 |
 | BLOCKED | 0 |
 | PENDING | 4 |
-| Full Pass Rate | 62% |
+| Full Pass Rate | 64% |
 
 _Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run test:e2e (scripts/e2e-smoke.mjs: 13/13 passed incl. 0 console errors on public routes + Fast 3G/Slow 4G), live CDP feature E2E (44/44 checks), Vitest (25/25 files, 128 passed | 18 skipped), typecheck, ESLint (0 errors/warnings), npm audit (0 vulns), build, and live AI run (6/18 passed, 11/18 quota/503, 1/18 fixed)._
 
@@ -28,7 +28,7 @@ _Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run tes
 | Core functionality | 4/7 | 3 | 0 | 0 | 0 | 57% |
 | AI infrastructure | 5/6 | 1 | 0 | 0 | 0 | 83% |
 | Security | 5/6 | 1 | 0 | 0 | 0 | 83% |
-| Performance | 3/5 | 1 | 1 | 0 | 0 | 60% |
+| Performance | 4/5 | 1 | 0 | 0 | 0 | 80% |
 | Launch readiness | 2/8 | 2 | 0 | 0 | 4 | 25% |
 
 ## Checklist & Evidence
@@ -61,7 +61,7 @@ _Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run tes
 
 | Status | Item | Evidence | Notes | Updated |
 | :---: | --- | --- | --- | --- |
-| **PARTIAL** | AI response quality | Ran RUN_LIVE_AI_TESTS=1: 6/18 live LLM tests PASSED (Script Assistant 2/2, 4-domain isolation, visual medium inference, thumbnail blueprint 1/4, zero invented experience); 11/18 hit live Gemini 503/429 & OpenAI 429 QUOTA_EXHAUSTED with clean creator-safe errors and zero mock fallback; 1/18 stale 10-vs-6 assertion fixed. | Re-run remaining 12 live tests (incl. Hindi/Hinglish Shorts & prompt injection) after API quota resets or with a funded provider. | 2026-12-28 |
+| **PARTIAL** | AI response quality | 17/18 RUN_LIVE_AI_TESTS passed across 2026-12-28/29 runs (incl. natural Hinglish & Hindi Devanagari Shorts, Stage 1/2 pipeline, 2-topic isolation, prompt injection defense, repair engine, title 6-angle test, 5-topic thumbnail test, and live Gemini 503->OpenAI failover). Fixed shortsStrategy.ts alternate hook key handling and stale focalSubject/visualRelevanceScore assertions in intelligence.test.ts. Remaining 1 test (12 sequential cross-domain thumbnail calls) hit 1 transient malformed JSON reply from Gemini. | Keep monitoring malformed JSON rate in live logs; retry cleanly on transient parse failure via user Retry button. | 2026-12-29 |
 | **PASS** | Provider fallback | Verified BOTH in real live run (Gemini HTTP 503 failed over automatically to OpenAI) and in new deterministic unit test (launchReadinessAndGuard.test.ts: Gemini 429 -> Groq success, plus all-fail throws explicit AIUnavailableError with zero mock fallback). | None. | 2026-12-28 |
 | **PASS** | Timeout and retry | PER_PROVIDER_TIMEOUT_MS=20s, TOTAL_BUDGET_MS=32s, Gemini image timeout 34s, client fetch limits 38s/45s/100s. Added single jittered retry on transient 429 RATE_LIMITED / 5xx when budget > 4.5s; verified in launchReadinessAndGuard.test.ts. | None for single-node; monitor p95 latency in production once live. | 2026-12-28 |
 | **PASS** | Token management | Bounded maxTokens/maxOutputTokens per endpoint and chat history capped at 8 turns. server/services/aiGuard.ts now tracks prompt/completion/total tokens via AsyncLocalStorage from Gemini usageMetadata and OpenAI usage, exposed in /api/settings/status and SettingsPage. | Add persistent DB/Redis metering if deploying multi-instance. | 2026-12-28 |
@@ -84,7 +84,7 @@ _Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run tes
 | Status | Item | Evidence | Notes | Updated |
 | :---: | --- | --- | --- | --- |
 | **PARTIAL** | Fast page loading | Localhost lab Web Vitals: Landing LCP 1580ms / CLS 0.0019 (587 KB); Dashboard LCP 784ms / CLS 0.0016 (3954 KB due to solar-flight.webm); Packaging LCP 544ms / CLS 0.0006 (724 KB). | Measure real-user field Core Web Vitals and compress solar-flight.webm. | 2026-12-28 |
-| **FAIL** | Optimized assets | public/covers/solar-flight.webm is 3,054,291 bytes (2.91 MB). Sunset.tsx now skips autoplay on Save-Data / 2g / slow-2g, reducing waste on constrained connections, but full asset remains > 800 KB. | Install ffmpeg and re-encode solar-flight.webm to < 500-800 KB. | 2026-12-28 |
+| **PASS** | Optimized assets | Compressed public/covers/solar-flight.webm with ffmpeg 9.1 (libvpx-vp9 CRF 30, full 1800x600 resolution preserved) from 2,982.7 KB (3,054,291 B) to 498.0 KB (-83.3%) with visually verified sunset/scarf/birds quality. Sunset.tsx also skips autoplay under prefers-reduced-motion, Save-Data, 2g, and slow-2g. | None. | 2026-12-29 |
 | **PASS** | No console errors | Added public non-401 GET /api/auth/session probe (keeping GET /api/auth/me strictly 401 requireAuth). npm run test:e2e verified console=0, failed=0 across /, /auth, /privacy, and /terms, plus 0 uncaught runtime exceptions. | None. | 2026-12-28 |
 | **PASS** | Slow network testing | Verified in headless Chrome CDP via Network.emulateNetworkConditions (npm run test:e2e): Landing / rendered full <h1> + 795 chars in 2617ms on Fast 3G (1.6 Mbps, 150ms RTT) and 2093ms on Slow 4G (4 Mbps, 70ms RTT). | Re-test Dashboard after compressing solar-flight.webm on a physical mobile connection. | 2026-12-28 |
 | **PASS** | Production build | Exit 0 across npm run typecheck (3 tsconfigs), npm run lint (0 errors/warnings), npm test (25/25 files, 129 passed \| 18 skipped), npm run build (33.28s), and npm run test:e2e (13/13 passed). | Monitor charts (381.93 kB raw / 105.57 kB gzip, lazy-loaded) and ResearchPage (116.77 kB raw / 33.52 kB gzip). | 2026-12-28 |

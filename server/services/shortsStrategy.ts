@@ -121,10 +121,12 @@ Generate the Stage 1 Strategy JSON.`;
   const hooks: ShortsHookOption[] = Array.isArray(parsed.hooks)
     ? parsed.hooks
         .map((h: any, idx: number) => ({
-          id: String(h?.id || `hook_${idx + 1}`),
-          hookText: String(h?.hookText || "").trim(),
-          type: h?.type || "Curiosity",
-          whyItWorks: String(h?.whyItWorks || "").trim(),
+          id: String((typeof h === "object" && h?.id) || `hook_${idx + 1}`),
+          hookText: String(
+            typeof h === "string" ? h : h?.hookText ?? h?.text ?? h?.hook ?? ""
+          ).trim(),
+          type: (typeof h === "object" && h?.type) || "Curiosity",
+          whyItWorks: String((typeof h === "object" && h?.whyItWorks) || "").trim(),
         }))
         .filter((h: ShortsHookOption) => h.hookText.length > 0)
     : [];

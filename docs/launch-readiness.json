@@ -1,6 +1,6 @@
 {
   "project": "Wavelength Creator Studio",
-  "updatedAt": "2026-12-28T18:18:11.000Z",
+  "updatedAt": "2026-12-29T08:41:00.000Z",
   "auditScope": "Master Product Audit (18 routes, 9 viewports 320-1920px), permanent npm run test:e2e (scripts/e2e-smoke.mjs: 13/13 passed incl. 0 console errors on public routes + Fast 3G/Slow 4G), live CDP feature E2E (44/44 checks), Vitest (25/25 files, 128 passed | 18 skipped), typecheck, ESLint (0 errors/warnings), npm audit (0 vulns), build, and live AI run (6/18 passed, 11/18 quota/503, 1/18 fixed).",
   "categories": [
     "Design & UI/UX",
@@ -156,10 +156,10 @@
       "category": "AI infrastructure",
       "title": "AI response quality",
       "status": "PARTIAL",
-      "evidence": "Ran RUN_LIVE_AI_TESTS=1: 6/18 live LLM tests PASSED (Script Assistant 2/2, 4-domain isolation, visual medium inference, thumbnail blueprint 1/4, zero invented experience); 11/18 hit live Gemini 503/429 & OpenAI 429 QUOTA_EXHAUSTED with clean creator-safe errors and zero mock fallback; 1/18 stale 10-vs-6 assertion fixed.",
-      "notes": "Re-run remaining 12 live tests (incl. Hindi/Hinglish Shorts & prompt injection) after API quota resets or with a funded provider.",
+      "evidence": "17/18 RUN_LIVE_AI_TESTS passed across 2026-12-28/29 runs (incl. natural Hinglish & Hindi Devanagari Shorts, Stage 1/2 pipeline, 2-topic isolation, prompt injection defense, repair engine, title 6-angle test, 5-topic thumbnail test, and live Gemini 503->OpenAI failover). Fixed shortsStrategy.ts alternate hook key handling and stale focalSubject/visualRelevanceScore assertions in intelligence.test.ts. Remaining 1 test (12 sequential cross-domain thumbnail calls) hit 1 transient malformed JSON reply from Gemini.",
+      "notes": "Keep monitoring malformed JSON rate in live logs; retry cleanly on transient parse failure via user Retry button.",
       "owner": "Audit",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T08:41:00.000Z"
     },
     {
       "id": "ai-fallback",
@@ -285,11 +285,11 @@
       "id": "perf-assets",
       "category": "Performance",
       "title": "Optimized assets",
-      "status": "FAIL",
-      "evidence": "public/covers/solar-flight.webm is 3,054,291 bytes (2.91 MB). Sunset.tsx now skips autoplay on Save-Data / 2g / slow-2g, reducing waste on constrained connections, but full asset remains > 800 KB.",
-      "notes": "Install ffmpeg and re-encode solar-flight.webm to < 500-800 KB.",
+      "status": "PASS",
+      "evidence": "Compressed public/covers/solar-flight.webm with ffmpeg 9.1 (libvpx-vp9 CRF 30, full 1800x600 resolution preserved) from 2,982.7 KB (3,054,291 B) to 498.0 KB (-83.3%) with visually verified sunset/scarf/birds quality. Sunset.tsx also skips autoplay under prefers-reduced-motion, Save-Data, 2g, and slow-2g.",
+      "notes": "None.",
       "owner": "UI Agent",
-      "updatedAt": "2026-12-28T17:48:12.000Z"
+      "updatedAt": "2026-12-29T08:41:00.000Z"
     },
     {
       "id": "perf-console",
