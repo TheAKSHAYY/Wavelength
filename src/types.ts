@@ -273,6 +273,8 @@ export interface WorkflowShotItem {
 }
 
 export interface ProjectWorkflow {
+  stage?: "discover" | "package" | "write" | "produce" | "publish";
+  approvedStages?: string[];
   takeaway?: string;
   descriptionDraft?: string;
   descriptionLinks?: string;
@@ -308,7 +310,7 @@ export interface Project {
   shorts?: ShortsBlueprintOutput[];
   /** Bounded timestamped snapshots for reversible version history (max 8, inline media stripped). */
   snapshots?: ProjectSnapshot[];
-  /** Optional 8-step Idea-to-Video guided workflow fields. */
+  /** Optional Idea-to-Video guided workflow fields. */
   workflow?: ProjectWorkflow;
 }
 

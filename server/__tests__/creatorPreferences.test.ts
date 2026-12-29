@@ -123,6 +123,19 @@ describe("Authenticated generation with a simulated AI provider", () => {
     expect(prompt).toContain(creator.creator_brief);
     expect(system).toContain("Devanagari");
   });
+  it("uses creator wording with planner overrides and respects opt-out", async () => {
+    const creatorDna = { preferredVocab: "yaar", avoidPhrases: "guaranteed win" };
+    history.mockResolvedValueOnce({ state: { creatorDna } });
+    await post("/generate", { prompt: topic, audience: "Developers", language: "Hindi" });
+    const first = complete.mock.calls[0][0];
+    expect(first.prompt).toContain("yaar");
+    expect(first.prompt).toContain("guaranteed win");
+    expect(first.prompt).toContain("Developers");
+    expect(first.system).toContain("Devanagari");
+    history.mockResolvedValueOnce({ state: { creatorDna, creatorLearning: false } });
+    await post("/generate", { prompt: topic });
+    expect(complete.mock.calls[1][0].prompt).not.toContain("yaar");
+  });
   it("uses the signed-in creator's history and never a client-supplied pattern", async () => {
     const projects = ["Private phone?", "Private video?", "Private camera?"].map(selectedTitle => ({
       language: "English", packaging: { selectedTitle },

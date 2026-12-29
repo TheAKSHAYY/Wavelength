@@ -1,0 +1,179 @@
+.video-plan .plan-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 6px 0;
+}
+.video-plan .plan-details[open] > * + * {
+  margin-top: 12px;
+}
+.video-plan {
+  width: 100%;
+  max-width: 62rem;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  overflow-wrap: anywhere;
+  container: plan / inline-size;
+}
+.video-plan :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.video-plan header > div {
+  flex: 1 1 19rem;
+  min-width: 0;
+}
+.video-plan header {
+  scroll-margin-top: calc(var(--topbar-height, 70px) + 12px);
+}
+.video-plan header:focus {
+  outline: none;
+}
+.video-plan header p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.video-plan :is(small, p) {
+  color: var(--text-secondary);
+  line-height: 1.5;
+  font-size: 14px;
+}
+.video-plan .plan-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.video-plan nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.video-plan nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 12px 2px;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.video-plan nav button:hover {
+  border-color: var(--tool-ink);
+}
+.video-plan nav span {
+  display: grid;
+  place-items: center;
+  background: var(--surface-1);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+}
+.video-plan :is(form, section).card,
+.video-plan .plan-assistant,
+.video-plan article {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.video-plan .card {
+  padding: clamp(14px, 3cqi, 28px);
+}
+.video-plan .card h2 {
+  margin-top: 4px;
+  font-size: clamp(22px, 3.5cqi, 32px);
+  letter-spacing: -0.03em;
+}
+.video-plan .card h2,
+.video-plan .card h3 {
+  color: var(--text-primary);
+}
+.video-plan .card label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.video-plan .card :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.video-plan .card textarea {
+  min-height: 74px;
+  resize: vertical;
+}
+.video-plan .btn {
+  justify-self: start;
+  white-space: normal;
+  height: auto;
+  min-height: 40px;
+}
+.video-plan .plan-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 14px;
+}
+.plan-assistant {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--tool-wash);
+}
+.plan-assistant article {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  white-space: pre-line;
+}
+.plan-assistant [role="status"] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.video-plan footer {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 16px;
+}
+.video-plan footer .btn-primary {
+  margin-left: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plan-assistant [role="status"] svg {
+    animation: plan-pulse 0.85s ease-in-out infinite alternate;
+  }
+  @keyframes plan-pulse {
+    to {
+      opacity: 0.45;
+      transform: scale(0.8);
+    }
+  }
+}
+@container plan (max-width:38rem) {
+  .video-plan nav {
+    gap: 2px;
+  }
+  .video-plan nav button {
+    flex-direction: column;
+    font-size: clamp(10px, 3cqi, 13px);
+    gap: 4px;
+  }
+  .video-plan footer .btn-primary {
+    width: 100%;
+  }
+  .video-plan .plan-assistant .btn {
+    width: 100%;
+  }
+}

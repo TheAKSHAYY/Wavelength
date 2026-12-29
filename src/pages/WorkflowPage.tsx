@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, Copy, Download, ExternalLink, SkipForward, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Copy, Download, ExternalLink, Plus } from "lucide-react";
 import { useStore } from "../lib/store";
 import {
   deriveShotsFromScript,
@@ -8,20 +8,12 @@ import {
   formatChaptersFromKnownTimings,
 } from "../lib/creativeTools";
 import { LANGUAGE_OPTIONS, type OutputLanguage } from "../lib/language";
-import { isPlaceholderTopic } from "../lib/project";
-
-const STEPS = [
-  { id: "idea", label: "Idea" },
-  { id: "research", label: "Research" },
-  { id: "titles", label: "Titles" },
-  { id: "thumbnail", label: "Thumbnail" },
-  { id: "script", label: "Script" },
-  { id: "shotlist", label: "Shot list" },
-  { id: "description", label: "Description" },
-  { id: "checklist", label: "Checklist" },
-] as const;
-
-type StepId = (typeof STEPS)[number]["id"];
+import { appendSnapshot, createProjectSnapshot, isPlaceholderTopic } from "../lib/project";
+import { projectPreferences } from "../lib/creator";
+import { resumeStage, scriptText, stages, type Choice, type Stage } from "../lib/videoPlan";
+import PlanAssistant from "../components/PlanAssistant";
+import type { Project, ProjectLongForm, ProjectWorkflow } from "../types";
+import "../styles/video-plan.css";
 
 const CHECKLIST_ITEMS = [
   { id: "title_cover", label: "Reviewed title and thumbnail together at small phone size" },
@@ -32,63 +24,164 @@ const CHECKLIST_ITEMS = [
 ];
 
 export default function WorkflowPage() {
+  const { activeProject, createProject } = useStore();
+  const [newTopic, setTopic] = useState("");
+  const [starting, setStarting] = useState(false);
+  if (activeProject && !starting)
+    return <Plan key={activeProject.id} proj={activeProject} onNew={() => setStarting(true)} />;
+  return (
+    <div className="page-enter work-page plan-work video-plan">
+      <h1>Idea to Video</h1>
+      <form
+        className="card"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (isPlaceholderTopic(newTopic)) return;
+          const topic = newTopic.trim();
+          createProject({
+            title: topic,
+            topic,
+            contentType: "Full Video",
+            workflow: {
+              stage: "discover",
+              lastTitleForDownstream: topic,
+              lastTopicForDownstream: topic,
+            },
+          });
+          setTopic("");
+          setStarting(false);
+        }}
+      >
+        <label>
+          What do you want to film?
+          <input
+            className="input"
+            value={newTopic}
+            onChange={(e) => setTopic(e.target.value)}
+            placeholder="e.g. Which coding language should I learn first?"
+            maxLength={240}
+          />
+        </label>
+        <small>Start with a rough idea. Choose a title, write your script and plan your shots.</small>
+        <div className="plan-row">
+          <button className="btn btn-primary" disabled={isPlaceholderTopic(newTopic)}>
+            Start video plan <ArrowRight size={16} />
+          </button>
+          {activeProject && (
+            <button type="button" className="btn btn-ghost" onClick={() => setStarting(false)}>
+              Cancel
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function Plan({ proj, onNew }: { proj: Project; onNew: () => void }) {
+  const { updateProject, user } = useStore();
   const navigate = useNavigate();
-  const { activeProject, createProject, updateProject, setCurrentProject } = useStore();
-  const [step, setStep] = useState<StepId>("idea");
-  const [newTopic, setNewTopic] = useState("");
   const [copiedDesc, setCopiedDesc] = useState(false);
-
-  const proj = activeProject;
-  const wf = proj?.workflow || {};
-  const skipped = new Set(wf.skippedSteps || []);
-  const currentIdx = STEPS.findIndex((s) => s.id === step);
-
-  const currentTitle = proj?.packaging?.selectedTitle || proj?.title || "";
-  const currentTopic = proj?.topic || "";
-  const affectedLater = proj
-    ? detectAffectedWorkflowSteps({
-        currentTitle,
-        currentTopic,
-        lastTitleForDownstream: wf.lastTitleForDownstream,
-        lastTopicForDownstream: wf.lastTopicForDownstream,
-        hasScript: Boolean(proj.longFormScript),
-        hasDescription: Boolean(wf.descriptionDraft?.trim()),
-        hasShots: Boolean(wf.shotList?.length),
-      })
-    : [];
-
-  const updateWf = (patch: Partial<NonNullable<typeof proj>["workflow"]>) => {
-    if (!proj) return;
-    updateProject(proj.id, { workflow: { ...(proj.workflow || {}), ...patch } });
-  };
-
-  const skipStep = () => {
-    if (!proj) return;
-    const nextSkipped = Array.from(new Set([...(wf.skippedSteps || []), step]));
-    updateWf({ skippedSteps: nextSkipped });
-    if (currentIdx < STEPS.length - 1) setStep(STEPS[currentIdx + 1].id);
-  };
-
-  const markBaseline = () => {
-    if (!proj) return;
-    updateWf({ lastTitleForDownstream: currentTitle.trim(), lastTopicForDownstream: currentTopic.trim() });
-  };
-
-  const handleStartFromIdea = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isPlaceholderTopic(newTopic)) return;
-    const created = createProject({
-      title: newTopic.trim(),
-      topic: newTopic.trim(),
-      contentType: "Full Video",
-      workflow: { lastTitleForDownstream: newTopic.trim(), lastTopicForDownstream: newTopic.trim() },
-    });
-    setCurrentProject(created.id);
-    setNewTopic("");
-    setStep("research");
-  };
-
+  const [copyError, setCopyError] = useState(false);
+  const prefs = projectPreferences(user, proj);
+  const wf = proj.workflow || {};
+  const step = resumeStage(proj);
+  const currentIdx = stages.findIndex((s) => s.id === step);
+  const stage = stages[currentIdx];
+  const next = stages[currentIdx + 1];
+  const approved = wf.approvedStages || [];
+  const currentTitle = proj.packaging?.selectedTitle ?? proj.title;
+  const currentTopic = proj.topic;
   const shots = wf.shotList || [];
+  const short = proj.shorts?.[0];
+  const script = proj.longFormScript;
+  const affectedLater = detectAffectedWorkflowSteps({
+    currentTitle,
+    currentTopic,
+    lastTitleForDownstream: wf.lastTitleForDownstream,
+    lastTopicForDownstream: wf.lastTopicForDownstream,
+    hasScript: Boolean(script || short),
+    hasDescription: Boolean(wf.descriptionDraft?.trim()),
+    hasShots: Boolean(shots.length),
+  });
+  function update(patch: Partial<Project>, fields: ProjectWorkflow = {}) {
+    updateProject(proj.id, {
+      ...patch,
+      workflow: {
+        ...wf,
+        stage: step,
+        ...fields,
+        approvedStages: approved.filter((id) => stages.slice(0, currentIdx).some((s) => s.id === id)),
+      },
+    });
+  }
+  const updateWf = (fields: ProjectWorkflow) => update({}, fields);
+  function go(id: Stage, approve = false) {
+    updateProject(proj.id, {
+      workflow: {
+        ...wf,
+        stage: id,
+        approvedStages: approve ? Array.from(new Set([...approved, step])) : approved,
+        lastTitleForDownstream: wf.lastTitleForDownstream ?? currentTitle.trim(),
+        lastTopicForDownstream: wf.lastTopicForDownstream ?? currentTopic.trim(),
+      },
+    });
+    const header = document.getElementById("plan-start");
+    header?.focus({ preventScroll: true });
+    header?.scrollIntoView({ block: "start" });
+  }
+  function pick(item: Choice) {
+    if (step === "discover") {
+      if ((proj.research?.angle || wf.takeaway) && !window.confirm("Replace the current angle and takeaway?")) return;
+      update({ research: { ...proj.research, topic: proj.topic, angle: item.text } }, { takeaway: item.detail });
+    } else if (step === "package") {
+      if (
+        (proj.packaging?.selectedTitle || proj.packaging?.overlayText || proj.title !== proj.topic) &&
+        !window.confirm("Replace your title and thumbnail text?")
+      )
+        return;
+      update({
+        title: item.text,
+        packaging: { ...proj.packaging, selectedTitle: item.text, overlayText: item.detail },
+      });
+    } else if (step === "write" && item.script) {
+      if (script && !window.confirm("Replace this script? A copy will be kept in version history.")) return;
+      update({
+        longFormScript: item.script,
+        snapshots: script
+          ? appendSnapshot(proj, createProjectSnapshot(proj, "before-regenerate", "Before guided script"))
+          : proj.snapshots,
+      });
+    } else if (step === "publish") {
+      if (wf.descriptionDraft && !window.confirm("Replace your description?")) return;
+      updateWf({ descriptionDraft: item.text });
+    }
+  }
+  function editScript(patch: Partial<ProjectLongForm>) {
+    const empty = { title: currentTitle, hook: "", intro: "", sections: [], cta: "", estimatedMinutes: 1 };
+    update({ longFormScript: { ...(script || empty), ...patch } });
+  }
+  function buildShots() {
+    if (shots.length && !window.confirm("Replace the current shot list, including manual edits?")) return;
+    const shotList = script
+      ? deriveShotsFromScript(script)
+      : (short?.timeline || []).map((scene, i) => ({
+          id: "short_" + i,
+          sectionHeading: "Scene " + (i + 1),
+          framing: scene.productionMethod,
+          bRoll: scene.voiceover,
+        }));
+    if (shotList.length) updateWf({ shotList });
+  }
+  const topicMissing = isPlaceholderTopic(currentTopic);
+  const studio = (path: string, label: string) => (
+    <button
+      className="btn btn-ghost btn-sm"
+      onClick={() => navigate(path, { state: { projectId: proj.id, topic: proj.topic, title: currentTitle } })}
+    >
+      {label} <ExternalLink size={14} />
+    </button>
+  );
   const chapters = formatChaptersFromKnownTimings(shots);
   const fullDescription = [
     wf.descriptionDraft?.trim() || "",
@@ -101,10 +194,11 @@ export default function WorkflowPage() {
   const copyDescription = async () => {
     try {
       await navigator.clipboard.writeText(fullDescription);
+      setCopyError(false);
       setCopiedDesc(true);
       setTimeout(() => setCopiedDesc(false), 1800);
     } catch {
-      /* Clipboard unavailable; keep button honest. */
+      setCopyError(true);
     }
   };
 
@@ -114,17 +208,23 @@ export default function WorkflowPage() {
 
 Topic: ${proj.topic}
 Language: ${proj.language || "English"}
-Audience: ${proj.targetAudience || "General"}
+Audience: ${prefs.audience || "General"}
 Takeaway: ${wf.takeaway || "(not set)"}
 
+Angle: ${proj.research?.angle || "(not set)"}
+Thumbnail text: ${proj.packaging?.overlayText || "(not set)"}
+
 ## Hook & Script
-${proj.longFormScript ? `${proj.longFormScript.hook}\n\n${proj.longFormScript.sections.map((s) => `### ${s.heading}\n${s.spokenVoiceover}`).join("\n\n")}` : "(Not written yet)"}
+${scriptText(proj) || "(Not written yet)"}
 
 ## Shot List
 ${shots.length ? shots.map((s, i) => `${i + 1}. **${s.sectionHeading}** (${s.estimatedSeconds ? `${s.estimatedSeconds}s` : "timing TBD"}) — ${s.framing} | B-roll: ${s.bRoll}`).join("\n") : "(Not generated yet)"}
 
 ## Description
 ${fullDescription || "(Empty)"}
+
+## Upload checklist
+${CHECKLIST_ITEMS.map((item) => "- [" + (wf.checklist?.[item.id] ? "x" : " ") + "] " + item.label).join("\n")}
 `;
     const blob = new Blob([md], { type: "text/markdown" });
     const url = URL.createObjectURL(blob);
@@ -137,218 +237,331 @@ ${fullDescription || "(Empty)"}
     URL.revokeObjectURL(url);
   };
 
-  if (!proj) {
-    return (
-      <div className="page-enter work-page plan-work" style={{ maxWidth: 820, margin: "0 auto", display: "grid", gap: 20 }}>
-        <header>
-          <h1 style={{ margin: 0, fontSize: 26 }}>Idea to Video</h1>
-          <p style={{ margin: "6px 0 0", color: "var(--text-secondary)", fontSize: 14 }}>
-            Start with one topic and move step by step from research to publishing checklist. Skip or revisit any step anytime.
-          </p>
-        </header>
-        <form className="card" onSubmit={handleStartFromIdea} style={{ padding: 20, display: "grid", gap: 12 }}>
-          <label style={{ display: "grid", gap: 6, fontWeight: 600, fontSize: 14 }}>
-            Video idea
-            <input
-              className="input"
-              value={newTopic}
-              onChange={(e) => setNewTopic(e.target.value)}
-              placeholder="e.g. Python vs Java for college beginners"
-              maxLength={240}
-            />
-          </label>
-          <button type="submit" className="btn btn-primary" disabled={isPlaceholderTopic(newTopic)} style={{ justifySelf: "start" }}>
-            Start 8-step plan <ArrowRight size={15} />
-          </button>
-        </form>
-      </div>
-    );
-  }
-
   return (
-    <div className="page-enter work-page plan-work" style={{ maxWidth: 1020, margin: "0 auto", display: "grid", gap: 18, paddingBottom: 60 }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+    <div className="page-enter work-page plan-work video-plan">
+      <header className="plan-row" id="plan-start" tabIndex={-1}>
         <div>
-          <h1 style={{ margin: 0, fontSize: "clamp(22px, 3vw, 28px)" }}>Idea to Video</h1>
-          <p style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--text-secondary)" }}>
-            <strong>{proj.title}</strong> · Step {currentIdx + 1} of {STEPS.length}
-          </p>
+          <h1>Idea to Video</h1>
+          <p>{currentTitle || currentTopic}</p>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={exportPack} style={{ gap: 6 }}>
-          <Download size={14} aria-hidden="true" /> Export plan (.md)
+        <button className="btn btn-secondary btn-sm" onClick={onNew}>
+          <Plus size={15} /> New plan
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={exportPack}>
+          <Download size={15} /> Export plan
         </button>
       </header>
-
+      <nav aria-label="Video plan stages">
+        {stages.map((s, i) => (
+          <button key={s.id} aria-current={step === s.id ? "step" : undefined} onClick={() => go(s.id)}>
+            <span>{approved.includes(s.id) ? <Check size={15} aria-label="Approved" /> : i + 1}</span>
+            {s.label}
+          </button>
+        ))}
+      </nav>
       {affectedLater.length > 0 && (
-        <div role="status" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 10, border: "1px solid var(--accent-amber-border)", background: "var(--accent-amber-dim)", flexWrap: "wrap", fontSize: 13 }}>
-          <AlertTriangle size={15} color="var(--accent-amber)" aria-hidden="true" />
-          <span style={{ flex: 1, minWidth: 200 }}>
-            Title or topic changed — <strong>{affectedLater.join(", ")}</strong> may need review. Your edits were kept untouched.
-          </span>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={markBaseline}>
-            Keep current drafts
+        <div className="plan-row card" role="status">
+          Your idea or title changed. Review {affectedLater.join(", ")}.
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={() =>
+              updateWf({ lastTitleForDownstream: currentTitle.trim(), lastTopicForDownstream: currentTopic.trim() })
+            }
+          >
+            Reviewed
           </button>
         </div>
       )}
-
-      <label className="plan-picker">
-        Jump to a step
-        <select className="input" value={step} onChange={e => setStep(e.target.value as StepId)}>
-          {STEPS.map((s, i) => <option key={s.id} value={s.id}>{i + 1}. {s.label}{skipped.has(s.id) ? " (skipped)" : ""}</option>)}
-        </select>
-      </label>
-      <nav aria-label="Idea to Video steps" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(105px, 1fr))", gap: 6 }}>
-        {STEPS.map((s, idx) => {
-          const active = s.id === step;
-          const isSkipped = skipped.has(s.id);
-          return (
-            <button
-              key={s.id}
-              type="button"
-              aria-current={active ? "step" : undefined}
-              onClick={() => setStep(s.id)}
-              style={{
-                minHeight: 44,
-                padding: "6px 8px",
-                borderRadius: 10,
-                border: `1px solid ${active ? "var(--select-border)" : "var(--border)"}`,
-                background: active ? "var(--select-dim)" : "var(--surface-1)",
-                color: active ? "var(--select-ink)" : isSkipped ? "var(--text-dim)" : "var(--text-secondary)",
-                fontSize: 12.5,
-                fontWeight: active ? 700 : 550,
-                cursor: "pointer",
-                textAlign: "left",
-              }}
-            >
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, marginRight: 5 }}>{idx + 1}.</span>
-              {s.label}{isSkipped && !active ? " (skip)" : ""}
-            </button>
-          );
-        })}
-      </nav>
-
-      <section className="card" style={{ padding: 20, display: "grid", gap: 14 }}>
-        {step === "idea" && (
+      <section className="card">
+        <div>
+          <small>
+            Step {currentIdx + 1} of 5 · {stage.label}
+          </small>
+          <h2>{stage.question}</h2>
+        </div>
+        {step === "discover" ? (
           <>
-            <h2 style={{ margin: 0, fontSize: 18 }}>1. Idea &amp; viewer takeaway</h2>
-            <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600 }}>
-              Core topic
-              <input className="input" value={proj.topic} onChange={(e) => updateProject(proj.id, { topic: e.target.value })} />
-            </label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-              <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600 }}>
-                Target audience
-                <input className="input" value={proj.targetAudience || ""} placeholder="e.g. First-year college students" onChange={(e) => updateProject(proj.id, { targetAudience: e.target.value })} />
-              </label>
-              <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600 }}>
-                Output language
-                <select className="input" value={proj.language || "English"} onChange={(e) => updateProject(proj.id, { language: e.target.value as OutputLanguage })}>
-                  {LANGUAGE_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
-            </div>
-            <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600 }}>
-              Intended viewer takeaway
-              <textarea className="writing-textarea" rows={2} value={wf.takeaway || ""} placeholder="What should the viewer know or be able to do after watching?" onChange={(e) => updateWf({ takeaway: e.target.value })} />
-            </label>
-          </>
-        )}
-
-        {step === "research" && (
-          <>
-            <h2 style={{ margin: 0, fontSize: 18 }}>2. Research &amp; viewer questions</h2>
-            <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-              {proj.research?.angle ? `Chosen angle: ${proj.research.angle}` : "Already have a script or angle? You can skip research and move straight ahead."}
-            </p>
-            <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: "start", gap: 6 }} onClick={() => navigate("/research", { state: { projectId: proj.id, topic: proj.topic } })}>
-              <ExternalLink size={13} /> Open Research Studio
-            </button>
-          </>
-        )}
-
-        {step === "titles" && (
-          <>
-            <h2 style={{ margin: 0, fontSize: 18 }}>3. Title &amp; promise</h2>
-            <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600 }}>
-              Selected title
+            <label>
+              Video idea
               <input
                 className="input"
-                value={currentTitle}
+                maxLength={300}
+                value={currentTopic}
                 onChange={(e) =>
-                  updateProject(proj.id, {
-                    title: e.target.value,
-                    packaging: { ...(proj.packaging || {}), selectedTitle: e.target.value },
+                  update({
+                    topic: e.target.value,
+                    ...(proj.title === currentTopic && !proj.packaging?.selectedTitle ? { title: e.target.value } : {}),
                   })
                 }
               />
             </label>
-            <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: "start", gap: 6 }} onClick={() => navigate("/packaging", { state: { projectId: proj.id, topic: proj.topic, title: currentTitle } })}>
-              <ExternalLink size={13} /> Generate &amp; compare titles
-            </button>
+            <div className="plan-pair">
+              <label>
+                Audience
+                <input
+                  className="input"
+                  value={proj.targetAudience ?? ""}
+                  placeholder={user?.target_audience || "e.g. First-year students"}
+                  maxLength={200}
+                  onChange={(e) => update({ targetAudience: e.target.value })}
+                />
+              </label>
+              <label>
+                Language
+                <select
+                  className="input"
+                  value={proj.language || "English"}
+                  onChange={(e) => update({ language: e.target.value as OutputLanguage })}
+                >
+                  {LANGUAGE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <small>
+              {[user?.niche, prefs.tone].filter(Boolean).join(" · ") ||
+                "Add your niche and tone in Creator Profile for more personal suggestions."}
+            </small>
+          </>
+        ) : (
+          <p className="plan-context">
+            {[proj.research?.angle || currentTopic, prefs.audience, proj.language].filter(Boolean).join(" · ")}
+          </p>
+        )}
+        {step !== "produce" && (
+          <PlanAssistant
+            key={step + proj.updatedAt}
+            project={proj}
+            stage={step}
+            action={stage.action}
+            disabled={topicMissing}
+            onPick={pick}
+          />
+        )}
+        {step === "discover" && (
+          <details className="plan-details" open={Boolean(proj.research?.angle || wf.takeaway)}>
+            <summary>Angle & viewer takeaway (optional)</summary>
+            <label>
+              Angle
+              <input
+                className="input"
+                placeholder="Your point of view"
+                value={proj.research?.angle || ""}
+                onChange={(e) => update({ research: { ...proj.research, topic: proj.topic, angle: e.target.value } })}
+              />
+            </label>
+            <label>
+              What should viewers learn? (optional)
+              <textarea
+                className="writing-textarea"
+                rows={2}
+                placeholder="One thing they can do after watching…"
+                value={wf.takeaway || ""}
+                onChange={(e) => updateWf({ takeaway: e.target.value })}
+              />
+            </label>
+            {studio("/research", "Explore research")}
+          </details>
+        )}
+        {step === "package" && (
+          <>
+            <label>
+              Video title
+              <input
+                className="input"
+                value={currentTitle}
+                onChange={(e) =>
+                  update({ title: e.target.value, packaging: { ...proj.packaging, selectedTitle: e.target.value } })
+                }
+              />
+            </label>
+            <label>
+              Thumbnail text
+              <input
+                className="input"
+                placeholder="A short visual hook"
+                value={proj.packaging?.overlayText || ""}
+                onChange={(e) => update({ packaging: { ...proj.packaging, overlayText: e.target.value } })}
+              />
+            </label>
+            <div className="plan-row">
+              {studio("/packaging", "Compare titles")}
+              {studio("/packaging#design", "Design thumbnail")}
+            </div>
           </>
         )}
-
-        {step === "thumbnail" && (
+        {step === "write" && (
           <>
-            <h2 style={{ margin: 0, fontSize: 18 }}>4. Thumbnail cover</h2>
-            <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-              Current headline: <strong>{proj.packaging?.overlayText || "(not set yet)"}</strong>
-            </p>
-            <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: "start", gap: 6 }} onClick={() => navigate("/packaging#design", { state: { projectId: proj.id, topic: proj.topic, title: currentTitle } })}>
-              <ExternalLink size={13} /> Open Thumbnail Designer
+            {short && !script && (
+              <details>
+                <summary>Saved Short script</summary>
+                <p>{scriptText(proj)}</p>
+              </details>
+            )}
+            <label>
+              Opening hook
+              <textarea
+                className="writing-textarea"
+                rows={2}
+                placeholder="Start with the viewer’s question…"
+                value={script?.hook || ""}
+                onChange={(e) => editScript({ hook: e.target.value })}
+              />
+            </label>
+            <label>
+              Intro
+              <textarea
+                className="writing-textarea"
+                rows={2}
+                value={script?.intro || ""}
+                onChange={(e) => editScript({ intro: e.target.value })}
+              />
+            </label>
+            {script?.sections.map((section, i) => (
+              <label key={section.id}>
+                {section.heading}
+                <textarea
+                  className="writing-textarea"
+                  rows={4}
+                  value={section.spokenVoiceover}
+                  onChange={(e) =>
+                    editScript({
+                      sections: script.sections.map((s, j) =>
+                        i === j ? { ...s, spokenVoiceover: e.target.value } : s
+                      ),
+                    })
+                  }
+                />
+              </label>
+            ))}
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={() =>
+                editScript({
+                  sections: [
+                    ...(script?.sections || []),
+                    {
+                      id: crypto.randomUUID(),
+                      heading: "Scene " + ((script?.sections.length || 0) + 1),
+                      goal: "",
+                      spokenVoiceover: "",
+                      visualCue: "",
+                    },
+                  ],
+                })
+              }
+            >
+              + Add scene
             </button>
+            <label>
+              Closing line
+              <input
+                className="input"
+                value={script?.cta || ""}
+                onChange={(e) => editScript({ cta: e.target.value })}
+              />
+            </label>
+            <div className="plan-row">
+              {studio("/script", "Open Script Studio")}
+              {proj.contentType === "Short" && studio("/shorts", "Edit Short")}
+            </div>
           </>
         )}
-
-        {step === "script" && (
+        {step === "produce" && (
           <>
-            <h2 style={{ margin: 0, fontSize: 18 }}>5. Script</h2>
-            <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-              {proj.longFormScript
-                ? `${proj.longFormScript.sections.length} section(s) saved · Hook: ${proj.longFormScript.hook.slice(0, 110)}${proj.longFormScript.hook.length > 110 ? "…" : ""}`
-                : "No script saved yet. Open Script Studio to write manually or generate a draft."}
-            </p>
-            <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: "start", gap: 6 }} onClick={() => navigate("/script", { state: { projectId: proj.id, topic: proj.topic, title: currentTitle } })}>
-              <ExternalLink size={13} /> Open Script Studio
-            </button>
-          </>
-        )}
-
-        {step === "shotlist" && (
-          <>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <h2 style={{ margin: 0, fontSize: 18 }}>6. Shot list</h2>
+            <div className="plan-row">
               <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!proj.longFormScript}
-                onClick={() => updateWf({ shotList: deriveShotsFromScript(proj.longFormScript) })}
+                className="btn btn-secondary"
+                disabled={!script?.sections.length && !script?.hook && !short?.timeline?.length}
+                onClick={buildShots}
               >
-                Build shots from script
+                {stage.action}
+              </button>
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() =>
+                  updateWf({
+                    shotList: [
+                      ...shots,
+                      { id: crypto.randomUUID(), sectionHeading: "Shot " + (shots.length + 1), framing: "", bRoll: "" },
+                    ],
+                  })
+                }
+              >
+                + Add shot
               </button>
             </div>
             {shots.length === 0 ? (
               <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-                Add a script first or add a shot manually below.
+                Build from a saved script or add your first shot manually.
               </p>
             ) : (
               <div style={{ display: "grid", gap: 10 }}>
                 {shots.map((shot, i) => (
-                  <div key={shot.id} style={{ padding: 12, borderRadius: 10, background: "var(--surface-2)", border: "1px solid var(--border)", display: "grid", gap: 8 }}>
+                  <div
+                    key={shot.id}
+                    style={{
+                      padding: 12,
+                      borderRadius: 10,
+                      background: "var(--surface-2)",
+                      border: "1px solid var(--border)",
+                      display: "grid",
+                      gap: 8,
+                    }}
+                  >
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
-                      <strong>{i + 1}. {shot.sectionHeading}</strong>
-                      <span style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)", fontSize: 11.5 }}>
-                        {shot.estimatedSeconds ? `~${shot.estimatedSeconds}s` : "Timing TBD"}
-                      </span>
+                      <label style={{ flex: 1, minWidth: 0 }}>
+                        Shot {i + 1}
+                        <input
+                          className="input"
+                          aria-label={"Shot name " + (i + 1)}
+                          value={shot.sectionHeading}
+                          onChange={(e) =>
+                            updateWf({
+                              shotList: shots.map((s, j) => (i === j ? { ...s, sectionHeading: e.target.value } : s)),
+                            })
+                          }
+                        />
+                      </label>
+                      <label style={{ maxWidth: 100 }}>
+                        Seconds
+                        <input
+                          className="input"
+                          type="number"
+                          min="1"
+                          max="86400"
+                          value={shot.estimatedSeconds ?? ""}
+                          onChange={(e) => {
+                            const value = e.target.valueAsNumber;
+                            if (e.target.value && (!Number.isInteger(value) || value < 1 || value > 86400)) return;
+                            updateWf({
+                              shotList: shots.map((s, j) =>
+                                i === j ? { ...s, estimatedSeconds: value || undefined } : s
+                              ),
+                            });
+                          }}
+                        />
+                      </label>
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8 }}>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))",
+                        gap: 8,
+                      }}
+                    >
                       <input
                         className="input"
                         aria-label={`Framing for shot ${i + 1}`}
                         value={shot.framing}
                         placeholder="Camera framing"
                         onChange={(e) =>
-                          updateWf({ shotList: shots.map((s, idx) => (idx === i ? { ...s, framing: e.target.value } : s)) })
+                          updateWf({
+                            shotList: shots.map((s, idx) => (idx === i ? { ...s, framing: e.target.value } : s)),
+                          })
                         }
                       />
                       <input
@@ -357,7 +570,9 @@ ${fullDescription || "(Empty)"}
                         value={shot.bRoll}
                         placeholder="B-roll / visual note"
                         onChange={(e) =>
-                          updateWf({ shotList: shots.map((s, idx) => (idx === i ? { ...s, bRoll: e.target.value } : s)) })
+                          updateWf({
+                            shotList: shots.map((s, idx) => (idx === i ? { ...s, bRoll: e.target.value } : s)),
+                          })
                         }
                       />
                     </div>
@@ -367,41 +582,68 @@ ${fullDescription || "(Empty)"}
             )}
           </>
         )}
-
-        {step === "description" && (
+        {step === "publish" && (
           <>
-            <h2 style={{ margin: 0, fontSize: 18 }}>7. Description &amp; chapters</h2>
             <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600 }}>
               Video summary
-              <textarea className="writing-textarea" rows={3} value={wf.descriptionDraft || ""} placeholder="Short, honest summary of what this video covers…" onChange={(e) => updateWf({ descriptionDraft: e.target.value })} />
+              <textarea
+                className="writing-textarea"
+                rows={3}
+                value={wf.descriptionDraft || ""}
+                placeholder="Short, honest summary of what this video covers…"
+                onChange={(e) => updateWf({ descriptionDraft: e.target.value })}
+              />
             </label>
             <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600 }}>
               Creator-provided links (optional)
-              <textarea className="writing-textarea" rows={2} value={wf.descriptionLinks || ""} placeholder="Add only links you want included…" onChange={(e) => updateWf({ descriptionLinks: e.target.value })} />
+              <textarea
+                className="writing-textarea"
+                rows={2}
+                value={wf.descriptionLinks || ""}
+                placeholder="Add only links you want included…"
+                onChange={(e) => updateWf({ descriptionLinks: e.target.value })}
+              />
             </label>
             {chapters ? (
-              <div style={{ fontSize: 12.5, padding: 10, borderRadius: 8, background: "var(--surface-2)", border: "1px solid var(--border)", whiteSpace: "pre-line", fontFamily: "var(--font-mono)" }}>
+              <div
+                style={{
+                  fontSize: 12.5,
+                  padding: 10,
+                  borderRadius: 8,
+                  background: "var(--surface-2)",
+                  border: "1px solid var(--border)",
+                  whiteSpace: "pre-line",
+                  fontFamily: "var(--font-mono)",
+                }}
+              >
                 {chapters}
               </div>
             ) : (
-              <small style={{ color: "var(--text-muted)" }}>Chapters appear automatically only once every shot has a known timing.</small>
+              <small style={{ color: "var(--text-muted)" }}>
+                Chapters appear automatically only once every shot has a known timing.
+              </small>
             )}
-            <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: "start", gap: 6 }} disabled={!fullDescription} onClick={() => void copyDescription()}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              style={{ justifySelf: "start", gap: 6 }}
+              disabled={!fullDescription}
+              onClick={() => void copyDescription()}
+            >
               {copiedDesc ? <Check size={14} color="var(--accent-mint)" /> : <Copy size={14} />}
               {copiedDesc ? "Copied description" : "Copy description"}
             </button>
-          </>
-        )}
-
-        {step === "checklist" && (
-          <>
-            <h2 style={{ margin: 0, fontSize: 18 }}>8. Publishing checklist</h2>
+            {copyError && <small role="alert">Copy unavailable. Select the text above to copy manually.</small>}
+            <h3>Upload checklist</h3>
             <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>
               Wavelength never auto-publishes. Use this final check before uploading to YouTube Studio.
             </p>
             <div style={{ display: "grid", gap: 8 }}>
               {CHECKLIST_ITEMS.map((item) => (
-                <label key={item.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13.5, cursor: "pointer" }}>
+                <label
+                  key={item.id}
+                  style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13.5, cursor: "pointer" }}
+                >
                   <input
                     type="checkbox"
                     style={{ marginTop: 3, width: 16, height: 16, accentColor: "var(--accent)" }}
@@ -412,29 +654,33 @@ ${fullDescription || "(Empty)"}
                 </label>
               ))}
             </div>
-            <button type="button" className="btn btn-primary btn-sm" style={{ justifySelf: "start", gap: 6 }} onClick={exportPack}>
-              <Download size={14} /> Export complete plan (.md)
-            </button>
           </>
         )}
-
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={currentIdx === 0} onClick={() => setStep(STEPS[currentIdx - 1].id)} style={{ gap: 5 }}>
-            <ArrowLeft size={13} /> Back
-          </button>
-          <div style={{ display: "flex", gap: 8 }}>
-            {currentIdx < STEPS.length - 1 && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={skipStep} style={{ gap: 5 }}>
-                <SkipForward size={13} /> Skip step
+        <footer className="plan-row">
+          {currentIdx > 0 && (
+            <button className="btn btn-ghost btn-sm" onClick={() => go(stages[currentIdx - 1].id)}>
+              <ArrowLeft size={14} /> Back
+            </button>
+          )}
+          {next ? (
+            <>
+              <button className="btn btn-ghost btn-sm" onClick={() => go(next.id)}>
+                Skip
               </button>
-            )}
-            {currentIdx < STEPS.length - 1 && (
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => setStep(STEPS[currentIdx + 1].id)} style={{ gap: 5 }}>
-                Next: {STEPS[currentIdx + 1].label} <ArrowRight size={13} />
+              <button
+                className="btn btn-primary"
+                disabled={topicMissing || (step === "package" && !currentTitle.trim())}
+                onClick={() => go(next.id, true)}
+              >
+                Approve & continue to {next.label} <ArrowRight size={15} />
               </button>
-            )}
-          </div>
-        </div>
+            </>
+          ) : (
+            <button className="btn btn-primary" onClick={exportPack}>
+              <Download size={15} /> Export video plan (.md)
+            </button>
+          )}
+        </footer>
       </section>
     </div>
   );

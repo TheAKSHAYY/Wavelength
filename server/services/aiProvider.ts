@@ -650,6 +650,23 @@ function buildProviderOrder(): AIProviderName[] {
   return [config.preferredProvider, ...defaults.filter((p) => p !== config.preferredProvider)];
 }
 
+function configured(name: AIProviderName) {
+  switch (name) {
+    case "gemini": return Boolean(config.geminiApiKey);
+    case "freellmapi": return isFreeLLMAPIConfigured();
+    case "groq": return Boolean(config.groqApiKey);
+    case "openrouter": return Boolean(config.openrouterApiKey);
+    case "openai": return Boolean(config.openaiApiKey || isLocalhostOrigin(config.openaiBaseUrl || ""));
+  }
+}
+
+// Reserve a chance for another configured provider even if the first retries internally.
+export function providerDeadline(end: number, hasBackup: boolean, now = Date.now()) {
+  const remaining = end - now;
+  if (!hasBackup || remaining < 2 * MIN_ATTEMPT_MS) return end;
+  return end - Math.min(8000, Math.max(MIN_ATTEMPT_MS, Math.floor(remaining / 3)), remaining - MIN_ATTEMPT_MS);
+}
+
 export function isFreeLLMAPIConfigured(): boolean {
   const base = (config.freellmapiBaseUrl || "").trim();
   if (!base) return false;
@@ -665,9 +682,9 @@ export async function generateAICompletion(
   options: AICompletionOptions
 ): Promise<AICompletionResult> {
   const start = Date.now();
-  const deadline = options.deadline ?? start + TOTAL_BUDGET_MS;
+  const end = options.deadline ?? start + TOTAL_BUDGET_MS;
   const failures: ProviderFailure[] = [];
-  const order = buildProviderOrder();
+  const order = buildProviderOrder().filter(configured);
 
   if (options.signal?.aborted) {
     throw new AIUnavailableError("Request cancelled before finishing.", {
@@ -677,7 +694,8 @@ export async function generateAICompletion(
     });
   }
 
-  for (const name of order) {
+  for (const [index, name] of order.entries()) {
+    const deadline = providerDeadline(end, index < order.length - 1);
     if (options.signal?.aborted) {
       failures.push(abortedFailure(name));
       break;

@@ -9,6 +9,7 @@ import "./styles/global.css";
 import "./styles/studio-night.css";
 import "./styles/studio-art.css";
 import "./styles/workspaces.css";
+import "./styles/typography.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

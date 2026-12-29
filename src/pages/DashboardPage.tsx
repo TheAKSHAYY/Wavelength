@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   Circle,
   PenLine,
-  FolderGit2,
   X,
   Play,
   Sparkles,
@@ -28,7 +27,7 @@ import {
   type StartStep,
 } from "../lib/project";
 import { defaultLanguage, LANGUAGE_OPTIONS, type OutputLanguage } from "../lib/language";
-import type { Project, ProjectStatus, ProjectType } from "../types";
+import type { Project, ProjectType } from "../types";
 
 const GOAL_ACTIONS: Array<{
   id: "script" | "angle" | "package" | "short";
@@ -62,15 +61,6 @@ const GOAL_ACTIONS: Array<{
   },
 ];
 
-const PIPELINE_STAGES: Array<{ stage: ProjectStatus; label: string }> = [
-  { stage: "Draft", label: "Draft" },
-  { stage: "Researching", label: "Angles" },
-  { stage: "Packaged", label: "Packaged" },
-  { stage: "Writing", label: "Scripting" },
-  { stage: "Ready to Record", label: "Ready" },
-  { stage: "Published", label: "Published" },
-];
-
 const starters = [
   { cover: "food", English: "What ₹100 buys at a street market", Hindi: "सौ रुपये में बाज़ार में क्या खा सकते हैं?", Hinglish: "₹100 mein street food challenge" },
   { cover: "tech", English: "Are budget headphones worth it?", Hindi: "क्या सस्ते हेडफोन खरीदने चाहिए?", Hinglish: "Budget headphones lena sahi hai?" },
@@ -102,21 +92,6 @@ export default function DashboardPage() {
     if (selected && Date.parse(selected.updatedAt)) return selected;
     return Date.parse(projects[0]?.updatedAt) ? projects[0] : null;
   }, [projects, state.currentProjectId]);
-
-  const pipelineCounts = useMemo(() => {
-    const counts: Record<ProjectStatus, number> = {
-      Draft: 0,
-      Researching: 0,
-      Writing: 0,
-      Packaged: 0,
-      "Ready to Record": 0,
-      Published: 0,
-    };
-    projects.forEach((p) => {
-      if (counts[p.status] !== undefined) counts[p.status]++;
-    });
-    return counts;
-  }, [projects]);
 
   const handleStartVideo = (type: ProjectType, topicParam?: string, explicitStep?: StartStep) => {
     const raw = (topicParam ?? idea).trim();
@@ -207,7 +182,6 @@ export default function DashboardPage() {
 
   const progress = latestProject && calculateProjectProgress(latestProject);
   const nextRoute = latestProject && nextRouteForProject(latestProject);
-  const recent = projects.filter(project => project.id !== latestProject?.id).slice(0, 4);
 
   function fillTopic(topic: string) {
     setIdea(topic);
@@ -354,7 +328,7 @@ export default function DashboardPage() {
               </div>
               <div className="dashboard-quick-links" role="group" aria-label="Jump to project step">
               <button type="button" onClick={() => navigate("/projects")}>All projects ({projects.length})</button>
-              <button type="button" onClick={() => { setCurrentProject(latestProject.id); navigate("/workflow"); }}>8-step plan</button>
+              <button type="button" onClick={() => { setCurrentProject(latestProject.id); navigate("/workflow"); }}>Video plan</button>
               <button type="button" onClick={() => openProjectStep(latestProject, "research")}>Ideas</button>
               <button type="button" onClick={() => openProjectStep(latestProject, "packaging")}>Titles &amp; thumbnails</button>
               <button type="button" onClick={() => openProjectStep(latestProject, "script")}>Script</button>
@@ -410,60 +384,6 @@ export default function DashboardPage() {
                 <ArrowRight size={16} aria-hidden />
               </button>
             ))}
-          </div>
-        </section>
-      )}
-      {projects.length > 0 && (
-        <section className="card dashboard-panel home-status">
-          <div className="dashboard-heading">
-            <h2>
-              <FolderGit2 size={19} aria-hidden="true" />
-              Project status
-            </h2>
-            <button type="button" onClick={() => navigate("/projects")} className="btn btn-ghost btn-sm">
-              Manage ({projects.length}) <ArrowRight size={15} aria-hidden="true" />
-            </button>
-          </div>
-          <div className="dashboard-stages">
-            {PIPELINE_STAGES.map(({ stage, label }) => (
-              <button
-                key={stage}
-                type="button"
-                onClick={() => navigate("/projects?status=" + encodeURIComponent(stage))}
-                data-active={pipelineCounts[stage] > 0}
-              >
-                <span>{label}</span>
-                <strong>{pipelineCounts[stage]}</strong>
-                <span className="dashboard-track" aria-hidden="true">
-                  <span
-                    style={{ width: projects.length ? (pipelineCounts[stage] / projects.length) * 100 + "%" : 0 }}
-                  />
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      {recent.length > 0 && (
-        <section className="card dashboard-panel">
-          <h2>Recent projects</h2>
-          <div className="dashboard-recent">
-            {recent.map((proj) => {
-              const p = calculateProjectProgress(proj);
-              return (
-                <button type="button" key={proj.id} onClick={() => handleContinueProject(proj)}>
-                  <span>
-                    <strong title={proj.title}>{proj.title}</strong>
-                    <small>
-                      {proj.contentType} · {p.percent}% ({p.completed}/{p.total}) · {proj.status}
-                    </small>
-                  </span>
-                  <span>
-                    {isPlaceholderTopic(proj.topic) ? "Set topic" : "Open"} <ArrowRight size={15} aria-hidden="true" />
-                  </span>
-                </button>
-              );
-            })}
           </div>
         </section>
       )}

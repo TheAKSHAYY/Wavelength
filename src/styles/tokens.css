@@ -221,10 +221,9 @@
 
 /* ── Global Theme-Independent Tokens ───────────────────────────────────── */
 :root {
-  /* Devanagari sits cleanly inline with Inter without shifting baselines or clipping matras. */
-  --font-display: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
-  --font-body:    "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
-  --font-hindi:   "Noto Sans Devanagari", "Inter", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "DM Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-body:    "DM Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-hindi:   "Noto Sans Devanagari", "DM Sans", system-ui, sans-serif;
   --font-mono:    "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
 
   /* Radii */

@@ -29,6 +29,7 @@ export type ShortsProductionMethod =
   | "STOCK FOOTAGE";
 
 export interface ShortsInput {
+  voiceRules?: CreatorPreferences["voiceRules"];
   signals?: import("./creatorBrain.js").CreatorSignals;
   topic: string;
   niche?: string;

@@ -23,7 +23,14 @@ import CreateProjectModal from "../components/CreateProjectModal";
 import { calculateProjectProgress, isPlaceholderTopic, pathForStartStep, type StartStep } from "../lib/project";
 import type { Project, ProjectStatus, ProjectType } from "../types";
 
-const statuses: ProjectStatus[] = ["Draft", "Researching", "Writing", "Packaged", "Ready to Record", "Published"];
+const PIPELINE_STAGES: Array<{ stage: ProjectStatus; label: string }> = [
+  { stage: "Draft", label: "Draft" },
+  { stage: "Researching", label: "Angles" },
+  { stage: "Packaged", label: "Packaged" },
+  { stage: "Writing", label: "Scripting" },
+  { stage: "Ready to Record", label: "Ready" },
+  { stage: "Published", label: "Published" },
+];
 
 export default function ProjectsPage() {
   const navigate = useNavigate();
@@ -32,7 +39,7 @@ export default function ProjectsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [params, setParams] = useSearchParams();
-  const selectedStatus = statuses.find((status) => status === params.get("status")) ?? "ALL";
+  const selectedStatus = PIPELINE_STAGES.find(({ stage }) => stage === params.get("status"))?.stage ?? "ALL";
   const hasFilters = searchQuery !== "" || selectedType !== "ALL" || selectedStatus !== "ALL";
   const setSelectedStatus = (status: string) => {
     const next = new URLSearchParams(params);
@@ -51,6 +58,21 @@ export default function ProjectsPage() {
 
   const projects = useMemo(() => state.projects || [], [state.projects]);
 
+  const pipelineCounts = useMemo(() => {
+    const counts: Record<ProjectStatus, number> = {
+      Draft: 0,
+      Researching: 0,
+      Writing: 0,
+      Packaged: 0,
+      "Ready to Record": 0,
+      Published: 0,
+    };
+    projects.forEach((p) => {
+      if (counts[p.status] !== undefined) counts[p.status]++;
+    });
+    return counts;
+  }, [projects]);
+
   const filteredProjects = useMemo(() => {
     return projects.filter((p) => {
       const matchesSearch =
@@ -59,7 +81,7 @@ export default function ProjectsPage() {
       const matchesType = selectedType === "ALL" || p.contentType === selectedType;
       const matchesStatus = selectedStatus === "ALL" || p.status === selectedStatus;
       return matchesSearch && matchesType && matchesStatus;
-    });
+    }).sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
   }, [projects, searchQuery, selectedType, selectedStatus]);
 
   const handleOpenProject = (project: Project) => {
@@ -216,6 +238,37 @@ ${(project.shorts[0].timeline || []).map((sc) => `Scene ${sc.sceneNumber} (${sc.
         </button>
       </div>
 
+      {projects.length > 0 && (
+        <section className="library-overview" aria-labelledby="library-status">
+          <h2 id="library-status">Project status</h2>
+          <div className="library-stages">
+            {PIPELINE_STAGES.map(({ stage, label }) => (
+              <button
+                key={stage}
+                type="button"
+                aria-pressed={selectedStatus === stage}
+                onClick={() => setSelectedStatus(selectedStatus === stage ? "ALL" : stage)}
+              >
+                {label}
+                <strong>{pipelineCounts[stage]}</strong>
+                <span className="library-stage-track" aria-hidden="true">
+                  <span style={{ width: (pipelineCounts[stage] / projects.length) * 100 + "%" }} />
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {projects.length > 0 && (
+        <div className="library-results-heading">
+          <h2>{hasFilters ? "Matching projects" : "Recent projects"} ({filteredProjects.length})</h2>
+          {hasFilters && filteredProjects.length > 0 && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>Clear filters</button>
+          )}
+        </div>
+      )}
+
       {/* Filters & Search Toolbar */}
       <div className="library-filters">
         <div className="library-search">
@@ -247,7 +300,7 @@ ${(project.shorts[0].timeline || []).map((sc) => `Scene ${sc.sceneNumber} (${sc.
         {/* Status Filter */}
         <select aria-label="Project status" value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}>
           <option value="ALL">All Statuses</option>
-          {statuses.map((status) => (
+          {PIPELINE_STAGES.map(({ stage: status }) => (
             <option key={status}>{status}</option>
           ))}
         </select>

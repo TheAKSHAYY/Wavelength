@@ -18,7 +18,7 @@
   border: 1px solid transparent;
   text-decoration: none;
   white-space: normal;
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body);
 }
 
 .wl-btn:active {
@@ -143,20 +143,17 @@ html:has(body .wl-landing), body:has(main .wave-hero) {
   color: var(--wl-text);
   color-scheme: light;
   overflow: clip;
-  font:
-    16px/1.6 Inter,
-    system-ui,
-    sans-serif;
+  font: 16px/1.6 var(--font-body);
 }
 .wl-landing :is(h1, h2, h3, p, figure, blockquote, ul, ol) {
   margin: 0;
   color: inherit;
 }
 .wl-landing :is(h1, h2, h3) {
-  font-family: Inter, system-ui, sans-serif;
-  letter-spacing: -0.052em;
-  line-height: 1.08;
-  font-weight: 650;
+  font-family: var(--font-display);
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  font-weight: 730;
 }
 .wl-landing h2 {
   font-size: clamp(34px, 3.6vw, 54px);
@@ -363,10 +360,10 @@ html:has(body .wl-landing), body:has(main .wave-hero) {
   color: var(--wl-select-ink);
   margin-bottom: 24px;
 }
-.wave-hero h1 {
+.wl-landing .wave-hero h1 {
   font-size: min(6.2vw, 84px);
   line-height: 1.01;
-  letter-spacing: -0.067em;
+  letter-spacing: -0.04em;
 }
 .wave-hero em {
   font:
@@ -991,7 +988,7 @@ html:has(body .wl-landing), body:has(main .wave-hero) {
     padding: 28px 0 calc(var(--photo) + 58px);
     text-align: center;
   }
-  .wave-hero h1 {font-size: min(11.7vw, 66px)}
+  .wl-landing .wave-hero h1 {font-size: min(11.7vw, 66px)}
   .wave-hero .wave-copy p {max-width: 440px; margin: 24px auto 22px}
   .wave-hero .wave-actions, .wave-hero .wave-label {justify-content: center}
   .wave-hero .wave-actions a {min-height: 47px; padding-inline: 3vw}
